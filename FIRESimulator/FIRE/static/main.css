@@ -597,3 +597,5 @@ tr {
 .page-usage .progress{width:90px;height:.5rem;background:rgba(255,255,255,.25)}
 .page-usage .progress-bar{background:#ffb38f}
 .plans-toolbar{padding:1rem 1.25rem;border-radius:1rem;background:#fff;box-shadow:0 .25rem 1rem rgba(10,10,10,.07);border-left:5px solid #285C53}
+.dropdown-menu.starter-menu{width:min(24rem,calc(100vw - 2rem));min-width:0;max-height:60vh;overflow-y:auto}
+.starter-menu .dropdown-item{white-space:normal;overflow-wrap:anywhere;padding-block:.5rem}

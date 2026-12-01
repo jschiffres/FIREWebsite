@@ -11,15 +11,21 @@
   .grp{display:none}
   #itemForm{border-left:8px solid var(--kc,#999);background:color-mix(in srgb,var(--kc,#999) 6%,#fff)}
   #itemForm.kind-income{--kc:#285C53}#itemForm.kind-expense{--kc:#EC652B}#itemForm.kind-account{--kc:#4F378A}
-  #lifeForm{border-left:8px solid #4F378A;background:color-mix(in srgb,#4F378A 6%,#fff)}
-  #lifeForm h5{color:#4F378A}
+  #lifeForm{--event-accent:#315773;border-left:8px solid var(--event-accent);background:#f2f6f9}
+  #lifeForm h5{color:var(--event-accent)}
+  #lifeForm .btn-action-filled{background:var(--event-accent);border-color:var(--event-accent)}
+  .plan-modal .modal-content{border:0;border-radius:1rem;overflow:hidden;box-shadow:0 1rem 3rem rgba(15,31,28,.2)}
+  .plan-modal .modal-header{background:linear-gradient(110deg,#1d4640,#285C53 55%,#4F378A);color:white}
+  #nlModal .entry-example{background:#edf6f3;border-left:3px solid #285C53;border-radius:.4rem;padding:.75rem 1rem}
+  .plan-modal .modal-footer{background:#f7f6fa}
   #itemForm h5{color:var(--kc)}
   #itemForm .btn-action-filled{background:var(--kc);border-color:var(--kc)}
   .tip{display:inline-block;width:1.1rem;height:1.1rem;line-height:1.1rem;text-align:center;border-radius:50%;background:#e4e4e4;color:#555;font-size:.7rem;font-weight:700;cursor:help;margin-left:.15rem}
   .chart-box{position:relative;height:360px}
   .caret-ico{display:inline-block;transition:transform .2s}
   #settingsBtn[aria-expanded=true] .caret-ico{transform:rotate(180deg)}
-  #logicModal h6{margin-top:1rem;color:#0d6efd}
+  #logicModal h6{font-weight:700;color:#285C53}
+  #logicModal p + h6{border-top:1px solid #dce8e4;padding-top:1rem;margin-top:1rem}
 </style>
 <div class="container-fluid py-3" style="max-width:1300px">
   <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
@@ -36,14 +42,17 @@
   {% elif not mine %}
   <div class="alert alert-warning py-2 small">This life plan is not saved to your account because you have reached your limit of {{ limit }}. <a href="{% url 'userplans' %}">Manage life plans</a>{% if not premium %} or <a href="{% url 'myaccount' %}#premium">upgrade to Premium</a>{% endif %}.</div>
   {% endif %}
-  <div class="modal fade" id="logicModal" tabindex="-1" aria-hidden="true">
+  <div class="modal fade plan-modal" id="logicModal" tabindex="-1" aria-labelledby="logicTitle" aria-hidden="true">
     <div class="modal-dialog modal-lg modal-dialog-scrollable"><div class="modal-content">
-      <div class="modal-header"><h5 class="modal-title">FAQ / How the numbers work</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
+      <div class="modal-header"><h5 class="modal-title" id="logicTitle"><i class="bi bi-question-circle" aria-hidden="true"></i> FAQ / How the numbers work</h5><button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button></div>
       <div class="modal-body small">
         <h6>What is the Magic Number / 4% rule age?</h6>
-        <p>The Magic Number is 25 times your yearly spending, minus any lasting income you will still have after you stop working (pension, rental, Social Security and similar). The 4% rule age is the first age your <em>median</em> net worth reaches it. It is a rule of thumb, not a guarantee.</p>
+        <p>The Magic Number is 25 times the yearly spending your investments need to cover after lasting income, such as a pension or Social Security, is subtracted. The 4% rule age is the first age your projected <em>median</em> net worth reaches that target. It is a rule of thumb, not a guarantee.</p>
         <h6>What is FI age?</h6>
-        <p>The earliest age you could stop working and still have money last to your plan age in at least 85% of the simulated markets. It is stricter than the 4% rule age, so it is usually later.</p>
+        <p>The earliest age you could stop working and cover your spending through the end of your plan in at least 85% of the simulated markets.</p>
+        <h6>Why is my 4% rule age different from my FI age?</h6>
+        <p>The <strong>4% rule age</strong> checks your balance at one point in time. Your <strong>FI age</strong> tests what happens next. For example, you might reach the 4% target at 50, but a market drop just after you retire could force you to sell investments at a loss to pay your bills. If too many simulated plans run short, your FI age will be later.</p>
+        <p>FI age can also come first. If a pension starts at 65, your savings may only need to cover the full bills until then. The simulation accounts for that change year by year, even if you have not yet reached the 4% target.</p>
         <h6>How does the Monte Carlo simulation work?</h6>
         <p>The planner runs 1,000 possible market histories. Each year every account earns a random return around an assumed average: employer, IRA and taxable 7% (15-16% volatility), HSA and education 6% (12%), cash 3% (1%), alternative assets 8% (30%). Premium accounts can set their own average return and volatility. Accounts with a fixed growth rate you set skip the randomness. Accounts move mostly together because they share a market shock (correlation about 0.9 for stocks, 0.5 for alternatives, 0 for cash). Returns are independent from year to year.</p>
         <p>Income, spending, taxes and contributions are the same in every run. Only investment returns vary. Spending and income growth use the rates you entered.</p>
@@ -64,7 +73,7 @@
         <h6>What is not modeled?</h6>
         <p>Random inflation, changing tax law, sequence-dependent spending changes, long-term care or other surprises, and detailed Social Security rules. Treat results as estimates, not financial advice.</p>
       </div>
-      <div class="modal-footer"><button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button></div>
+      <div class="modal-footer"><button type="button" class="btn btn-action-empty" data-bs-dismiss="modal">Close</button></div>
     </div></div>
   </div>  <div id="settings" class="collapse mb-3">
     <div class="row g-2 align-items-end">
@@ -93,25 +102,25 @@
     <button class="btn btn-action-filled" data-add="expense">+ Expense</button>
     <button class="btn btn-action-filled" data-add="account">+ Account</button>
     <button class="btn btn-action-filled" type="button" id="lifeBtn">+ Life event</button>
-    <button class="btn btn-outline-secondary" type="button" id="nlBtn">&#10024; Describe in plain English</button>
+    <button class="btn btn-action-empty" type="button" id="nlBtn"><i class="bi bi-stars" aria-hidden="true"></i> Plan in Words</button>
   </div>
   <div id="capMsg" class="alert alert-warning py-2 small" role="alert" style="display:none"></div>
 
-  <div class="modal fade" id="nlModal" tabindex="-1" aria-labelledby="nlTitle" aria-hidden="true">
+  <div class="modal fade plan-modal" id="nlModal" tabindex="-1" aria-labelledby="nlTitle" aria-hidden="true">
     <div class="modal-dialog modal-lg modal-dialog-scrollable"><div class="modal-content">
-      <div class="modal-header"><h5 class="modal-title" id="nlTitle">Describe your finances</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
+      <div class="modal-header"><h5 class="modal-title" id="nlTitle"><i class="bi bi-stars" aria-hidden="true"></i> Plan in Words</h5><button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button></div>
       <div class="modal-body">
         <p class="small text-muted mb-2">Describe what comes in, what goes out, or what an account holds today. For a one-time event, include your age when it happens. You'll review the items before adding them.</p>
-        <p class="small text-muted mb-2">For example: <em>"I earn $75k a year with an 8% bonus. Rent is $1,800 a month. My 401(k) balance is $85k. At age 45, I'll spend $30k on a wedding."</em></p>
+        <p class="entry-example small mb-3"><strong>Try a description like this:</strong><br>I earn $75k a year with an 8% bonus. Rent is $1,800 a month. My 401(k) balance is $85k. At age 45, I'll spend $30k on a wedding.</p>
         {% if not premium %}<p class="small mb-2"><span class="badge text-bg-warning">Free</span> <span id="nlLeft"></span> <a href="{% url 'myaccount' %}#premium">Premium is unlimited.</a></p>{% endif %}
-        <label class="visually-hidden" for="nlText">Describe your income, expenses, account balances or life events</label>
+        <label class="form-label fw-semibold" for="nlText">Your description</label>
         <textarea id="nlText" class="form-control" rows="4" maxlength="2000" placeholder="I earn $75k a year and pay $1,800 a month in rent..."></textarea>
         <div id="nlMsg" class="small mt-2" role="status"></div>
         <div id="nlPreview" class="mt-3"></div>
       </div>
       <div class="modal-footer">
         <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
-        <button type="button" class="btn btn-outline-primary" id="nlParse">Review</button>
+        <button type="button" class="btn btn-action-empty" id="nlParse">Review items</button>
         <button type="button" class="btn btn-action-filled" id="nlAdd" style="display:none">Add to my plan</button>
       </div>
     </div></div>

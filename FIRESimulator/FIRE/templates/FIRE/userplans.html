@@ -70,7 +70,7 @@ letter-spacing: 0.17px;
 			<span class="text-muted small px-1">or</span>
 			<div class="dropdown">
 				<button type="button" class="btn btn-action-empty dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false"><i class="bi bi-lightning-charge" aria-hidden="true"></i> Start from a template</button>
-				<ul class="dropdown-menu">
+				<ul class="dropdown-menu starter-menu">
 					{% for key, t in lab_starters.items %}
 					<li><button name="template" value="{{ key }}" formnovalidate class="dropdown-item"><strong>{{ t.title }}</strong><br><span class="small text-muted">{{ t.blurb }}</span></button></li>
 					{% endfor %}

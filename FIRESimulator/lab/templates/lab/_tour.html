@@ -20,15 +20,16 @@
   const KEY = 'labTourDone', $ = s => document.querySelector(s);
   const prem = {{ premium|yesno:"true,false" }};
   const steps = [
-    {title:'Welcome to the FI Planner Life Plan', text:'This quick tour shows how to build a plan. Nothing here is permanent, so feel free to experiment.'},
-    {sel:'#addBar', title:'Add your money', text:'Start by adding incomes, expenses and accounts. Each one opens a form right on the page. Save it and it joins your plan.'},
-    {sel:'#sidebar', title:'Your plan', text:'Everything you add is listed here, colored by type. Hover an item to see details, view its chart or edit it.'},
-    {sel:'#kpis', title:'Your numbers', text:'As you add items, your net worth, FI age, 4% rule age and the chance your plan holds are calculated with Monte Carlo simulation.'},
-    {sel:'#charts', title:'Your charts', text:'Once you have a few items, charts appear: your whole timeline, a cash-flow Sankey you can scrub by year, and more.', fallback:'Once you have a few items, charts appear here: your whole timeline and a cash-flow Sankey you can scrub by year.'},
-    {sel:'#allocCard', title:'Savings allocation', text:'Decide where your savings go: tax-advantaged accounts by priority, then the rest across taxable accounts.', fallback:'After you add accounts, a savings allocation card lets you set which accounts get your savings first.'},
-    {sel:'#settingsBtn', title:'Settings', text:'Change your age, plan age, filing status and state here' + '{% if mine %} and rename your plan{% endif %}.'},
-    {sel:'#exportBar', title:'Save and export', text: prem ? 'Download your plan as a CSV or PDF at any time.' : 'Premium unlocks CSV and PDF downloads, extra charts, what-if sliders, unlimited items and plain English, and plan comparison. Free accounts keep {{ free_plan_limit }} life plan{{ free_plan_limit|pluralize }} of up to 12 items.'},
-    {title:'You are ready', text:'Add your first income to get started. You can replay this tour anytime with the Take the tour button.'}
+    {title:'Welcome to your Life Plan', text:'Explore how your income, spending and savings affect when you could retire. You can edit the items in your plan as your circumstances change.'},
+    {sel:'#addBar', title:'Build your plan', text:'Add income, an expense or an account balance using the forms on this page. Choose Life event for money that comes in or goes out just once, like an inheritance or a down payment.'},
+    {sel:'#nlBtn', title:'Plan in Words', text:'Prefer to type a sentence? Describe an amount and what it is for. Review the suggested items and choose which ones to add. ' + (prem ? 'Premium includes unlimited uses.' : 'Free plans get two saves per plan; previewing does not use one.')},
+    {sel:'#sidebar', title:'Your plan', text:'Use the pencil beside an item to change its details or delete it.'},
+    {sel:'#kpis', title:'Your numbers', text:'Current net worth is what your accounts hold today. The 4% rule age marks a savings target. FI age estimates when you could retire and still cover spending through your plan age in at least 85% of simulated markets.'},
+    {sel:'#charts', title:'Explore your projections', text:'Follow your net worth over time. Under What if, try a different retirement age without changing your saved plan. ' + (prem ? 'You can also vary market returns and spending, and see growth by account.' : 'Premium also lets you vary market returns and spending, and see growth by account.')},
+    {sel:'#allocCard', title:'Savings allocation preferences', text:'When you add eligible accounts, choose which tax-advantaged accounts get savings first and how to split the rest across taxable accounts.'},
+    {sel:'#settingsBtn', title:'Settings', text:'Set your current age, the age to plan to, your filing status and your state.{% if mine %} You can also rename this plan here.{% endif %}'},
+    {sel:'#exportBar', title:'Export your plan', text: prem ? 'Use CSV for the year-by-year figures or PDF for a report you can share.' : 'CSV and PDF downloads are Premium features. You do not need to export to keep editing your plan.'},
+    {sel:'#logicBtn', title:'FAQ / Logic', text:'If your 4% rule age and FI age differ, start here. You can also look up how the planner estimates taxes, withdrawals and the chance your money lasts. Use Take the tour to revisit these steps anytime.'}
   ];
   let i = 0, open = false;
   const pop = $('#tourPop'), hole = $('#tourHole'), shade = $('#tourShade');

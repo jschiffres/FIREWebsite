@@ -14,7 +14,7 @@
             {% if lab_starters %}
             <div class="dropdown">
               <button type="button" class="btn btn-outline-light btn-lg dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false"><i class="bi bi-lightning-charge" aria-hidden="true"></i> Start from a template</button>
-              <ul class="dropdown-menu">
+              <ul class="dropdown-menu starter-menu">
                 {% for key, t in lab_starters.items %}
                 <li><button name="template" value="{{ key }}" formnovalidate class="dropdown-item"><strong>{{ t.title }}</strong><br><span class="small text-muted">{{ t.blurb }}</span></button></li>
                 {% endfor %}
