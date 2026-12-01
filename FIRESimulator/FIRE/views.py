@@ -295,16 +295,19 @@ LANDING_FAQ = [
     ("Do I need to link a bank account?", "No. You enter your numbers manually and can delete your data at any time from My Account."),
 ]
 
+def _life_plan_usage(user):
+    from lab.views import scenario_limit
+    return user.lab_scenarios.count(), scenario_limit(user)
+
+
 def _lab_context(request):
     """Lab data shared by the home page and My Plans & Labs."""
     if not settings.LAB_ENABLED:
         return {}
     from lab import starters
-    from lab.views import scenario_limit
     ctx = {'lab_starters': starters.STARTERS}
     if request.user.is_authenticated:
-        owned = request.user.lab_scenarios.count()
-        limit = scenario_limit(request.user)
+        owned, limit = _life_plan_usage(request.user)
         ctx.update({'lab_count': owned, 'lab_limit': limit, 'lab_at_limit': owned >= limit})
     return ctx
 
@@ -508,12 +511,12 @@ def myaccount(request):
                 return redirect('landing')
             errors.setdefault('delete', 'Incorrect confirmation. Your account was not deleted.')
 
-    plan_count = Plan.objects.filter(user=request.user).count()
+    plan_count, plan_limit = _life_plan_usage(request.user)
     return render(request, 'FIRE/account/myaccount.html', {
         'profile': profile,
         'errors': errors,
         'plan_count': plan_count,
-        'plan_limit': MAX_USER_PLANS if profile.is_premium else settings.FREE_PLAN_LIMIT,
+        'plan_limit': plan_limit,
         'premium_features': PREMIUM_FEATURES,
         'can_upgrade': settings.PREMIUM_DEMO_UPGRADE,
         'stripe_enabled': settings.STRIPE_ENABLED,
@@ -601,8 +604,6 @@ def userplans(request):
         }
         if settings.LAB_ENABLED:
             from django.db.models import Count
-            from lab import views as lab_views
-            lab_views.claim_session_scenarios(request)
             labs = list(request.user.lab_scenarios.annotate(item_count=Count('items')).order_by('-created'))
             context.update(_lab_context(request))
             context['labs'] = labs

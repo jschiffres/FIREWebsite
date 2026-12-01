@@ -292,6 +292,19 @@ class SurveyAndPermissionTests(TestCase):
         self.make_premium(self.owner)
         self.assertEqual(self.client.post(reverse('newplan'), survey_post()).status_code, 302)
 
+    def test_membership_counts_only_owned_life_plans(self):
+        from lab.models import Scenario
+
+        self.client.force_login(self.owner)
+        self.create_plan()  # Legacy survey plan
+        Scenario.objects.create(owner=self.other, age=35)
+        Scenario.objects.create(age=30)
+        self.assertContains(self.client.get(reverse('myaccount')), 'Saved life plans: <strong>0</strong> of 1')
+        Scenario.objects.create(owner=self.owner, age=40)
+        self.assertContains(self.client.get(reverse('myaccount')), 'Saved life plans: <strong>1</strong> of 1')
+        self.make_premium(self.owner)
+        self.assertContains(self.client.get(reverse('myaccount')), 'Saved life plans: <strong>1</strong> of 50')
+
     def test_my_account_upgrade_downgrade_and_details(self):
         self.assertEqual(self.client.get(reverse('myaccount')).status_code, 302)
         self.client.force_login(self.owner)

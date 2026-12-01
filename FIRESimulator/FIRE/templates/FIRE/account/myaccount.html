@@ -1,14 +1,18 @@
 {% extends 'FIRE/base.html' %}
 {% block title %}My account | FI Planner{% endblock %}
 {% block content %}
-<div class="col-11 col-lg-9 col-xl-8 mx-auto mt-3 mb-5">
-    <h1 class="text-center m-4">My account</h1>
+<div class="account-page col-11 col-lg-9 col-xl-8 mx-auto my-4 mb-5">
+    <header class="account-hero mb-4">
+        <p class="small fw-semibold text-uppercase mb-1">FI Planner</p>
+        <h1 class="fw-bold mb-2">My account</h1>
+        <p class="mb-0">Manage your profile, membership and saved life plans.</p>
+    </header>
 
     <div class="row g-4">
         <div class="col-md-6">
-            <section class="card dashboard-card h-100" aria-labelledby="details-heading">
+            <section class="card account-panel h-100" aria-labelledby="details-heading">
                 <div class="card-body">
-                    <h2 class="fs-5" id="details-heading">Your details</h2>
+                    <h2 class="fs-5 mb-3" id="details-heading"><i class="bi bi-person-circle me-1" aria-hidden="true"></i> Your details</h2>
                     <form method="POST" novalidate>
                         {% csrf_token %}
                         <input type="hidden" name="action" value="profile">
@@ -33,9 +37,9 @@
         </div>
 
         <div class="col-md-6">
-            <section class="card dashboard-card h-100" aria-labelledby="plan-heading">
+            <section class="card account-panel h-100" aria-labelledby="plan-heading">
                 <div class="card-body">
-                    <h2 class="fs-5" id="plan-heading">Your plan</h2>
+                    <h2 class="fs-5 mb-3" id="plan-heading"><i class="bi bi-wallet2 me-1" aria-hidden="true"></i> Your membership</h2>
                     <p class="mb-1">
                         {% if profile.is_premium %}
                         <span class="badge text-bg-warning fs-6"><i class="bi bi-star-fill" aria-hidden="true"></i> Premium</span>
@@ -44,25 +48,25 @@
                         {% endif %}
                     </p>
                     {% if profile.is_premium and profile.premium_since %}<p class="text-muted small">Premium since {{ profile.premium_since|date:"F j, Y" }}</p>{% endif %}
-                    <p class="mb-1">Saved plans: <strong>{{ plan_count }}</strong> of {{ plan_limit }}</p>
-                    <div class="progress mb-3" role="progressbar" aria-label="Saved plans used" aria-valuenow="{{ plan_count }}" aria-valuemin="0" aria-valuemax="{{ plan_limit }}">
+                    <p class="mb-1">Saved life plans: <strong>{{ plan_count }}</strong> of {{ plan_limit }}</p>
+                    <div class="progress mb-3" role="progressbar" aria-label="Saved life plans used" aria-valuenow="{{ plan_count }}" aria-valuemin="0" aria-valuemax="{{ plan_limit }}">
                         <div class="progress-bar" style="width: {% widthratio plan_count plan_limit 100 %}%"></div>
                     </div>
                     {% if user.has_usable_password %}<a class="btn btn-action-empty me-2 mb-2" href="{% url 'password_change' %}"><i class="bi bi-key" aria-hidden="true"></i> Change password</a>{% else %}<a class="btn btn-action-empty me-2 mb-2" href="{% url 'password_reset' %}"><i class="bi bi-key" aria-hidden="true"></i> Set a password</a>{% endif %}
-                    <a class="btn btn-action-empty mb-2" href="{% url 'userplans' %}"><i class="bi bi-list-ul" aria-hidden="true"></i> My plans</a>
+                    <a class="btn btn-action-empty mb-2" href="{% url 'userplans' %}"><i class="bi bi-list-ul" aria-hidden="true"></i> My Life Plans</a>
                 </div>
             </section>
         </div>
 
         <div class="col-12">
-            <section class="card dashboard-card" aria-labelledby="premium-heading" id="premium">
+            <section class="card account-panel account-premium" aria-labelledby="premium-heading" id="premium">
                 <div class="card-body">
                     <h2 class="fs-5" id="premium-heading"><i class="bi bi-star-fill text-warning" aria-hidden="true"></i> FI Planner Premium</h2>
-                    <ul class="list-unstyled mb-3">
+                    <ul class="account-features list-unstyled my-3">
                         {% for name, description in premium_features %}
-                        <li class="mb-2">
+                        <li>
                             <i class="bi {% if profile.is_premium %}bi-check-circle-fill text-success{% else %}bi-lock-fill text-muted{% endif %}" aria-hidden="true"></i>
-                            <strong>{{ name }}</strong> <span class="text-muted">&ndash; {{ description }}</span>
+                            <span><strong class="d-block">{{ name }}</strong><span class="text-muted small">{{ description }}</span></span>
                         </li>
                         {% endfor %}
                     </ul>
@@ -103,7 +107,7 @@
         </div>
 
         <div class="col-12">
-            <section class="card dashboard-card border-danger" aria-labelledby="delete-heading">
+            <section class="card account-panel account-danger" aria-labelledby="delete-heading">
                 <div class="card-body">
                     <h2 class="fs-5 text-danger" id="delete-heading">Delete account</h2>
                     <p class="text-muted">Permanently deletes your account and all saved plans. This cannot be undone.</p>

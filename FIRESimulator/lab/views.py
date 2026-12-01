@@ -52,17 +52,26 @@ def remember(request, sc):
         request.session['lab_ids'] = ids + [str(sc.pk)]
 
 
-def claim_session_scenarios(request):
+def claim_on_login(sender, request, user, **kwargs):
+    if request is not None and settings.LAB_ENABLED:
+        claim_session_scenarios(request, user)
+
+
+def claim_session_scenarios(request, user, only=None):
     """Attach scenarios started anonymously in this browser to the signed-in user, up to their plan's limit."""
     ids = request.session.get('lab_ids')
-    if not ids or not request.user.is_authenticated:
+    if not ids or not user.is_authenticated:
         return
-    room = max(0, scenario_limit(request.user) - request.user.lab_scenarios.count())
-    pending = list(Scenario.objects.filter(pk__in=ids, owner__isnull=True).order_by('created'))
+    room = max(0, scenario_limit(user) - user.lab_scenarios.count())
+    pending = Scenario.objects.filter(pk__in=ids, owner__isnull=True).order_by('created')
+    if only is not None:
+        pending = pending.filter(pk=only)
+    claimed = set()
     for sc in pending[:room]:
-        sc.owner = request.user
+        sc.owner = user
         sc.save(update_fields=['owner'])
-    left = [str(sc.pk) for sc in pending[room:]]
+        claimed.add(str(sc.pk))
+    left = [value for value in ids if value not in claimed]
     if left:
         request.session['lab_ids'] = left
     else:
@@ -211,8 +220,9 @@ def home(request):
 @lab_only
 def scenario(request, pk):
     sc = get_scenario(request, pk)
-    claim_session_scenarios(request)
-    sc.refresh_from_db()
+    if sc.owner_id is None and str(sc.pk) in request.session.get('lab_ids', []):
+        claim_session_scenarios(request, request.user, only=sc.pk)
+        sc.refresh_from_db()
     user = request.user
     premium = user_is_premium(user)
     rebalance(sc)

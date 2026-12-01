@@ -599,3 +599,18 @@ tr {
 .plans-toolbar{padding:1rem 1.25rem;border-radius:1rem;background:#fff;box-shadow:0 .25rem 1rem rgba(10,10,10,.07);border-left:5px solid #285C53}
 .dropdown-menu.starter-menu{width:min(24rem,calc(100vw - 2rem));min-width:0;max-height:60vh;overflow-y:auto}
 .starter-menu .dropdown-item{white-space:normal;overflow-wrap:anywhere;padding-block:.5rem}
+
+/* Account overview */
+.account-hero{padding:clamp(1.5rem,4vw,2.75rem);border-radius:1.25rem;color:white;background:radial-gradient(circle at 85% 0,rgba(255,255,255,.1) 0 5rem,transparent 5.1rem),linear-gradient(115deg,#1d4640,#285C53 54%,#4F378A);box-shadow:0 .5rem 1.5rem rgba(29,70,64,.18)}
+.account-hero .text-uppercase{color:#ffd9c7;letter-spacing:.08em}
+.account-panel{border:1px solid #dce7e3;border-top:4px solid #285C53;border-radius:1rem;background:white;box-shadow:0 .35rem 1rem rgba(29,70,64,.09)}
+.account-panel .card-body{padding:clamp(1rem,3vw,1.75rem)}
+.account-panel h2{color:#285C53;font-weight:700}
+.account-panel .progress{height:.6rem;background:#e6eeeb}
+.account-panel .progress-bar{background:#285C53}
+.account-premium{border-top-color:#4F378A;background:linear-gradient(155deg,#f6f2fb,white 65%)}
+.account-premium h2{color:#4F378A}
+.account-features{display:grid;gap:.75rem}
+.account-features li{display:flex;align-items:baseline;gap:.65rem;padding:.75rem 1rem;border:1px solid #e8e2ef;border-radius:.75rem;background:white}
+.account-danger{border:1px solid #e9c9cc;border-left:4px solid #a43545;background:#fffafb;box-shadow:none}
+@media (min-width:768px){.account-features{grid-template-columns:repeat(2,minmax(0,1fr))}}

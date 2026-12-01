@@ -256,6 +256,21 @@ class OwnershipAndPremiumTests(TestCase):
         sc.refresh_from_db()
         self.assertEqual(sc.owner, self.u)
 
+    def test_deleting_only_plan_leaves_free_slot_with_pending_browser_plan(self):
+        owned = Scenario.objects.create(age=30, owner=self.u)
+        self.client.post(reverse('lab_home'), {'age': 35})
+        draft = Scenario.objects.get(owner=None)
+        self.client.force_login(self.u)
+        self.client.get(reverse('userplans'))
+        response = self.client.post(reverse('lab_remove', args=[owned.pk]), follow=True)
+        self.assertContains(response, '0 of 1 used')
+        self.assertFalse(Scenario.objects.filter(pk=owned.pk).exists())
+        self.assertContains(self.client.get(reverse('userplans')), 'No life plans yet.')
+        draft.refresh_from_db()
+        self.assertIsNone(draft.owner)
+        self.client.post(reverse('lab_home'), {'age': 42})
+        self.assertEqual(self.u.lab_scenarios.get().age, 42)
+
     def test_mine_requires_login(self):
         self.assertEqual(self.client.get(reverse('lab_mine')).status_code, 302)
 
