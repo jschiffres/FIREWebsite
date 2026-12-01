@@ -6,7 +6,7 @@ import logging
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.db.models import Count
+from django.core.exceptions import ValidationError
 from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
@@ -14,12 +14,15 @@ from django.views.decorators.http import require_POST
 from FIRE import taxes
 from FIRE.models import user_is_premium
 
-from . import exports, simulation
+from . import exports, nlp, simulation, starters
 from .forms import item_form
 from .models import Item, Scenario
 
-NUM = ('amount', 'growth_pct', 'bonus_pct', 'contribution_limit', 'fixed_growth_pct', 'employer_match_pct')
+NUM = ('amount', 'growth_pct', 'bonus_pct', 'contribution_limit', 'fixed_growth_pct', 'employer_match_pct',
+       'volatility_pct', 'return_pct')
 PREMIUM_SCENARIO_LIMIT = 50
+FREE_ITEM_LIMIT = 12
+FREE_NL_USES = 2
 
 
 def lab_only(view):
@@ -83,7 +86,9 @@ def state(sc, premium=False):
     cfg = {'age': sc.age, 'plan_to_age': sc.plan_to_age, 'filing_status': sc.filing_status,
            'state': sc.state, 'seed': sc.id.int % (2 ** 32)}
     return {'scenario': {**{k: cfg[k] for k in ('age', 'plan_to_age', 'filing_status', 'state')}, 'name': sc.name},
-            'items': items, 'premium': premium, 'results': simulation.run(cfg, items, extras=premium)}
+            'items': items, 'premium': premium, 'results': simulation.run(cfg, items, extras=premium),
+            'item_cap': None if premium else FREE_ITEM_LIMIT,
+            'nl_left': None if premium else max(0, FREE_NL_USES - sc.nl_uses)}
 
 
 def _state(request, sc):
@@ -99,6 +104,80 @@ def _body(request):
 
 
 @lab_only
+@require_POST
+def from_plan(request, plan_id):
+    """Carry a quick plan's numbers into a new lab scenario."""
+    from FIRE.models import Plan
+    from FIRE.views import _can_access_plan
+    plan = get_object_or_404(Plan, pk=plan_id)
+    if not _can_access_plan(request, plan):
+        raise Http404
+    user = request.user
+    signed_in = user.is_authenticated
+    if signed_in and user.lab_scenarios.count() >= scenario_limit(user):
+        messages.warning(request, 'You have used all of your life plans. Delete one or upgrade to Premium to start another.')
+        return redirect('userplans')
+    tax = plan.tax_settings or {}
+    sc = Scenario.objects.create(
+        owner=user if signed_in else None, name=f'{plan.plan_name}'[:60], age=min(max(plan.current_age, 16), 90),
+        filing_status=tax.get('filing_status', 'single') if tax.get('filing_status') in ('single', 'married') else 'single')
+    last = plan.retirement_age - 1
+
+    def ages(entry):
+        start, stop = entry.get('start_age'), entry.get('stop_age')
+        start = None if start in (None, 'Current Age') else int(start)
+        stop = last if stop in (None, 'Target Retirement Age') else int(stop)
+        return start, stop
+
+    first_salary = None
+    order = 0
+    for inc in plan.incomes or []:
+        if inc.get('income_category') == 'One-time':
+            continue
+        start, stop = ages(inc)
+        first = Item.objects.create(
+            scenario=sc, kind='income', name=inc.get('income_name', 'Income')[:60], amount=inc['starting_amount'],
+            frequency='yearly', growth_pct=inc.get('yearly_change', 0), bonus_pct=inc.get('bonus_rate', 0),
+            start_age=start, end_mode='age', end_age=stop, priority=order,
+            payroll_taxed=inc.get('income_category') == 'Salary')
+        first_salary = first_salary or (first if inc.get('income_category') == 'Salary' else None)
+        order += 1
+    for exp in plan.expenses or []:
+        if exp.get('expense_category') == 'One-time':
+            continue
+        start, stop = ages(exp)
+        to_life = exp.get('stop_age') in (None, 'Target Retirement Age')
+        Item.objects.create(
+            scenario=sc, kind='expense', name=exp.get('expense_name', 'Expense')[:60], amount=exp['starting_amount'],
+            frequency='yearly', growth_pct=exp.get('yearly_change', 0), start_age=start,
+            end_mode='life' if to_life else 'age', end_age=None if to_life else stop, priority=order)
+        order += 1
+    kinds = {'ESRP': ('employer', 'pretax'), 'HSA': ('hsa', 'posttax'), 'IRA': ('ira', 'posttax'),
+             'TBA': ('taxable', 'posttax'), 'HYSA': ('cash', 'posttax')}
+    savings = plan.savings or []
+    if savings and savings[0] == 'Simple':
+        accounts = [{'saving_category': 'TBA', 'saving_name': 'Savings',
+                     'current_value': savings[1]['simple_net_worth'], 'yearly_growth': savings[1]['simple_yearly_growth']}]
+    else:
+        accounts = savings[1:]
+    for acct in accounts:
+        kind, contribution = kinds.get(acct['saving_category'], ('taxable', 'posttax'))
+        match = acct.get('employer_contribution_rate', 0) if kind == 'employer' else 0
+        Item.objects.create(
+            scenario=sc, kind='account', name=acct.get('saving_name', 'Account')[:60], amount=acct['current_value'],
+            frequency='yearly', account_type=kind, contribution_type=contribution,
+            fixed_growth=True, fixed_growth_pct=acct.get('yearly_growth', 0), priority=order,
+            allocation_pct=100 if kind == 'taxable' else 0,
+            savings_level='match' if match else ('max' if kind in ('employer', 'ira', 'hsa') else 'none'),
+            employer_match_pct=match, linked_income=first_salary if kind == 'employer' else None)
+        order += 1
+    rebalance(sc)
+    if not signed_in:
+        remember(request, sc)
+    return redirect('lab_scenario', pk=sc.pk)
+
+
+@lab_only
 def home(request):
     error = ''
     user = request.user
@@ -106,13 +185,19 @@ def home(request):
     owned = user.lab_scenarios.count() if signed_in else 0
     limit = scenario_limit(user) if signed_in else None
     if request.method == 'POST':
+        template = request.POST.get('template', '')
         try:
             age = int(request.POST.get('age', ''))
         except ValueError:
             age = 0
         if signed_in and owned >= limit:
-            error = (f'You have used all {limit} of your scenarios. Delete one'
+            error = (f'You have used all {limit} of your life plans. Delete one'
                      f'{"" if user_is_premium(user) else " or upgrade to Premium"} to start another.')
+        elif template in starters.STARTERS:
+            sc = starters.create_from_starter(template, owner=user if signed_in else None)
+            if not signed_in:
+                remember(request, sc)
+            return redirect('lab_scenario', pk=sc.pk)
         elif 16 <= age <= 90:
             sc = Scenario.objects.create(age=age, owner=user if signed_in else None)
             if not signed_in:
@@ -120,7 +205,7 @@ def home(request):
             return redirect('lab_scenario', pk=sc.pk)
         else:
             error = 'Enter an age between 16 and 90.'
-    return render(request, 'lab/home.html', {'error': error, 'owned': owned, 'limit': limit})
+    return render(request, 'lab/home.html', {'error': error, 'owned': owned, 'limit': limit, 'starters': starters.STARTERS})
 
 
 @lab_only
@@ -134,7 +219,7 @@ def scenario(request, pk):
     others = user.is_authenticated and Scenario.objects.filter(owner=user).exclude(pk=sc.pk).exists()
     return render(request, 'lab/scenario.html', {
         'sc': sc, 'state': state(sc, premium), 'states': taxes.state_choices(),
-        'frequencies': Item.FREQUENCIES, 'account_types': Item.ACCOUNT_TYPES,
+        'frequencies': [f for f in Item.FREQUENCIES if f[0] != 'once'], 'account_types': Item.ACCOUNT_TYPES,
         'contribution_types': [c for c in Item.CONTRIBUTION_TYPES if c[0] != 'none'],
         'premium': premium, 'mine': user.is_authenticated and sc.owner_id == user.id,
         'limit': scenario_limit(user) if user.is_authenticated else None,
@@ -145,14 +230,7 @@ def scenario(request, pk):
 @lab_only
 @login_required
 def mine(request):
-    claim_session_scenarios(request)
-    rows = list(request.user.lab_scenarios.order_by('-created'))
-    counts = dict(Item.objects.filter(scenario__in=rows).values_list('scenario').annotate(n=Count('id')))
-    for sc in rows:
-        sc.item_count = counts.get(sc.pk, 0)
-    limit = scenario_limit(request.user)
-    return render(request, 'lab/mine.html', {
-        'scenarios': rows, 'limit': limit, 'at_limit': len(rows) >= limit, 'premium': user_is_premium(request.user)})
+    return redirect('userplans')
 
 
 @lab_only
@@ -164,7 +242,7 @@ def rename(request, pk):
     if name:
         sc.name = name
         sc.save(update_fields=['name'])
-    return redirect('lab_mine')
+    return redirect('userplans')
 
 
 @lab_only
@@ -174,14 +252,14 @@ def remove(request, pk):
     sc = get_scenario(request, pk)
     if sc.owner_id == request.user.id:
         sc.delete()
-        messages.success(request, 'Scenario deleted.')
-    return redirect('lab_mine')
+        messages.success(request, 'Life plan deleted.')
+    return redirect('userplans')
 
 
 def _export_blocked(request):
     if user_is_premium(request.user):
         return None
-    messages.warning(request, 'Exporting a lab scenario is a Premium feature. Upgrade your account to unlock it.')
+    messages.warning(request, 'Exporting a life plan is a Premium feature. Upgrade your account to unlock it.')
     return redirect('myaccount' if request.user.is_authenticated else 'loginuser')
 
 
@@ -216,6 +294,10 @@ def export_pdf(request, pk):
     return response
 
 
+def _item_cap_message():
+    return f'Free life plans hold up to {FREE_ITEM_LIMIT} items. Upgrade to Premium to add more.'
+
+
 @lab_only
 @require_POST
 def save_item(request, pk, item_pk=None):
@@ -227,6 +309,12 @@ def save_item(request, pk, item_pk=None):
         kind = inst.kind
     if kind not in ('income', 'expense', 'account'):
         return JsonResponse({'errors': {'kind': ['Unknown item type.']}}, status=400)
+    premium = user_is_premium(request.user)
+    if not inst and not premium and sc.items.count() >= FREE_ITEM_LIMIT:
+        return JsonResponse({'error': _item_cap_message(), 'upgrade': True}, status=403)
+    for opt, label in (('volatility_pct', 'volatility'), ('return_pct', 'average return')):
+        if not premium and data.get(opt) not in (None, ''):
+            return JsonResponse({'errors': {opt: [f'Custom {label} is a Premium feature.']}}, status=403)
     form = item_form(kind, data, inst, sc)
     if not form.is_valid():
         return JsonResponse({'errors': form.errors}, status=400)
@@ -239,6 +327,121 @@ def save_item(request, pk, item_pk=None):
     obj.save()
     rebalance(sc)
     return JsonResponse(_state(request, sc))
+
+
+@lab_only
+@require_POST
+def quick_add(request, pk):
+    """Plain-English entry: without 'items' it only previews what was understood; with 'items' it saves them."""
+    sc = get_scenario(request, pk)
+    data = _body(request)
+    drafts = data.get('items')
+    premium = user_is_premium(request.user)
+    if not premium and sc.nl_uses >= FREE_NL_USES:
+        return JsonResponse({'error': f'Free accounts can use plain English {FREE_NL_USES} times per life plan. '
+                                      'Upgrade to Premium for unlimited use.', 'upgrade': True}, status=403)
+    if drafts is None:
+        items, notes = nlp.parse(data.get('text'), sc, premium=premium)
+        return JsonResponse({'items': items, 'notes': notes})
+    if not isinstance(drafts, list) or not drafts or len(drafts) > 12:
+        return JsonResponse({'error': 'Nothing to add.'}, status=400)
+    room = None if premium else FREE_ITEM_LIMIT - sc.items.count()
+    if room is not None and len(drafts) > room:
+        msg = _item_cap_message() if room <= 0 else f'This life plan has room for {room} more item(s) on the free plan. Upgrade to Premium for unlimited items.'
+        return JsonResponse({'error': msg, 'upgrade': True}, status=403)
+    drafts = [d for d in drafts if isinstance(d, dict)]
+    drafts.sort(key=lambda d: d.get('kind') != 'income')
+    income = sc.items.filter(kind='income').exclude(frequency='once').order_by('created').first()
+    added, skipped = 0, []
+    for d in drafts:
+        kind = d.get('kind')
+        if kind not in ('income', 'expense', 'account'):
+            continue
+        level = d.get('savings_level')
+        d = {k: v for k, v in d.items() if k != 'savings_level' and (premium or k not in ('volatility_pct', 'return_pct'))}
+        if kind == 'account':
+            d['linked_income'] = income.pk if income and d.get('employer_match_pct') else ''
+        form = item_form(kind, d, None, sc)
+        if not form.is_valid():
+            details = ' '.join(str(message) for errors in form.errors.values() for message in errors)
+            skipped.append(f"{d.get('name') or kind}: {details}")
+            continue
+        obj = form.save(commit=False)
+        obj.scenario, obj.kind, obj.priority = sc, kind, sc.items.count()
+        if kind == 'account':
+            if obj.contribution_type in ('pretax', 'posttax') and level in ('match', 'max'):
+                obj.savings_level = level if level != 'match' or obj.employer_match_pct else 'none'
+            elif obj.contribution_type not in ('pretax', 'posttax'):
+                obj.allocation_pct, obj.savings_level = 0, 'none'
+        obj.save()
+        if kind == 'income' and obj.frequency != 'once' and income is None:
+            income = obj
+        added += 1
+    if not added:
+        return JsonResponse({'error': 'Nothing was added. ' + ' '.join(skipped)}, status=400)
+    sc.nl_uses += 1
+    sc.save(update_fields=['nl_uses'])
+    rebalance(sc)
+    out = _state(request, sc)
+    out.update(added=added, skipped=skipped)
+    return JsonResponse(out)
+
+
+@lab_only
+@require_POST
+def what_if(request, pk):
+    """Live dashboard sliders. Free: retirement age. Premium: also market return and spending."""
+    sc = get_scenario(request, pk)
+    data = _body(request)
+    premium = user_is_premium(request.user)
+    try:
+        retire = int(data.get('retire_age', sc.age + 1))
+        delta = float(data.get('return_delta', 0))
+        spend = float(data.get('spend_pct', 0))
+    except (TypeError, ValueError):
+        return JsonResponse({'error': 'Invalid values.'}, status=400)
+    if not premium and (delta or spend):
+        return JsonResponse({'error': 'Return and spending sliders are a Premium feature.', 'upgrade': True}, status=403)
+    if not (sc.age <= retire <= sc.plan_to_age) or not (-4 <= delta <= 4) or not (-30 <= spend <= 30):
+        return JsonResponse({'error': 'Values are out of range.'}, status=400)
+    items = [serialize_item(i) for i in sc.items.all()]
+    if not items:
+        return JsonResponse({'fi_age': None, 'success_pct': None})
+    cfg = {'age': sc.age, 'plan_to_age': sc.plan_to_age, 'filing_status': sc.filing_status,
+           'state': sc.state, 'seed': sc.id.int % (2 ** 32)}
+    return JsonResponse(simulation.what_if(cfg, items, retire, delta, spend))
+
+
+@lab_only
+@login_required
+def compare(request):
+    """Side-by-side view of two or three of the user's life plans (Premium)."""
+    if not user_is_premium(request.user):
+        messages.warning(request, 'Comparing life plans is a Premium feature. Upgrade your account to unlock it.')
+        return redirect('myaccount')
+    ids = [i for i in request.GET.getlist('plans') if i]
+    try:
+        scs = list(Scenario.objects.filter(owner=request.user, pk__in=ids)) if len(ids) <= 3 else []
+    except (ValueError, ValidationError):
+        scs = []
+    if len(scs) < 2:
+        messages.warning(request, 'Select two or three life plans to compare.')
+        return redirect('userplans')
+    rows = []
+    for sc in scs:
+        st = state(sc, True)
+        r = st['results']
+        rows.append({
+            'sc': sc, 'r': r, 'items': len(st['items']),
+            'income': r['income'][0] if r.get('income') else None,
+            'expenses': r['expenses'][0] if r.get('expenses') else None,
+            'savings_rate': r['savings_rate'][0] if r.get('savings_rate') else None,
+            'at_fi': (r['p50'][r['ages'].index(r['fi_age'])] if r.get('fi_age') in r.get('ages', []) else None),
+        })
+    chart = {'datasets': [{'label': row['sc'].name,
+                           'data': [{'x': a, 'y': v} for a, v in zip(row['r']['ages'], row['r'].get('p50', []))]}
+                          for row in rows]}
+    return render(request, 'lab/compare.html', {'rows': rows, 'chart': chart})
 
 
 @lab_only

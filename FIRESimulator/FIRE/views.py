@@ -23,7 +23,7 @@ from django.conf import settings
 from django.utils import timezone
 from .forms import CreateUserForm, FeedbackForm, PlanForm, EditPlanForm
 from .engine import PlanObject
-from .plan_input import saveplan, MAX_CUSTOM_ACCOUNTS
+from .plan_input import saveplan, savequickplan, savequickedit, quick_values, MAX_CUSTOM_ACCOUNTS
 from .emails import welcome_email
 from .articles import ARTICLES, ARTICLES_BY_SLUG
 from . import emails
@@ -295,12 +295,36 @@ LANDING_FAQ = [
     ("Do I need to link a bank account?", "No. You enter your numbers manually and can delete your data at any time from My Account."),
 ]
 
+def _lab_context(request):
+    """Lab data shared by the home page and My Plans & Labs."""
+    if not settings.LAB_ENABLED:
+        return {}
+    from lab import starters
+    from lab.views import scenario_limit
+    ctx = {'lab_starters': starters.STARTERS}
+    if request.user.is_authenticated:
+        owned = request.user.lab_scenarios.count()
+        limit = scenario_limit(request.user)
+        ctx.update({'lab_count': owned, 'lab_limit': limit, 'lab_at_limit': owned >= limit})
+    return ctx
+
 def landing(request):
     context = {'faq': LANDING_FAQ, 'premium_features': PREMIUM_FEATURES, 'premium_plan_limit': MAX_USER_PLANS}
+    context.update(_lab_context(request))
     if request.user.is_authenticated:
         plans = Plan.objects.filter(user=request.user).order_by('-id')
         latest = plans.first()
-        if latest:
+        latest_life = request.user.lab_scenarios.order_by('-created').first() if settings.LAB_ENABLED else None
+        if latest_life:
+            from lab.views import state as lab_state
+            res = lab_state(latest_life)['results']
+            context.update({
+                'latest_life_plan': latest_life,
+                'latest_life_fi_age': res.get('fi_age'),
+                'latest_life_success': res.get('success_pct'),
+                'life_item_count': latest_life.items.count(),
+            })
+        elif latest:
             fi = _summarize(latest)
             context.update({
                 'latest_plan': latest,
@@ -404,12 +428,14 @@ PLAN_SORTS = {
 }
 
 PREMIUM_FEATURES = [
-    ('What-if scenarios', 'Drag sliders for retirement age, savings and returns and see the projection update live.'),
-    ('Retirement withdrawal planning', 'See how long your portfolio lasts once you stop working, with spending, inflation and market-risk odds.'),
-    ('Plan comparison', 'Compare up to three plans side by side on one chart.'),
+    ('Unlimited items in a life plan', 'Free life plans hold 12 items. Premium has no limit on incomes, expenses, accounts and life events.'),
+    ('Charts and analysis', 'Account growth charts, a retirement-age comparison and the full cash flow picture beyond your FI age and timeline.'),
+    ('What-if sliders', 'Test market returns and spending live on your dashboard. Free accounts can test the retirement age.'),
+    ('Plan comparison', 'Compare up to three life plans side by side with a table and an overlay chart.'),
+    ('Plain English, unlimited', 'Describe your finances in a sentence and have them added to your plan. Free accounts get 2 uses per life plan.'),
+    ('Volatility by account', 'Set how much each account swings from year to year instead of using the defaults.'),
     ('CSV & PDF downloads', 'Export the full year-by-year projection to a spreadsheet, or download a polished PDF report of your plan to save or share.'),
-    ('Custom savings method', 'Add several accounts of any type, order them by priority, and choose how savings fill each one (up to the limit, a fixed amount, a percent, or just the employer match), mark old accounts as dormant, and keep a high yield savings account for surplus cash and shortfall years. Free plans use the Simple or Recommended methods.'),
-    ('More saved plans', 'Save up to 50 plans instead of just 1.'),
+    ('More saved plans', 'Save up to 50 life plans instead of just 1.'),
 ]
 
 # USER: My Account
@@ -568,11 +594,19 @@ def userplans(request):
             plan.fi_age = fi.fi_age if fi else "N/A"
             plan.funded_percent = fi.funded_percent if fi else None
         plans.sort(key=PLAN_SORTS[sort], reverse=descending)
-        return render(request, 'FIRE/userplans.html', {
+        context = {
             'plans': plans, 'q': query, 'sort': sort, 'dir': 'desc' if descending else 'asc',
             'total_plans': Plan.objects.filter(user=request.user).count(),
             'sort_columns': [('name', 'Name'), ('created', 'Date Created'), ('retirement', 'Retirement Age'), ('fi_age', 'FI Age'), ('funded', 'Funded')],
-        })
+        }
+        if settings.LAB_ENABLED:
+            from django.db.models import Count
+            from lab import views as lab_views
+            lab_views.claim_session_scenarios(request)
+            labs = list(request.user.lab_scenarios.annotate(item_count=Count('items')).order_by('-created'))
+            context.update(_lab_context(request))
+            context['labs'] = labs
+        return render(request, 'FIRE/userplans.html', context)
     else:
         messages.warning(request, "You must be logged in to view your plans.")
         return redirect('loginuser')
@@ -635,7 +669,7 @@ def runplan(request, plan_id):
     if request.method == "POST":
         form = EditPlanForm(request.POST, instance=plan)
         try:
-            updatedplan = saveplan(form, request, dashboard_edit=True)
+            updatedplan = savequickedit(form, request)
             if isinstance(updatedplan, str):
                 error = updatedplan
                 plan.refresh_from_db()
@@ -655,7 +689,7 @@ def runplan(request, plan_id):
         messages.warning(request, error)
         return render(request, 'FIRE/newplan.html', {'form': PlanForm(), 'error': error})
 
-    context = {'plan': plan, 'FIplan': FIplan, 'chart_data': FIplan.chart_data()}
+    context = {'plan': plan, 'FIplan': FIplan, 'chart_data': FIplan.chart_data(), 'quick': quick_values(plan)}
     if error:
         context['error'] = error
     if request.method == "POST":
@@ -685,17 +719,14 @@ def _plan_limit_error(request):
 def newplan(request):
 
     if request.method == "GET":
-        limit_error = _plan_limit_error(request)
-        if limit_error and request.user.is_authenticated:
-            messages.warning(request, limit_error)
-            return redirect('userplans' if user_is_premium(request.user) else 'myaccount')
-        return render(request, 'FIRE/newplan.html', {'form': PlanForm(), 'error': limit_error})
+        # The Lab is the product for new work; old links land there
+        return redirect('lab_home')
     limit_error = _plan_limit_error(request)
     if limit_error:
         return render(request, 'FIRE/newplan.html', {'form': PlanForm(request.POST), 'error': limit_error})
     form = PlanForm(request.POST)
     try:
-        newplan = saveplan(form, request)
+        newplan = savequickplan(form, request) if 'annual_income' in request.POST else saveplan(form, request)
         if isinstance(newplan, str):
             return render(request, 'FIRE/newplan.html', {'form': form, 'error': newplan})
         if not request.user.is_authenticated:
@@ -707,31 +738,20 @@ def newplan(request):
 
 TEMPLATE_PLAN = {
     'plan_name': 'Sample plan: Start from template',
-    'current_age': 27,
-    'retirement_age': 45,
+    'current_age': 30,
+    'retirement_age': 55,
     'incomes': [{
-        'income_category': 'Salary', 'income_name': 'Salary', 'starting_amount': 94000, 'yearly_change': 6.0,
-        'bonus_rate': 7.0, 'tax_rate': 22.0, 'tax_rate_change': 0.0,
+        'income_category': 'Salary', 'income_name': 'Salary', 'starting_amount': 95000, 'yearly_change': 3.0,
+        'bonus_rate': 0.0, 'tax_rate': 0.0, 'tax_rate_change': 0.0,
         'start_age': 'Current Age', 'stop_age': 'Target Retirement Age',
     }],
     'tax_settings': {'mode': 'auto', 'filing_status': 'single', 'state': 'NONE'},
     'expenses': [
-        {'expense_category': 'Recurring', 'expense_name': 'Cost of living', 'starting_amount': 25000,
-         'yearly_change': 2.7, 'start_age': 'Current Age', 'stop_age': 'Target Retirement Age'},
-        {'expense_category': 'Recurring', 'expense_name': 'Bills', 'starting_amount': 18000,
-         'yearly_change': 2.7, 'start_age': 'Current Age', 'stop_age': 'Target Retirement Age'},
+        {'expense_category': 'Recurring', 'expense_name': 'Spending', 'starting_amount': 48000,
+         'yearly_change': 2.5, 'start_age': 'Current Age', 'stop_age': 'Target Retirement Age'},
     ],
-    'savings': ['Recommended',
-        {'saving_category': 'ESRP', 'saving_name': '401(k)', 'current_value': 47000, 'yearly_growth': 7.0,
-         'employer_contribution_rate': 4.0, 'contribution_limit': 24500, 'contribution_limit_step': 500},
-        {'saving_category': 'HSA', 'saving_name': 'HSA', 'current_value': 13000, 'yearly_growth': 6.0,
-         'contribution_limit': 4400, 'contribution_limit_step': 100},
-        {'saving_category': 'IRA', 'saving_name': 'Roth IRA', 'current_value': 17000, 'yearly_growth': 7.0,
-         'contribution_limit': 7500, 'contribution_limit_step': 0},
-        {'saving_category': 'TBA', 'saving_name': 'Brokerage', 'current_value': 28000, 'yearly_growth': 7.0},
-    ],
+    'savings': ['Simple', {'simple_net_worth': 90000, 'simple_yearly_growth': 6.0}],
 }
-
 # PLANS: Start from a ready-made sample plan
 @require_POST
 def templateplan(request):

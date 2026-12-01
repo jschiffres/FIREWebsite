@@ -252,9 +252,8 @@ class SurveyAndPermissionTests(TestCase):
         self.client.force_login(self.owner)
         plan = self.create_plan()
         page = self.client.get(reverse('runplan', args=[plan.id])).content.decode()
-        self.assertIn('fireModalGuard', page)
-        self.assertIn('data-method="Simple"', page)
-        self.assertNotIn('name="saving_option" id="saving_option_custom" value="Custom"  hx-get', page)
+        self.assertNotIn('fireModalGuard', page)
+        self.assertNotIn('<form method="post" action="/lab', page)
         self.assertIn('Coast FI age', page)
 
     def test_csv_download(self):
@@ -286,11 +285,10 @@ class SurveyAndPermissionTests(TestCase):
     def test_free_plan_limit_and_premium_lifts_it(self):
         self.client.force_login(self.owner)
         self.create_plan()
-        self.create_plan()
         blocked = self.client.post(reverse('newplan'), survey_post())
         self.assertEqual(blocked.status_code, 200)
-        self.assertRedirects(self.client.get(reverse('newplan')), reverse('myaccount'), fetch_redirect_response=False)
-        self.assertEqual(Plan.objects.filter(user=self.owner).count(), 2)
+        self.assertRedirects(self.client.get(reverse('newplan')), reverse('lab_home'), fetch_redirect_response=False)
+        self.assertEqual(Plan.objects.filter(user=self.owner).count(), 1)
         self.make_premium(self.owner)
         self.assertEqual(self.client.post(reverse('newplan'), survey_post()).status_code, 302)
 
@@ -731,8 +729,8 @@ class AnonymousLiveTableTests(TestCase):
 class TemplatePlanTests(TestCase):
     def test_anonymous_template_plan_opens_dashboard(self):
         page = self.client.get(reverse('landing'))
-        self.assertContains(page, 'Start from template')
-        self.assertContains(page, 'Start from scratch')
+        self.assertNotContains(page, 'Find my number')
+        self.assertNotContains(page, 'Try a sample plan')
         response = self.client.post(reverse('templateplan'))
         self.assertEqual(response.status_code, 302)
         plan = Plan.objects.get()

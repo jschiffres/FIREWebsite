@@ -95,18 +95,18 @@
         {% if user.is_authenticated %}
           <div class="collapse navbar-collapse" id="navbarText">
             <ul class="nav ms-auto me-2">
+              {% if lab_enabled %}<li class="nav-item">
+                <a class="nav-link link-light" href="{% url 'lab_home' %}">New Life Plan</a>
+              </li>{% endif %}
               <li class="nav-item">
-                <a class="nav-link link-light" href="{% url 'newplan' %}">New Plan</a>
-              </li>
-              <li class="nav-item">
-                <a class="nav-link link-light" href="{% url 'userplans' %}">My Plans</a>
+                <a class="nav-link link-light" href="{% url 'userplans' %}">My Life Plans</a>
               </li>
               <li class="nav-item">
                 <a class="nav-link link-light" href="{% url 'myaccount' %}">My Account{% if is_premium %} <i class="bi bi-star-fill text-warning" aria-label="Premium"></i>{% endif %}</a>
               </li>
               {% if not is_premium %}
               <li class="nav-item d-flex align-items-center">
-                <a class="nav-link link-warning" href="{% url 'myaccount' %}#premium"><i class="bi bi-star" aria-hidden="true"></i> Go Premium</a>
+                <a class="nav-link nav-premium" href="{% url 'myaccount' %}#premium"><i class="bi bi-star-fill" aria-hidden="true"></i> Go Premium</a>
               </li>
               {% endif %}
               <li class="nav-item">
@@ -120,14 +120,14 @@
         {% else %}
           <div class="collapse navbar-collapse" id="navbarText">
             <ul class="nav ms-auto me-2">
-              <li class="nav-item">
-                <a class="nav-link link-light" href="{% url 'newplan' %}">New Plan</a>
-              </li>
+              {% if lab_enabled %}<li class="nav-item">
+                <a class="nav-link link-light" href="{% url 'lab_home' %}">New Life Plan</a>
+              </li>{% endif %}
               <li class="nav-item">
                 <a class="nav-link link-light" href="{% url 'loginuser' %}">Login</a>
               </li>
               <li class="nav-item">
-                <a class="nav-link link-light" href="{% url 'signupuser' %}">Sign-up</a>
+                <a class="nav-link nav-cta" href="{% url 'signupuser' %}">Sign-up</a>
               </li>
             </ul>
             <!-- <ul class="nav ms-auto me-5">
@@ -136,7 +136,6 @@
                   Welcome
                 </a>
                 <ul class="dropdown-menu me-5">
-                  <li><a class="dropdown-item" href="{% url 'newplan' %}">New Plan</a></li>
                   <li><a class="dropdown-item" href="{% url 'loginuser' %}">Login</a></li>
                   <li><a class="dropdown-item" href="{% url 'signupuser' %}">Sign-up</a></li>
                 </ul>
@@ -189,7 +188,7 @@
           <div class="col-6 col-md-3 offset-md-1">
             <h2 class="footer-heading">Product</h2>
             <ul class="list-unstyled mb-0">
-              <li><a href="{% url 'newplan' %}">New plan</a></li>
+              {% if lab_enabled %}<li><a href="{% url 'lab_home' %}">New life plan</a></li>{% endif %}
               <li><a href="{% url 'learn' %}">Learn</a></li>
               <li><a href="{% url 'fire_calculator' %}">FIRE calculator</a></li>
               <li><a href="{% url 'coast_fire_calculator' %}">Coast FIRE calculator</a></li>

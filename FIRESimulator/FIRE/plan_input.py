@@ -237,6 +237,102 @@ def _parse_tax_settings(request):
     return {'mode': 'auto', 'filing_status': status, 'state': state}
 
 
+QUICK_RAISE = 3.0
+QUICK_INFLATION = 2.5
+QUICK_RETURN = 6.0
+
+
+def _parse_quick(request):
+    income = _single(request, 'annual_income', _to_int, "yearly income")
+    spending = _single(request, 'annual_spending', _to_int, "yearly spending")
+    savings = _single(request, 'current_savings', _to_int, "current savings")
+    if min(income, spending, savings) < 0:
+        raise PlanInputError("Amounts can not be negative.")
+    values = {'income': income, 'spending': spending, 'savings': savings,
+              'growth': QUICK_RETURN, 'raise': QUICK_RAISE, 'inflation': QUICK_INFLATION}
+    for key, name, label in (('growth', 'expected_return', "expected return"),
+                             ('raise', 'income_growth', "income raise"),
+                             ('inflation', 'spending_growth', "spending inflation")):
+        if request.POST.get(name, '') != '':
+            values[key] = _single(request, name, float, label)
+            _check_range(values[key], -50, 50, label.capitalize())
+    status = request.POST.get('filing_status', 'single')
+    if status not in taxes.FILING_STATUSES:
+        raise PlanInputError("Invalid filing status.")
+    values['status'] = status
+    return values
+
+
+def _apply_quick(plan, v):
+    plan.incomes = [{
+        'income_category': 'Salary', 'income_name': 'Salary', 'starting_amount': v['income'],
+        'yearly_change': v['raise'], 'bonus_rate': 0.0, 'tax_rate': 0.0, 'tax_rate_change': 0.0,
+        'start_age': 'Current Age', 'stop_age': 'Target Retirement Age'}]
+    plan.tax_settings = {'mode': 'auto', 'filing_status': v['status'], 'state': taxes.NO_STATE}
+    plan.expenses = [{
+        'expense_category': 'Recurring', 'expense_name': 'Spending', 'starting_amount': v['spending'],
+        'yearly_change': v['inflation'], 'start_age': 'Current Age', 'stop_age': 'Target Retirement Age'}]
+    plan.savings = ['Simple', {'simple_net_worth': v['savings'], 'simple_yearly_growth': v['growth']}]
+
+
+def quick_values(plan):
+    """Card values for a plan built by the quick form, or None when the plan has a more complex structure."""
+    try:
+        savings, incomes, expenses = plan.savings or [], plan.incomes or [], plan.expenses or []
+        if (len(savings) != 2 or savings[0] != 'Simple' or len(incomes) != 1 or len(expenses) != 1
+                or incomes[0]['income_category'] != 'Salary' or expenses[0]['expense_category'] != 'Recurring'):
+            return None
+        return {'income': incomes[0]['starting_amount'], 'raise': incomes[0]['yearly_change'],
+                'spending': expenses[0]['starting_amount'], 'inflation': expenses[0]['yearly_change'],
+                'savings': savings[1]['simple_net_worth'], 'growth': savings[1]['simple_yearly_growth'],
+                'status': (plan.tax_settings or {}).get('filing_status', 'single')}
+    except (KeyError, TypeError):
+        return None
+
+
+def savequickplan(form, request):
+    """Build a plan from the short 'find my number' form. Returns the Plan or an error message string."""
+    try:
+        if not request.POST.get('plan_name'):
+            return "Please provide a name for this plan."
+        _parse_ages(request)
+        values = _parse_quick(request)
+    except PlanInputError as error:
+        return str(error)
+    if not form.is_valid():
+        return " ".join(error for errors in form.errors.values() for error in errors)
+    try:
+        plan = form.save(commit=False)
+        if request.user.is_authenticated:
+            plan.user = request.user
+        _apply_quick(plan, values)
+        plan.save()
+        return plan
+    except Exception as e:
+        print(f"Error Saving: {e}")
+        return "Error saving plan, please try again."
+
+
+def savequickedit(form, request):
+    """Dashboard edit: ages always, plus the Income/Spending/Savings cards when present on a quick plan."""
+    plan = form.instance
+    try:
+        _parse_ages(request)
+        values = _parse_quick(request) if 'annual_income' in request.POST and quick_values(plan) else None
+    except PlanInputError as error:
+        return str(error)
+    if not form.is_valid():
+        return " ".join(error for errors in form.errors.values() for error in errors)
+    try:
+        plan = form.save(commit=False)
+        if values:
+            _apply_quick(plan, values)
+        plan.save()
+        return plan
+    except Exception as e:
+        print(f"Error Saving: {e}")
+        return "Error saving plan, please try again."
+
 def saveplan(form, request, dashboard_edit=False):
     """Validate the submitted plan and save it. Returns the Plan, or an error message string."""
     try:

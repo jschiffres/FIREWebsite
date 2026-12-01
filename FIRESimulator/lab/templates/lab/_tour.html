@@ -5,7 +5,7 @@
   #tourPop h6{color:#285C53;font-weight:700}
 </style>
 <div id="tourShade"></div><div id="tourHole" style="display:none"></div>
-<div id="tourPop" role="dialog" aria-live="polite" aria-label="Lab tour">
+<div id="tourPop" role="dialog" aria-live="polite" aria-label="Life plan tour">
   <h6 id="tourTitle"></h6>
   <p class="small mb-3" id="tourText"></p>
   <div class="d-flex align-items-center gap-2">
@@ -20,14 +20,14 @@
   const KEY = 'labTourDone', $ = s => document.querySelector(s);
   const prem = {{ premium|yesno:"true,false" }};
   const steps = [
-    {title:'Welcome to the FI Planner Lab', text:'This quick tour shows how to build a plan. Nothing here is permanent, so feel free to experiment.'},
+    {title:'Welcome to the FI Planner Life Plan', text:'This quick tour shows how to build a plan. Nothing here is permanent, so feel free to experiment.'},
     {sel:'#addBar', title:'Add your money', text:'Start by adding incomes, expenses and accounts. Each one opens a form right on the page. Save it and it joins your plan.'},
     {sel:'#sidebar', title:'Your plan', text:'Everything you add is listed here, colored by type. Hover an item to see details, view its chart or edit it.'},
     {sel:'#kpis', title:'Your numbers', text:'As you add items, your net worth, FI age, 4% rule age and the chance your plan holds are calculated with Monte Carlo simulation.'},
     {sel:'#charts', title:'Your charts', text:'Once you have a few items, charts appear: your whole timeline, a cash-flow Sankey you can scrub by year, and more.', fallback:'Once you have a few items, charts appear here: your whole timeline and a cash-flow Sankey you can scrub by year.'},
     {sel:'#allocCard', title:'Savings allocation', text:'Decide where your savings go: tax-advantaged accounts by priority, then the rest across taxable accounts.', fallback:'After you add accounts, a savings allocation card lets you set which accounts get your savings first.'},
-    {sel:'#settingsBtn', title:'Settings', text:'Change your age, plan age, filing status and state here' + '{% if mine %} and rename your scenario{% endif %}.'},
-    {sel:'#exportBar', title:'Save and export', text: prem ? 'Download your scenario as a CSV or PDF at any time.' : 'Premium unlocks CSV and PDF downloads, extra charts and unlimited scenarios. Free accounts keep {{ free_plan_limit }} scenarios.'},
+    {sel:'#settingsBtn', title:'Settings', text:'Change your age, plan age, filing status and state here' + '{% if mine %} and rename your plan{% endif %}.'},
+    {sel:'#exportBar', title:'Save and export', text: prem ? 'Download your plan as a CSV or PDF at any time.' : 'Premium unlocks CSV and PDF downloads, extra charts, what-if sliders, unlimited items and plain English, and plan comparison. Free accounts keep {{ free_plan_limit }} life plan{{ free_plan_limit|pluralize }} of up to 12 items.'},
     {title:'You are ready', text:'Add your first income to get started. You can replay this tour anytime with the Take the tour button.'}
   ];
   let i = 0, open = false;

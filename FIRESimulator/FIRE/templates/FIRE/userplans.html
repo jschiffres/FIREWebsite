@@ -41,24 +41,51 @@ letter-spacing: 0.17px;
     }
 </style>
 
-<!-- QUESTIONNAIRE NAVBAR -->
-<nav id="app-navbar" class="navbar mt-0 shadow-lg sticky-top navbar-expand-lg">
+<!-- PAGE HEADER -->
+<nav id="app-navbar" class="navbar mt-0 sticky-top page-header" aria-label="Page header">
     <div class="container">
-        <h1 class="mt-3 mb-3 fs-3 fw-bold" id="nav-header">My Plans</h1>
-        <ul class="nav nav-pills">
-			<form action="{% url 'newplan' %}">
-				<li><button type="submit" class="btn btn-sm btn-action-filled"><i class="bi bi-plus-circle"></i> New Plan</button></li>
-			</form>
-        </ul>
+        <div class="d-flex align-items-center gap-3">
+            <span class="page-header-icon" aria-hidden="true"><i class="bi bi-compass"></i></span>
+            <h1 class="m-0 fs-4 fw-bold" id="nav-header">My Life Plans</h1>
+        </div>
+        {% if lab_starters %}
+        <div class="page-usage" role="status" aria-label="{{ lab_count }} of {{ lab_limit }} life plans used">
+            <span class="small fw-semibold">{{ lab_count }} of {{ lab_limit }} used</span>
+            <div class="progress" aria-hidden="true"><div class="progress-bar{% if lab_at_limit %} bg-warning{% endif %}" style="width:{% widthratio lab_count lab_limit 100 %}%"></div></div>
+        </div>
+        {% endif %}
     </div>
 </nav>
 
 <div class="container mt-4">
-	{% if total_plans %}
+	<div class="plans-toolbar mb-4">
+		{% if lab_starters %}
+		{% if lab_at_limit %}
+		<span class="small text-muted">Limit reached.{% if not is_premium %} <a href="{% url 'myaccount' %}#premium">Upgrade for more</a>.{% endif %}</span>
+		{% else %}
+		<form method="post" action="{% url 'lab_home' %}" class="d-flex flex-wrap gap-2 align-items-center">
+			{% csrf_token %}
+			<input type="number" name="age" min="16" max="90" class="form-control" style="width:120px" placeholder="Your age" aria-label="Your age" required>
+			<button class="btn btn-action-filled"><i class="bi bi-plus-circle"></i> New life plan</button>
+			<span class="text-muted small px-1">or</span>
+			<div class="dropdown">
+				<button type="button" class="btn btn-action-empty dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false"><i class="bi bi-lightning-charge" aria-hidden="true"></i> Start from a template</button>
+				<ul class="dropdown-menu">
+					{% for key, t in lab_starters.items %}
+					<li><button name="template" value="{{ key }}" formnovalidate class="dropdown-item"><strong>{{ t.title }}</strong><br><span class="small text-muted">{{ t.blurb }}</span></button></li>
+					{% endfor %}
+				</ul>
+			</div>
+		</form>
+		{% endif %}
+		{% else %}
+		<a class="btn btn-action-filled" href="{% url 'lab_home' %}"><i class="bi bi-plus-circle"></i> New life plan</a>
+		{% endif %}
+	</div>	{% if total_plans %}
 	<form method="get" action="{% url 'userplans' %}" class="row g-2 mb-3" role="search">
 		<div class="col-sm-8 col-md-6">
-			<label for="plan-search" class="visually-hidden">Search plans by name</label>
-			<input type="search" class="form-control" id="plan-search" name="q" value="{{ q }}" placeholder="Search plans by name">
+			<label for="plan-search" class="visually-hidden">Search by name</label>
+			<input type="search" class="form-control" id="plan-search" name="q" value="{{ q }}" placeholder="Search by name">
 		</div>
 		<input type="hidden" name="sort" value="{{ sort }}">
 		<input type="hidden" name="dir" value="{{ dir }}">
@@ -225,15 +252,114 @@ letter-spacing: 0.17px;
 	</script>
 	{% elif total_plans %}
 	<div class="text-center">
-		<h2>No plans match "{{ q }}"</h2>
+		<h2>Nothing matches "{{ q }}"</h2>
 		<a class="btn btn-action-empty" href="{% url 'userplans' %}">Clear search</a>
 	</div>
-	{% else %}
+	{% elif not labs %}
 	<div class="text-center">
-		<h2>Looks like you don't have any plans!</h2>
+		<h2>Looks like you haven't started yet!</h2>
 		<br>
-		<a role="button" class="btn btn-lg btn-action-filled" href="{% url 'newplan' %}"><i class="bi bi-plus-circle"></i> New Plan</a>
+		<a role="button" class="btn btn-lg btn-action-filled" href="{% url 'lab_home' %}"><i class="bi bi-plus-circle"></i> New life plan</a>
 	</div>
+	{% endif %}
+
+	{% if lab_starters %}
+	{% if labs %}
+	<div class="container tbl-container mb-3">
+		<div class="row tbl-fixed">
+			<table class="table table-hover table-striped table-condensed">
+				<caption class="visually-hidden">Your life plans</caption>
+				<thead>
+					<tr>
+						<th scope="col" style="width:1%;"><span class="visually-hidden">Compare</span></th>
+						<th scope="col">Name</th>
+						<th scope="col">Date Created</th>
+						<th scope="col">Age</th>
+						<th scope="col">Plan To</th>
+						<th scope="col">Items</th>
+						<th scope="col">Actions</th>
+					</tr>
+				</thead>
+				<tbody>
+					{% for s in labs %}
+					<tr>
+						<td style="vertical-align: middle;">{% if is_premium %}<input class="form-check-input lab-compare-check" type="checkbox" name="plans" value="{{ s.pk }}" form="lab-compare-form" aria-label="Select {{ s.name }} to compare">{% endif %}</td>
+						<td style="vertical-align: middle;">{{ s.name }}</td>
+						<td style="vertical-align: middle;">{{ s.created|date:"D d M Y" }}</td>
+						<td style="vertical-align: middle;">{{ s.age }}</td>
+						<td style="vertical-align: middle;">{{ s.plan_to_age }}</td>
+						<td style="vertical-align: middle;">{{ s.item_count }}</td>
+						<td>
+							<div class="btn-group p-1" role="group">
+								<a class="btn btn-sm btn-edit-savings me-2" href="{% url 'lab_scenario' s.pk %}"><i class="bi bi-play"></i> Open</a>
+								<button type="button" class="btn btn-sm me-2" data-bs-toggle="modal" data-bs-target="#labRenameModal{{ s.pk }}" aria-label="Rename {{ s.name }}"><i class="bi bi-pencil-square" aria-hidden="true"></i></button>
+								<button type="button" class="btn btn-sm" data-lab-del="{% url 'lab_remove' s.pk %}" data-name="{{ s.name }}" aria-label="Delete {{ s.name }}"><i class="bi bi-trash action-icon" aria-hidden="true"></i></button>
+								<div class="modal fade" id="labRenameModal{{ s.pk }}" tabindex="-1" aria-label="Rename life plan" aria-hidden="true">
+									<div class="modal-dialog modal-dialog-centered">
+										<form class="modal-content back-modal" method="POST" action="{% url 'lab_rename' s.pk %}">
+											{% csrf_token %}
+											<div class="modal-header">
+												<h5 class="modal-title">Rename life plan</h5>
+												<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+											</div>
+											<div class="modal-body">
+												<label for="labRenameInput{{ s.pk }}" class="form-label">Name</label>
+												<input type="text" class="form-control" id="labRenameInput{{ s.pk }}" name="name" value="{{ s.name }}" maxlength="60" required>
+											</div>
+											<div class="modal-footer" style="background: #FCFBF9;">
+												<button type="submit" class="btn btn-action-filled">Save</button>
+											</div>
+										</form>
+									</div>
+								</div>
+							</div>
+						</td>
+					</tr>
+					{% endfor %}
+				</tbody>
+			</table>
+		</div>
+	</div>
+	{% if is_premium %}
+	<form id="lab-compare-form" method="get" action="{% url 'lab_compare' %}" class="mb-3">
+		<button type="submit" id="lab-compare-button" class="btn btn-action-empty" disabled><i class="bi bi-bar-chart"></i> Compare selected life plans (2-3)</button>
+	</form>
+	<script>
+		(function () {
+			const checks = document.querySelectorAll('.lab-compare-check'), btn = document.getElementById('lab-compare-button');
+			const update = () => { const n = document.querySelectorAll('.lab-compare-check:checked').length; btn.disabled = n < 2 || n > 3; };
+			checks.forEach(c => c.addEventListener('change', update));
+		})();
+	</script>
+	{% elif labs|length > 1 %}
+	<a class="btn btn-action-empty mb-3" href="{% url 'myaccount' %}#premium"><i class="bi bi-lock-fill" aria-hidden="true"></i> Compare life plans <span class="badge text-bg-warning">Premium</span></a>
+	{% endif %}
+	{% else %}
+	<p class="text-muted">No life plans yet. Start one above, from scratch or from a template.</p>
+	{% endif %}
+	<div class="modal fade" id="labDelModal" data-bs-backdrop="delete" tabindex="-1" aria-label="Delete life plan?" aria-hidden="true">
+		<div class="modal-dialog modal-dialog-centered">
+			<div class="modal-content back-modal">
+				<div class="modal-header">
+					<h5 class="modal-title"><i class="bi-exclamation-circle-fill"></i> <span id="labDelName"></span></h5>
+					<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+				</div>
+				<div class="modal-body">Are you sure you want to <b style="color:red">DELETE</b> this life plan?</div>
+				<div class="modal-footer" style="background: #FCFBF9;">
+					<form method="post" id="labDelForm">{% csrf_token %}<button class="btn btn-danger"><i class="bi bi-x-circle-fill"> </i>Delete</button></form>
+				</div>
+			</div>
+		</div>
+	</div>
+	<script>
+		document.body.appendChild(document.getElementById('labDelModal'));
+		document.querySelectorAll('[id^="labRenameModal"]').forEach(m => document.body.appendChild(m));
+		document.querySelectorAll('[data-lab-del]').forEach(b => b.onclick = () => {
+			document.getElementById('labDelName').textContent = b.dataset.name;
+			document.getElementById('labDelForm').action = b.dataset.labDel;
+			bootstrap.Modal.getOrCreateInstance(document.getElementById('labDelModal')).show();
+		});
+	</script>
 	{% endif %}
 </div>
 

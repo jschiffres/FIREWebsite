@@ -7,7 +7,7 @@ import numpy as np
 
 from FIRE import taxes
 
-FREQ = {'weekly': 52, 'biweekly': 26, 'bimonthly': 24, 'monthly': 12, 'quarterly': 4, 'biannual': 2, 'yearly': 1}
+FREQ = {'weekly': 52, 'biweekly': 26, 'bimonthly': 24, 'monthly': 12, 'quarterly': 4, 'biannual': 2, 'yearly': 1, 'once': 1}
 
 WITHDRAWAL_RATE = 0.04          # the 4% rule behind the magic number
 GENERAL_INFLATION = 0.025       # used only to show "today's dollars"
@@ -96,6 +96,8 @@ def _mask(item, ages, a0, plan_age, fi_age):
     start = a0 if item['start_age'] is None else max(item['start_age'], a0)
     if item.get('start_at_fi'):
         start = fi_age
+    if item.get('frequency') == 'once':
+        return ages == start
     if item['end_mode'] == 'fi':
         end = fi_age - 1
     elif item['end_mode'] == 'age' and item['end_age'] is not None:
@@ -128,6 +130,8 @@ def cashflows(sc, items, fi_age):
         if it['kind'] not in ('income', 'expense'):
             continue
         arr = _annual(it, ages, a0) * _mask(it, ages, a0, plan, fi_age)
+        if it['kind'] == 'expense':
+            arr = arr * sc.get('spend_mult', 1.0)
         if it['kind'] == 'income':
             inc_rows.append((it, arr))
             if not it['taxed']:
@@ -216,6 +220,8 @@ def cashflows(sc, items, fi_age):
             refund = new_refund
             break
         refund = new_refund
+    # The employer only matches what the employee actually contributes.
+    employer = {aid: np.minimum(e, contrib.get(aid, zeros())) for aid, e in employer.items()}
     free = net_before - sum(contrib.values(), zeros()) + (tax_base - tax_after)
 
     return {
@@ -241,11 +247,17 @@ def simulate(sc, items, fi_age, n, seed, detail=False):
     order = sorted((a for a in accounts if a['account_type'] != 'education'), key=_priority)
 
     growth = {}
+    delta = sc.get('return_delta', 0.0) / 100
     for a in accounts:
         if a['fixed_growth'] and a['fixed_growth_pct'] is not None:
-            growth[a['id']] = np.full((T, n), a['fixed_growth_pct'] / 100)
+            growth[a['id']] = np.full((T, n), a['fixed_growth_pct'] / 100 + delta)
             continue
         mean, vol, rho = MARKET[a['account_type']]
+        if a.get('return_pct') is not None:
+            mean = a['return_pct'] / 100
+        mean = max(-0.5, mean + delta)
+        if a.get('volatility_pct') is not None:
+            vol = a['volatility_pct'] / 100
         sig = np.sqrt(np.log(1 + (vol / (1 + mean)) ** 2))
         z = rho * market + np.sqrt(1 - rho ** 2) * idio[a['id']]
         growth[a['id']] = np.exp(np.log(1 + mean) - sig ** 2 / 2 + sig * z) - 1
@@ -362,6 +374,43 @@ def _sankey(sc, items, cf, out, labels):
     return result
 
 
+def _with_auto_brokerage(items):
+    """Savings beyond the tax-advantaged limits need somewhere to go; idle cash would earn 0% for decades."""
+    accounts = [i for i in items if i['kind'] == 'account']
+    if any(section(i) == 'taxable' for i in accounts) or not any(i['kind'] == 'income' for i in items):
+        return items, False
+    return items + [{
+        'id': -1, 'kind': 'account', 'name': 'Taxable brokerage (automatic)', 'amount': 0, 'frequency': 'yearly',
+        'growth_pct': 0, 'bonus_pct': 0, 'taxed': True, 'payroll_taxed': True, 'tax_deferred': False,
+        'start_age': None, 'start_at_fi': False, 'end_mode': 'life', 'end_age': None, 'account_type': 'taxable',
+        'contribution_type': 'posttax', 'contribution_limit': None, 'fixed_growth': False,
+        'fixed_growth_pct': None, 'allocation_pct': 100, 'employer_match_pct': 0, 'savings_level': 'none',
+        'priority': 0, 'linked_income': None}], True
+
+
+def what_if(sc, items, retire_age, return_delta=0.0, spend_pct=0.0):
+    """Quick live answer for the dashboard sliders: success odds at a chosen retirement age and the earliest FI age,
+    under a shifted market return (percentage points) and a change to spending (percent)."""
+    sc = {**sc, 'return_delta': float(return_delta), 'spend_mult': 1 + float(spend_pct) / 100}
+    items, _ = _with_auto_brokerage(items)
+    a0, plan = sc['age'], sc['plan_to_age']
+    seed = sc['seed']
+
+    def success(age):
+        return 1 - simulate(sc, items, age, N_SEARCH, seed)['ruin']
+
+    if success(a0) >= SUCCESS_THRESHOLD:
+        fi = a0
+    elif success(plan) < SUCCESS_THRESHOLD:
+        fi = None
+    else:
+        lo, hi = a0, plan
+        while hi - lo > 1:
+            mid = (lo + hi) // 2
+            lo, hi = (lo, mid) if success(mid) >= SUCCESS_THRESHOLD else (mid, hi)
+        fi = hi
+    return {'fi_age': fi, 'success_pct': round(100 * success(retire_age))}
+
 def run(sc, items, extras=True):
     """sc: dict(age, plan_to_age, filing_status, state, seed). Returns a JSON-ready results dict.
     extras=False leaves out the Premium series (per-account balances and the retire-at-other-ages odds)."""
@@ -376,19 +425,8 @@ def run(sc, items, extras=True):
     if not items:
         return base
 
-    auto = not any(section(i) == 'taxable' for i in accounts)
-    if auto and any(i['kind'] == 'income' for i in items):
-        # Savings beyond the tax-advantaged limits need somewhere to go; idle cash would earn 0% for decades.
-        items = items + [{
-            'id': -1, 'kind': 'account', 'name': 'Taxable brokerage (automatic)', 'amount': 0, 'frequency': 'yearly',
-            'growth_pct': 0, 'bonus_pct': 0, 'taxed': True, 'payroll_taxed': True, 'tax_deferred': False,
-            'start_age': None, 'start_at_fi': False, 'end_mode': 'life', 'end_age': None, 'account_type': 'taxable',
-            'contribution_type': 'posttax', 'contribution_limit': None, 'fixed_growth': False,
-            'fixed_growth_pct': None, 'allocation_pct': 100, 'employer_match_pct': 0, 'savings_level': 'none',
-            'priority': 0, 'linked_income': None}]
-        accounts = [i for i in items if i['kind'] == 'account']
-    else:
-        auto = False
+    items, auto = _with_auto_brokerage(items)
+    accounts = [i for i in items if i['kind'] == 'account']
 
     def ok(age):
         return 1 - simulate(sc, items, age, N_SEARCH, seed)['ruin'] >= SUCCESS_THRESHOLD
@@ -431,7 +469,8 @@ def run(sc, items, extras=True):
                       for a in opts_ages] if extras else []
     coast = None
     if fi is not None and fi > a0:
-        mean = sum(a['amount'] * MARKET[a['account_type']][0] for a in accounts)
+        mean = sum(a['amount'] * (a['return_pct'] / 100 if a.get('return_pct') is not None else MARKET[a['account_type']][0])
+                   for a in accounts)
         total = sum(a['amount'] for a in accounts)
         mu = mean / total if total > 0 else 0.05
         target = magic[fi - a0]

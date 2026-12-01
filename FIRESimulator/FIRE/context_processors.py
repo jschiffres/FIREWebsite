@@ -25,6 +25,7 @@ def premium(request):
         'site_url': settings.SITE_URL.rstrip('/'),
         'ga_measurement_id': settings.GA_MEASUREMENT_ID,
         'is_premium': user_is_premium(user),
+        'lab_enabled': settings.LAB_ENABLED,
         'free_plan_limit': settings.FREE_PLAN_LIMIT,
         'email_unverified': unverified,
         'google_enabled': bool(settings.GOOGLE_CLIENT_ID and settings.GOOGLE_CLIENT_SECRET),

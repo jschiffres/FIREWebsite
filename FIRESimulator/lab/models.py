@@ -17,6 +17,8 @@ class Scenario(models.Model):
     filing_status = models.CharField(max_length=10, choices=FILING, default='single')
     state = models.CharField(max_length=4, default='NONE')
     created = models.DateTimeField(auto_now_add=True)
+    # Times the plain-English entry has been used (Free accounts get a few per plan).
+    nl_uses = models.PositiveSmallIntegerField(default=0)
 
 
 class Item(models.Model):
@@ -24,7 +26,7 @@ class Item(models.Model):
     KINDS = [(INCOME, 'Income'), (EXPENSE, 'Expense'), (ACCOUNT, 'Account')]
     FREQUENCIES = [('weekly', 'Weekly'), ('biweekly', 'Bi-weekly'), ('bimonthly', 'Twice a month'),
                    ('monthly', 'Monthly'), ('quarterly', 'Quarterly'), ('biannual', 'Twice a year'),
-                   ('yearly', 'Yearly')]
+                   ('yearly', 'Yearly'), ('once', 'One time')]
     END_MODES = [('fi', 'Until FI'), ('age', 'Specific age'), ('life', 'For life')]
     ACCOUNT_TYPES = [('cash', 'Cash / savings'), ('employer', 'Employer retirement (401k, 403b, 457b, TSP)'),
                      ('ira', 'Individual retirement (IRA)'), ('hsa', 'Health savings (HSA)'),
@@ -53,6 +55,10 @@ class Item(models.Model):
     contribution_limit = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
     fixed_growth = models.BooleanField(default=False)
     fixed_growth_pct = models.DecimalField(max_digits=5, decimal_places=2, null=True, blank=True)
+    # Premium: overrides the assumed market volatility for this account.
+    volatility_pct = models.DecimalField(max_digits=5, decimal_places=2, null=True, blank=True)
+    # Premium: overrides the assumed average yearly return for this account.
+    return_pct = models.DecimalField(max_digits=5, decimal_places=2, null=True, blank=True)
     allocation_pct = models.PositiveSmallIntegerField(default=0)
     employer_match_pct = models.DecimalField(max_digits=5, decimal_places=2, default=0)
     savings_level = models.CharField(max_length=5, default='none',

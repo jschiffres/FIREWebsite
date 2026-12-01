@@ -1,0 +1,45 @@
+{% if quick %}
+<div class="row g-3 mb-3 no-print" id="edit-cards">
+    <div class="col-md-4">
+        <div class="card dashboard-card h-100"><div class="card-body">
+            <h3 class="h6 section-title-income"><i class="bi bi-arrow-up" aria-hidden="true"></i> Income</h3>
+            <label class="dash-kpi-label" for="annual_income">Yearly income (before tax)</label>
+            <div class="input-group mb-2"><span class="input-group-text">$</span><input type="number" class="form-control" id="annual_income" name="annual_income" min="0" step="1000" value="{{ quick.income }}" {% if not user.is_authenticated %}disabled{% endif %}></div>
+            <label class="dash-kpi-label" for="income_growth">Yearly raise (%)</label>
+            <input type="number" class="form-control mb-2" id="income_growth" name="income_growth" step="0.1" min="-50" max="50" value="{{ quick.raise }}" {% if not user.is_authenticated %}disabled{% endif %}>
+            <label class="dash-kpi-label" for="filing_status">Filing status</label>
+            <select class="form-select" id="filing_status" name="filing_status" {% if not user.is_authenticated %}disabled{% endif %}>
+                <option value="single" {% if quick.status == 'single' %}selected{% endif %}>Single</option>
+                <option value="married" {% if quick.status == 'married' %}selected{% endif %}>Married filing jointly</option>
+            </select>
+        </div></div>
+    </div>
+    <div class="col-md-4">
+        <div class="card dashboard-card h-100"><div class="card-body">
+            <h3 class="h6 section-title-expenses"><i class="bi bi-arrow-down" aria-hidden="true"></i> Expenses</h3>
+            <label class="dash-kpi-label" for="annual_spending">Yearly spending</label>
+            <div class="input-group mb-2"><span class="input-group-text">$</span><input type="number" class="form-control" id="annual_spending" name="annual_spending" min="0" step="1000" value="{{ quick.spending }}" {% if not user.is_authenticated %}disabled{% endif %}></div>
+            <label class="dash-kpi-label" for="spending_growth">Yearly inflation (%)</label>
+            <input type="number" class="form-control" id="spending_growth" name="spending_growth" step="0.1" min="-50" max="50" value="{{ quick.inflation }}" {% if not user.is_authenticated %}disabled{% endif %}>
+        </div></div>
+    </div>
+    <div class="col-md-4">
+        <div class="card dashboard-card h-100"><div class="card-body">
+            <h3 class="h6 section-title-savings"><i class="bi bi-currency-dollar" aria-hidden="true"></i> Savings</h3>
+            <label class="dash-kpi-label" for="current_savings">Invested savings today</label>
+            <div class="input-group mb-2"><span class="input-group-text">$</span><input type="number" class="form-control" id="current_savings" name="current_savings" min="0" step="1000" value="{{ quick.savings }}" {% if not user.is_authenticated %}disabled{% endif %}></div>
+            <label class="dash-kpi-label" for="expected_return">Yearly growth (%)</label>
+            <input type="number" class="form-control" id="expected_return" name="expected_return" step="0.1" min="-50" max="50" value="{{ quick.growth }}" {% if not user.is_authenticated %}disabled{% endif %}>
+        </div></div>
+    </div>
+    <div class="col-12 text-end">
+        {% if user.is_authenticated %}
+        <button type="button" class="btn btn-action-filled" hx-post="{% url 'runplan' plan.id %}" hx-target="#runplan-div" hx-swap="innerHTML"><i class="bi bi-arrow-repeat" aria-hidden="true"></i> Update plan</button>
+        {% else %}
+        <a class="link-success" href="{% url 'signupsave' plan.id %}">Sign up to edit these numbers</a>
+        {% endif %}
+    </div>
+</div>
+{% else %}
+<div class="alert alert-info small no-print" role="note">This plan has a detailed structure that the quick editor can't change. Use <strong>Take this into a Life Plan</strong> to edit every income, expense and account.</div>
+{% endif %}

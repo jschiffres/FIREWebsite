@@ -7,7 +7,7 @@ FIELDS = {
     'income': COMMON + ['frequency', 'growth_pct', 'bonus_pct', 'taxed',     'payroll_taxed', 'start_age', 'start_at_fi', 'end_mode', 'end_age'],
         'expense': COMMON + ['frequency', 'growth_pct', 'tax_deferred', 'start_age', 'start_at_fi', 'end_mode', 'end_age'],
     'account': COMMON + ['account_type', 'contribution_type', 'contribution_limit', 'fixed_growth', 'fixed_growth_pct',
-                         'employer_match_pct', 'linked_income'],
+                         'volatility_pct', 'return_pct', 'employer_match_pct', 'linked_income'],
 }
 
 
@@ -23,6 +23,9 @@ def item_form(kind, data, instance=None, scenario=None):
                 self.fields['linked_income'].queryset = Item.objects.filter(scenario=scenario, kind='income')
             if 'employer_match_pct' in self.fields:
                 self.fields['employer_match_pct'].required = False
+            for opt in ('volatility_pct', 'return_pct'):
+                if opt in self.fields:
+                    self.fields[opt].required = False
 
         def clean(self):
             d = super().clean()
@@ -40,7 +43,17 @@ def item_form(kind, data, instance=None, scenario=None):
                     self.add_error('linked_income', 'Choose which income the employer match is based on.')
             if d.get('amount') is not None and d['amount'] < 0:
                 self.add_error('amount', 'Must be zero or more.')
-            if kind != 'account':
+            v = d.get('volatility_pct')
+            if kind == 'account' and v is not None and not 0 <= v <= 80:
+                self.add_error('volatility_pct', 'Enter a value between 0 and 80.')
+            r = d.get('return_pct')
+            if kind == 'account' and r is not None and not -20 <= r <= 30:
+                self.add_error('return_pct', 'Enter a value between -20 and 30.')
+            if kind != 'account' and d.get('frequency') == 'once':
+                if not d.get('start_at_fi') and d.get('start_age') is None:
+                    self.add_error('start_age', 'Enter the age this happens.')
+                d['end_mode'], d['end_age'] = 'life', None
+            elif kind != 'account':
                 if d.get('start_at_fi'):
                     d['start_age'] = None
                     if d.get('end_mode') == 'fi':

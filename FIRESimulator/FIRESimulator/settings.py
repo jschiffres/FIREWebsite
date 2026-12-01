@@ -205,7 +205,7 @@ GA_MEASUREMENT_ID = os.environ.get('GA_MEASUREMENT_ID', '').strip()
 
 # Premium tier. Without a payment provider wired in, self-service upgrade is a demo that only works in DEBUG
 # (or when explicitly enabled); production upgrades should go through a real checkout.
-FREE_PLAN_LIMIT = 2
+FREE_PLAN_LIMIT = 1
 
 # Single-page planner (/lab/). On by default and not linked from the site; set LAB_ENABLED=false to turn it off.
 LAB_ENABLED = os.environ.get('LAB_ENABLED', 'true').lower() == 'true'

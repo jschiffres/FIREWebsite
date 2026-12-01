@@ -3,18 +3,26 @@
 
 {% block content %}
 
-{% if error %}
+<div class="auth-wrap">
+  <div class="auth-shell">
 
-    <div class="alert alert-danger" role="alert">
-        {{ error }}
-    </div>
+    <aside class="auth-aside" aria-hidden="true">
+      <p class="auth-kicker mb-2"><i class="bi bi-arrow-up-right-square-fill"></i> FI Planner</p>
+      <h2>Find the age you can stop working</h2>
+      <ul class="auth-points">
+        <li><i class="bi bi-stars"></i><span>Free to start<small>Build a life plan in minutes.</small></span></li>
+        <li><i class="bi bi-diagram-3"></i><span>Every income, expense and account<small>Taxes and withdrawals included.</small></span></li>
+        <li><i class="bi bi-shield-lock"></i><span>Private by default<small>Your numbers stay yours.</small></span></li>
+      </ul>
+    </aside>
 
-{% endif %}
+    <div class="auth-main">
+      <h1>Create your account</h1>
+      <p class="auth-sub">It takes less than a minute.</p>
 
-<div class="col-11 col-sm-8 col-md-6 col-lg-4 mx-auto mt-3">
-
-    <h1 class="text-center m-5">Sign-up</h1>
-
+      {% if error %}
+      <div class="alert alert-danger" role="alert">{{ error }}</div>
+      {% endif %}
     <form method="POST"> 
     {% csrf_token %}
         <div class="form-floating mb-3">
@@ -24,38 +32,45 @@
             <div id="email-error" class="form-text text-danger" role="alert" hidden>That email is already associated with an account. <a class="link-success" href="{% url 'loginuser' %}">Log in</a> or <a class="link-success" href="{% url 'password_reset' %}">reset your password</a>.</div>
         </div>
 
-        <div class="form-floating mb-3">
-            <input type="password" class="form-control" id="password1" name="password1" placeholder="Password" autocomplete="new-password" aria-describedby="password1Help password1-error">
+        <div class="form-floating mb-3 position-relative">
+            <button type="button" class="btn btn-link text-muted position-absolute top-0 end-0 d-flex align-items-center justify-content-center pw-toggle" style="z-index:5;text-decoration:none;height:calc(3.5rem + 2px);width:3rem;padding:0" aria-label="Show password" aria-pressed="false" data-target="password1"><i class="bi bi-eye" aria-hidden="true"></i></button>
+            <input type="password" class="form-control pe-5" style="background-image:none" id="password1" name="password1" placeholder="Password" autocomplete="new-password" aria-describedby="password1Help">
             <label for="password1">Password</label>
-            <div id="password1Help" class="form-text">Choose a secure password.</div>
-            <div id="password1-error" class="form-text text-danger" role="alert" hidden>Password must contain a capital letter, a number and a special character.</div>
+            <ul id="password1Help" class="list-unstyled small text-muted mt-2 mb-0 pw-rules">
+                <li data-rule="len"><i class="bi bi-circle" aria-hidden="true"></i> At least 8 characters</li>
+                <li data-rule="upper"><i class="bi bi-circle" aria-hidden="true"></i> One uppercase letter</li>
+                <li data-rule="num"><i class="bi bi-circle" aria-hidden="true"></i> One number</li>
+                <li data-rule="sym"><i class="bi bi-circle" aria-hidden="true"></i> One special character (e.g. ! @ # $)</li>
+            </ul>
         </div>
 
-        <div class="form-floating mb-3">
-            <input type="password" class="form-control" id="password2" name="password2" placeholder="Password" autocomplete="new-password" aria-describedby="password2Help password2-error">
+        <div class="form-floating mb-3 position-relative">
+            <button type="button" class="btn btn-link text-muted position-absolute top-0 end-0 d-flex align-items-center justify-content-center pw-toggle" style="z-index:5;text-decoration:none;height:calc(3.5rem + 2px);width:3rem;padding:0" aria-label="Show password" aria-pressed="false" data-target="password2"><i class="bi bi-eye" aria-hidden="true"></i></button>
+            <input type="password" class="form-control pe-5" style="background-image:none" id="password2" name="password2" placeholder="Password" autocomplete="new-password" aria-describedby="password2Help password2-error">
             <label for="password2">Confirm password</label>
             <div id="password2Help" class="form-text">Ensure passwords match.</div>
             <div id="password2-error" class="form-text text-danger" role="alert" hidden>Passwords do not match.</div>
         </div>
 
-        <div class="d-flex justify-content-center">
-            <button type="submit" class="btn btn-action-filled"><i class="bi bi-person-fill-add"></i> Sign-up</i></button>
+        <div>
+            <button type="submit" class="btn btn-action-filled" disabled><i class="bi bi-person-fill-add"></i> Sign-up</button>
         </div>
         <p class="text-center small text-muted mt-2">By signing up you agree to our <a href="{% url 'terms' %}" target="_blank" rel="noopener">Terms of Service</a> and <a href="{% url 'privacy' %}" target="_blank" rel="noopener">Privacy Policy</a>.</p>
 
     </form>
 
     {% if google_enabled %}
-    <div class="d-flex align-items-center my-3"><hr class="flex-grow-1"><span class="px-2 text-muted small">or</span><hr class="flex-grow-1"></div>
-    <div class="d-flex justify-content-center">
+    <div class="auth-divider">or</div>
+    <div>
         <a class="btn btn-action-empty" href="{% url 'google_login' %}{% if plan %}?plan={{ plan.id }}{% elif request.GET.next == 'upgrade' %}?next=upgrade{% endif %}"><i class="bi bi-google" aria-hidden="true"></i> Sign up with Google</a>
     </div>
     {% endif %}
 
-    <br>
-    
-    <p class="text-center">Already have an account? <a class="link-success" href="{% url 'loginuser' %}">Login</a></p>
+    <p class="auth-alt mb-0">Already have an account? <a class="link-success fw-semibold" href="{% url 'loginuser' %}">Log in</a></p>
 
+    </div>
+
+  </div>
 </div>
 
 <script>
@@ -63,6 +78,13 @@
     const form = document.getElementById('email').form;
     const submit = form.querySelector('button[type="submit"]');
     const taken = {};
+    const email = document.getElementById('email');
+    function refresh() {
+        const pw1v = document.getElementById('password1').value, pw2v = document.getElementById('password2').value;
+        const strong = pw1v.length >= 8 && /[A-Z]/.test(pw1v) && /\d/.test(pw1v) && /[^A-Za-z0-9]/.test(pw1v);
+        const ok = email.value.trim() !== '' && email.checkValidity() && strong && pw1v === pw2v;
+        submit.disabled = !ok || Object.values(taken).some(Boolean);
+    }
 
     function watch(inputId, errorId, url, param) {
         const input = document.getElementById(inputId);
@@ -74,7 +96,7 @@
             error.hidden = !value;
             input.classList.toggle('is-invalid', value);
             input.setAttribute('aria-invalid', value ? 'true' : 'false');
-            submit.disabled = Object.values(taken).some(Boolean);
+            refresh();
         }
 
         input.addEventListener('input', () => {
@@ -101,13 +123,30 @@
         input.setAttribute('aria-invalid', bad ? 'true' : 'false');
         taken[input.id] = bad;
     }
+    const rules = {len: v => v.length >= 8, upper: v => /[A-Z]/.test(v), num: v => /\d/.test(v), sym: v => /[^A-Za-z0-9]/.test(v)};
     function checkPasswords() {
-        const weak = pw1.value !== '' && !(/[A-Z]/.test(pw1.value) && /\d/.test(pw1.value) && /[^A-Za-z0-9]/.test(pw1.value));
         const mismatch = pw2.value !== '' && pw1.value !== pw2.value;
-        flag(pw1, 'password1-error', weak);
+        document.querySelectorAll('.pw-rules li').forEach(li => {
+            const met = rules[li.dataset.rule](pw1.value);
+            li.classList.toggle('text-success', met);
+            li.classList.toggle('text-muted', !met);
+            li.firstElementChild.className = met ? 'bi bi-check-circle-fill' : 'bi bi-circle';
+        });
         flag(pw2, 'password2-error', mismatch);
-        submit.disabled = Object.values(taken).some(Boolean);
+        refresh();
     }
+    email.addEventListener('input', refresh);
+    form.addEventListener('input', refresh);
+    form.addEventListener('change', refresh);
+    document.querySelectorAll('.pw-toggle').forEach(btn => btn.addEventListener('click', () => {
+        const input = document.getElementById(btn.dataset.target);
+        const show = input.type === 'password';
+        input.type = show ? 'text' : 'password';
+        btn.setAttribute('aria-pressed', show ? 'true' : 'false');
+        btn.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+        btn.firstElementChild.className = show ? 'bi bi-eye-slash' : 'bi bi-eye';
+    }));
+    setTimeout(() => { checkPasswords(); }, 300);
     pw1.addEventListener('input', checkPasswords);
     pw2.addEventListener('input', checkPasswords);
 })();

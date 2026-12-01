@@ -1,5 +1,5 @@
 {% extends "FIRE/base.html" %}
-{% block title %}FI Planner Lab{% endblock %}
+{% block title %}FI Planner Life Plan{% endblock %}
 {% block content %}
 <style>
   .lab-item{border-left:6px solid;border-radius:8px;background:#fff;padding:.5rem .75rem;margin-bottom:.5rem;position:relative;box-shadow:0 1px 2px rgba(0,0,0,.08)}
@@ -11,6 +11,8 @@
   .grp{display:none}
   #itemForm{border-left:8px solid var(--kc,#999);background:color-mix(in srgb,var(--kc,#999) 6%,#fff)}
   #itemForm.kind-income{--kc:#285C53}#itemForm.kind-expense{--kc:#EC652B}#itemForm.kind-account{--kc:#4F378A}
+  #lifeForm{border-left:8px solid #4F378A;background:color-mix(in srgb,#4F378A 6%,#fff)}
+  #lifeForm h5{color:#4F378A}
   #itemForm h5{color:var(--kc)}
   #itemForm .btn-action-filled{background:var(--kc);border-color:var(--kc)}
   .tip{display:inline-block;width:1.1rem;height:1.1rem;line-height:1.1rem;text-align:center;border-radius:50%;background:#e4e4e4;color:#555;font-size:.7rem;font-weight:700;cursor:help;margin-left:.15rem}
@@ -21,7 +23,7 @@
 </style>
 <div class="container-fluid py-3" style="max-width:1300px">
   <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-    <div><span class="badge text-bg-warning">Experimental</span> <strong class="ms-2" id="scName">{{ sc.name }}</strong></div>
+    <div><strong id="scName">{{ sc.name }}</strong></div>
     <div class="d-flex flex-wrap gap-2" id="exportBar">
       <button class="btn btn-sm btn-outline-secondary" id="settingsBtn" type="button" data-bs-toggle="collapse" data-bs-target="#settings" aria-expanded="false" aria-controls="settings">Settings <span class="caret-ico" aria-hidden="true">&#9662;</span></button>
       <a class="btn btn-sm btn-outline-secondary" href="{% url 'lab_export_csv' sc.pk %}"{% if not premium %} title="Premium feature"{% endif %}>{% if not premium %}&#128274; {% endif %}CSV</a>
@@ -30,9 +32,9 @@
       <button class="btn btn-sm btn-outline-secondary" id="logicBtn" type="button" data-bs-toggle="modal" data-bs-target="#logicModal">FAQ / Logic</button>    </div>
   </div>
   {% if not user.is_authenticated %}
-  <div class="alert alert-info py-2 small">This scenario is only saved in this browser link. <a href="{% url 'signupuser' %}">Sign up free</a> or <a href="{% url 'loginuser' %}">log in</a> to keep it on your account (free accounts keep {{ free_plan_limit }} scenarios).</div>
+  <div class="alert alert-info py-2 small">This life plan is only saved in this browser link. <a href="{% url 'signupuser' %}">Sign up free</a> or <a href="{% url 'loginuser' %}">log in</a> to keep it on your account (free accounts keep {{ free_plan_limit }} life plan{{ free_plan_limit|pluralize }}).</div>
   {% elif not mine %}
-  <div class="alert alert-warning py-2 small">This scenario is not saved to your account because you have reached your limit of {{ limit }}. <a href="{% url 'lab_mine' %}">Manage scenarios</a>{% if not premium %} or <a href="{% url 'myaccount' %}#premium">upgrade to Premium</a>{% endif %}.</div>
+  <div class="alert alert-warning py-2 small">This life plan is not saved to your account because you have reached your limit of {{ limit }}. <a href="{% url 'userplans' %}">Manage life plans</a>{% if not premium %} or <a href="{% url 'myaccount' %}#premium">upgrade to Premium</a>{% endif %}.</div>
   {% endif %}
   <div class="modal fade" id="logicModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-lg modal-dialog-scrollable"><div class="modal-content">
@@ -43,10 +45,12 @@
         <h6>What is FI age?</h6>
         <p>The earliest age you could stop working and still have money last to your plan age in at least 85% of the simulated markets. It is stricter than the 4% rule age, so it is usually later.</p>
         <h6>How does the Monte Carlo simulation work?</h6>
-        <p>The planner runs 1,000 possible market histories. Each year every account earns a random return around an assumed average: employer, IRA and taxable 7% (15-16% volatility), HSA and education 6% (12%), cash 3% (1%), alternative assets 8% (30%). Accounts with a fixed growth rate you set skip the randomness. Accounts move mostly together because they share a market shock (correlation about 0.9 for stocks, 0.5 for alternatives, 0 for cash). Returns are independent from year to year.</p>
+        <p>The planner runs 1,000 possible market histories. Each year every account earns a random return around an assumed average: employer, IRA and taxable 7% (15-16% volatility), HSA and education 6% (12%), cash 3% (1%), alternative assets 8% (30%). Premium accounts can set their own average return and volatility. Accounts with a fixed growth rate you set skip the randomness. Accounts move mostly together because they share a market shock (correlation about 0.9 for stocks, 0.5 for alternatives, 0 for cash). Returns are independent from year to year.</p>
         <p>Income, spending, taxes and contributions are the same in every run. Only investment returns vary. Spending and income growth use the rates you entered.</p>
         <h6>What does "Chance plan holds" mean?</h6>
-        <p>The share of the 1,000 runs where your spending is covered every year up to your plan age. A run fails the first year money runs out.</p>
+        <p>The share of the 1,000 runs where your spending is covered every year up to your plan age. A run fails the first year money runs out. After you stop working, spending is covered by cash, then taxable accounts, then retirement accounts, with taxes on withdrawals. Your FI age is the earliest retirement age where at least 85% of runs last, so this card can be below 85% when you are not yet at FI or your plan has a shortfall.</p>
+        <h6>What does the Today's dollars switch do?</h6>
+        <p>By default the timeline shows future (nominal) dollars, so balances grow with inflation and later years look bigger. Turn on Today's dollars to divide each year by cumulative inflation, so every amount is in the buying power of today's money. It changes how values are displayed, not the simulation, and your FI age is unchanged. Use it to judge whether a future balance will actually feel like enough.</p>
         <h6>What do the chart band and line show?</h6>
         <p>The line is the median (middle) outcome. The shaded band runs from the 10th to the 90th percentile, so 1 in 10 runs is worse than the bottom edge and 1 in 10 is better than the top edge.</p>
         <h6>How are taxes calculated?</h6>
@@ -64,13 +68,13 @@
     </div></div>
   </div>  <div id="settings" class="collapse mb-3">
     <div class="row g-2 align-items-end">
-      {% if mine %}<div class="col-12 col-md-4"><label class="form-label small">Scenario name</label><input id="s_name" maxlength="60" class="form-control" value="{{ sc.name }}"></div>{% endif %}
-      <div class="col-6 col-md-2"><label class="form-label small">Your age</label><input id="s_age" type="number" class="form-control" value="{{ sc.age }}"></div>
+      {% if mine %}<div class="col-12 col-md-3"><label class="form-label small">Plan name</label><input id="s_name" maxlength="60" class="form-control" value="{{ sc.name }}"></div>{% endif %}
+      <div class="col-6 col-md-1"><label class="form-label small">Your age</label><input id="s_age" type="number" class="form-control" value="{{ sc.age }}"></div>
       <div class="col-6 col-md-2"><label class="form-label small">Plan to age</label><input id="s_plan" type="number" class="form-control" value="{{ sc.plan_to_age }}"></div>
-      <div class="col-6 col-md-3"><label class="form-label small">Filing status</label>
-        <select id="s_status" class="form-select"><option value="single">Single</option><option value="married">Married filing jointly</option></select></div>
-      <div class="col-6 col-md-3"><label class="form-label small">State</label>
-        <select id="s_state" class="form-select">{% for code, name in states %}<option value="{{ code }}">{{ name }}</option>{% endfor %}</select></div>
+      <div class="col-6 col-md-2"><label class="form-label small">Filing status</label>
+        <select id="s_status" class="form-select"><option value="single">Single</option><option value="married">Married (joint)</option></select></div>
+      <div class="col-6 col-md-2"><label class="form-label small">State</label>
+        <select id="s_state" class="form-select">{% for code, name in states %}<option value="{{ code }}" title="{{ name }}">{% if code == 'NONE' %}None{% else %}{{ code }}{% endif %}</option>{% endfor %}</select></div>
       <div class="col-12 col-md-2"><button id="s_save" class="btn btn-action-filled w-100">Update</button></div>
     </div>
     <div id="s_err" class="text-danger small mt-1"></div>
@@ -80,7 +84,7 @@
     <div class="col-6 col-md-3"><div class="lab-kpi"><div class="small text-muted">Current net worth</div><div class="v" id="k_nw">$0</div></div></div>
     <div class="col-6 col-md-3"><div class="lab-kpi"><div class="small text-muted">4% rule age <span class="tip" data-bs-toggle="tooltip" title="The first age your median net worth reaches the Magic Number: 25 times your yearly spending.">?</span></div><div class="v" id="k_coast">&mdash;</div></div></div>
     <div class="col-6 col-md-3"><div class="lab-kpi"><div class="small text-muted">FI age <span class="tip" data-bs-toggle="tooltip" title="The earliest age you can stop working and have your money last to your plan age in at least 85% of 1,000 simulated markets.">?</span></div><div class="v" id="k_fi">Never</div></div></div>
-    <div class="col-6 col-md-3"><div class="lab-kpi"><div class="small text-muted">Chance plan holds to <span id="k_plan"></span> <span class="tip" data-bs-toggle="tooltip" title="The simulation runs 1,000 possible market histories. Each year every account earns a random return around an assumed average: employer, IRA and taxable 7% (15-16% volatility), HSA and education 6% (12%), cash 3% (1%), alternative 8% (30%), unless you set a fixed growth rate. Accounts move mostly together (correlation 0.9 for stocks, 0.5 alternative, 0 cash). Income, spending, taxes and contributions are the same in every run. After you stop working, spending is covered by cash, then taxable, then retirement accounts, with taxes on withdrawals. A run fails if money runs out before your plan age. This is the share of runs that last. FI age is the earliest retirement age where at least 85% last.">?</span></div><div class="v" id="k_succ">&mdash;</div></div></div>
+    <div class="col-6 col-md-3"><div class="lab-kpi"><div class="small text-muted">Chance plan holds to <span id="k_plan"></span> <span class="tip" data-bs-toggle="tooltip" title="Out of 1,000 simulated markets, the share where your money lasts to your plan age. See FAQ / Logic for how it works.">?</span></div><div class="v" id="k_succ">&mdash;</div></div></div>
   </div>
   <div id="headline" class="alert alert-secondary"></div>
 
@@ -88,6 +92,29 @@
     <button class="btn btn-action-filled" data-add="income">+ Income</button>
     <button class="btn btn-action-filled" data-add="expense">+ Expense</button>
     <button class="btn btn-action-filled" data-add="account">+ Account</button>
+    <button class="btn btn-action-filled" type="button" id="lifeBtn">+ Life event</button>
+    <button class="btn btn-outline-secondary" type="button" id="nlBtn">&#10024; Describe in plain English</button>
+  </div>
+  <div id="capMsg" class="alert alert-warning py-2 small" role="alert" style="display:none"></div>
+
+  <div class="modal fade" id="nlModal" tabindex="-1" aria-labelledby="nlTitle" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable"><div class="modal-content">
+      <div class="modal-header"><h5 class="modal-title" id="nlTitle">Describe your finances</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
+      <div class="modal-body">
+        <p class="small text-muted mb-2">Describe what comes in, what goes out, or what an account holds today. For a one-time event, include your age when it happens. You'll review the items before adding them.</p>
+        <p class="small text-muted mb-2">For example: <em>"I earn $75k a year with an 8% bonus. Rent is $1,800 a month. My 401(k) balance is $85k. At age 45, I'll spend $30k on a wedding."</em></p>
+        {% if not premium %}<p class="small mb-2"><span class="badge text-bg-warning">Free</span> <span id="nlLeft"></span> <a href="{% url 'myaccount' %}#premium">Premium is unlimited.</a></p>{% endif %}
+        <label class="visually-hidden" for="nlText">Describe your income, expenses, account balances or life events</label>
+        <textarea id="nlText" class="form-control" rows="4" maxlength="2000" placeholder="I earn $75k a year and pay $1,800 a month in rent..."></textarea>
+        <div id="nlMsg" class="small mt-2" role="status"></div>
+        <div id="nlPreview" class="mt-3"></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+        <button type="button" class="btn btn-outline-primary" id="nlParse">Review</button>
+        <button type="button" class="btn btn-action-filled" id="nlAdd" style="display:none">Add to my plan</button>
+      </div>
+    </div></div>
   </div>
 
   <div class="row g-3">
@@ -96,7 +123,25 @@
       <div id="sidebar"><p class="small text-muted">Nothing yet.</p></div>
     </div>
     <div class="col-lg-9 order-lg-2">
-      <form id="itemForm" class="card card-body mb-3" style="display:none" novalidate>
+      <form id="lifeForm" class="card card-body mb-3" style="display:none" novalidate>
+        <h5 id="lifeTitle">Add a life event</h5>
+        <p class="small text-muted mb-2">A big one-time income or expense in a single year, such as buying a home, paying for college or receiving an inheritance.</p>
+        <div class="d-flex flex-wrap gap-1 mb-3" id="lifePresets"></div>
+        <div class="row g-2">
+          <div class="col-md-6"><label class="form-label small" for="le_name">What happens?</label><input class="form-control" id="le_name" maxlength="60" placeholder="Home down payment"></div>
+          <div class="col-md-3"><label class="form-label small" for="le_kind">Money</label><select class="form-select" id="le_kind"><option value="expense">Goes out (expense)</option><option value="income">Comes in (income)</option></select></div>
+          <div class="col-md-3"><label class="form-label small" for="le_amount">Amount</label><div class="input-group"><span class="input-group-text">$</span><input class="form-control" type="number" min="0" step="100" id="le_amount"></div></div>
+          <div class="col-md-3"><label class="form-label small" for="le_age">At age</label><input class="form-control" type="number" id="le_age"></div>
+          <div class="col-md-3" id="le_taxedBox" style="display:none"><label class="form-label small" for="le_taxed">Taxed as income?</label><select class="form-select" id="le_taxed"><option value="0">No (for example an inheritance)</option><option value="1">Yes</option></select></div>
+        </div>
+        <p class="small text-muted mt-2 mb-0">Enter the amount you expect it to be in that year's dollars. Money going out is paid from cash, then your investments.</p>
+        <div id="lifeErr" class="text-danger small mt-2"></div>
+        <div class="d-flex gap-2 mt-3">
+          <button type="submit" class="btn btn-action-filled">Save</button>
+          <button type="button" id="lifeDiscard" class="btn btn-action-empty">Discard</button>
+          <button type="button" id="lifeDel" class="btn btn-outline-danger ms-auto" style="display:none">Delete</button>
+        </div>
+      </form>      <form id="itemForm" class="card card-body mb-3" style="display:none" novalidate>
         <h5 id="formTitle"></h5>
         <div class="row g-2">
           <div class="col-md-6"><label class="form-label small">Name</label><input class="form-control" name="name" maxlength="60"></div>
@@ -123,6 +168,8 @@
                     <div class="col-md-3 grp g-account"><label class="form-label small">Yearly limit <span class="tip" data-bs-toggle="tooltip" title="The most you can contribute each year, in today's dollars. Leave blank to use the default for this account type.">?</span></label><div class="input-group"><span class="input-group-text">$</span><input class="form-control" type="number" min="0" name="contribution_limit"></div></div>
                     <div class="col-md-3 grp g-account"><label class="form-label small">Fixed growth rate? <span class="tip" data-bs-toggle="tooltip" title="No uses Monte Carlo simulation of market returns. Yes uses one steady rate every year.">?</span></label><select class="form-select" name="fixed_growth"><option value="0">No</option><option value="1">Yes</option></select></div>
                     <div class="col-md-3 grp g-account" id="fixedBox"><label class="form-label small">Growth</label><div class="input-group"><input class="form-control" type="number" step="0.1" name="fixed_growth_pct"><span class="input-group-text">%</span></div></div>
+                    <div class="col-md-3 grp g-account" id="retBox"><label class="form-label small">Average return <span class="tip" data-bs-toggle="tooltip" title="The average yearly return you expect from this account, before inflation. Leave blank to use the default for this account type. Premium.">?</span>{% if not premium %} <span class="badge text-bg-warning">Premium</span>{% endif %}</label><div class="input-group"><input class="form-control" type="number" step="0.1" min="-20" max="30" name="return_pct"{% if not premium %} disabled{% endif %}><span class="input-group-text">%</span></div></div>
+                    <div class="col-md-3 grp g-account" id="volBox"><label class="form-label small">Volatility <span class="tip" data-bs-toggle="tooltip" title="How much this account's yearly return swings, as a percent. Leave blank to use the default for this account type. Premium.">?</span>{% if not premium %} <span class="badge text-bg-warning">Premium</span>{% endif %}</label><div class="input-group"><input class="form-control" type="number" step="0.5" min="0" max="80" name="volatility_pct" id="volInput"{% if not premium %} disabled{% endif %}><span class="input-group-text">%</span></div></div>
                     <div class="col-md-3 grp g-account g-employer"><label class="form-label small">Employer match <span class="tip" data-bs-toggle="tooltip" title="What your employer adds, as a percent of the linked income's yearly pay.">?</span></label><div class="input-group"><input class="form-control" type="number" step="0.1" min="0" name="employer_match_pct" value="0"><span class="input-group-text">%</span></div></div>
                     <div class="col-md-6 grp g-account g-employer"><label class="form-label small">Match is based on income <span class="tip" data-bs-toggle="tooltip" title="The salary this match is a percent of. The match stops when that income ends.">?</span></label><select class="form-select" name="linked_income"></select></div>
         </div>
@@ -177,6 +224,19 @@
           </div>
           <div class="chart-box"><canvas id="timeline"></canvas></div>
           <p class="small text-muted mb-0 mt-2">Lines show the 10th, 50th and 90th percentile of 1,000 Monte Carlo simulations. Bars show yearly savings (up) and withdrawals (down).</p>
+        </div>
+        <div class="card card-body mb-3" id="whatIf">
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <h6 class="mb-0">What if&hellip;?</h6>
+            <button type="button" class="btn btn-sm btn-link p-0" id="wiReset">Reset</button>
+          </div>
+          <div class="row g-3">
+            <div class="col-md-4"><label class="form-label small mb-0" for="wi_age">Retire at age <strong id="wi_age_v"></strong></label><input type="range" class="form-range" id="wi_age" min="0" max="0" step="1"></div>
+            <div class="col-md-4"><label class="form-label small mb-0" for="wi_ret">Market return <strong id="wi_ret_v">as assumed</strong>{% if not premium %} <span class="badge text-bg-warning">Premium</span>{% endif %}</label><input type="range" class="form-range" id="wi_ret" min="-3" max="3" step="0.5" value="0"{% if not premium %} disabled{% endif %}></div>
+            <div class="col-md-4"><label class="form-label small mb-0" for="wi_spend">Spending <strong id="wi_spend_v">as planned</strong>{% if not premium %} <span class="badge text-bg-warning">Premium</span>{% endif %}</label><input type="range" class="form-range" id="wi_spend" min="-30" max="30" step="5" value="0"{% if not premium %} disabled{% endif %}></div>
+          </div>
+          <div id="wiOut" class="mt-2" role="status" aria-live="polite"></div>
+          <p class="small text-muted mb-0 mt-1">Move a slider to test a change without touching your plan. Results use 300 simulated markets and take a moment to update.</p>
         </div>
         <div class="card card-body mb-3">
           <h6>Cash flow at age <span id="sankeyAge"></span></h6>
@@ -245,13 +305,13 @@
     b.innerHTML = (spin ? '<span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>' : '') + text;
     b.style.display = 'block';
   }
-  async function post(url, body){
-    pending++; clearTimeout(savedTimer); saveBadge('Saving\u2026', true);
+  async function post(url, body, showSave = true){
+    if (showSave){ pending++; clearTimeout(savedTimer); saveBadge('Saving\u2026', true); }
     try {
       const r = await fetch(url, {method:'POST', headers:{'Content-Type':'application/json','X-CSRFToken':csrf}, body:JSON.stringify(body||{})});
       return {ok:r.ok, data:await r.json()};
     } finally {
-      if (--pending === 0){
+      if (showSave && --pending === 0){
         saveBadge('\u2713 Saved', false);
         savedTimer = setTimeout(() => { document.getElementById('saveBadge').style.display = 'none'; }, 1500);
       }
@@ -261,6 +321,7 @@
   function describe(i){
     const when = i.kind==='account' ? '' : ` &middot; age ${i.start_at_fi?'FI':(i.start_age ?? S.scenario.age)}&ndash;${i.end_mode==='fi'?'FI':i.end_mode==='age'?i.end_age:'life'}`;
     if (i.kind==='account') return `${money(i.amount)} &middot; ${i.account_type} &middot; ${i.contribution_type}`;
+    if (i.frequency==='once') return `${money(i.amount)} one time &middot; age ${i.start_at_fi?'FI':i.start_age}`;
     return `${money(i.amount)} ${i.frequency}${when}`;
   }
   function renderSidebar(){
@@ -278,6 +339,8 @@
   }
 
   function openForm(k, item){
+    if (item && item.frequency==='once'){ openLife(item); return; }
+    $('#lifeForm').style.display = 'none';
     kind = k; editing = item || null;
     const f = $('#itemForm'); f.reset(); $('#formErr').textContent = '';
     f.style.display = 'block';
@@ -303,6 +366,9 @@
     $('#startAgeBox').style.display = kind!=='account' && $('#startMode').value==='age' ?     'block':'none';
         $('#endAgeBox').style.display = kind!=='account' && f.end_mode.value==='age' ? 'block':'none';
         $('#fixedBox').style.display = kind==='account' && f.fixed_growth.value==='1' ? 'block':'none';
+    $('#volBox').style.display = $('#retBox').style.display = kind==='account' && f.fixed_growth.value!=='1' ? 'block':'none';
+    f.return_pct.placeholder = 'Default ' + (RET[f.account_type.value] ?? 7);
+    f.volatility_pct.placeholder = 'Default ' + (VOL[f.account_type.value] ?? 15);
     f.querySelectorAll('.g-employer').forEach(g => g.style.display = kind==='account' && f.account_type.value==='employer' ? 'block':'none');
     const lo = S.scenario.age + 1, hi = S.scenario.plan_to_age - 1;
     f.start_age.min = lo; f.start_age.max = hi;
@@ -319,7 +385,9 @@
     const v = parseInt(el.value), lo = +el.min, hi = +el.max;
     if (!isNaN(v)) el.value = Math.min(hi, Math.max(lo, v));
   }
-  const FREQ = {weekly:52, biweekly:26, bimonthly:24, monthly:12, quarterly:4, biannual:2, yearly:1};
+  const FREQ = {weekly:52, biweekly:26, bimonthly:24, monthly:12, quarterly:4, biannual:2, yearly:1, once:1};
+  const VOL = {cash:1, employer:15, ira:15, hsa:12, taxable:16, education:12, alt:30};
+  const RET = {cash:3, employer:7, ira:7, hsa:6, taxable:7, education:6, alt:8};
   let ic = null;
   function viewAccount(i){
     const R = S.results, rows = (R.acct_bal||{})[i.id];
@@ -352,7 +420,8 @@
     const start = i.start_at_fi ? (R.fi_age ?? s.plan_to_age + 1) : Math.max(i.start_age ?? s.age, s.age);
     const end = i.end_mode==='age' && i.end_age!=null ? i.end_age : i.end_mode==='fi' ? (R.fi_age!=null ? R.fi_age-1 : s.plan_to_age) : s.plan_to_age;
     const base = i.amount * FREQ[i.frequency] * (i.kind==='income' ? 1 + (i.bonus_pct||0)/100 : 1);
-    const data = ages.map(a => a>=start && a<=end ? Math.round(base * Math.pow(1+(i.growth_pct||0)/100, a - s.age)) : 0);
+    const once = i.frequency==='once';
+    const data = ages.map(a => (once ? a===start : a>=start && a<=end) ? Math.round(base * Math.pow(1+(i.growth_pct||0)/100, a - s.age)) : 0);
     $('#viewTitle').textContent = i.name + (i.kind==='income' ? ' \u2013 yearly income' : ' \u2013 yearly expense');
     $('#viewCard').style.display = 'block';
     const color = COLORS[i.kind];
@@ -363,9 +432,200 @@
     $('#viewCard').scrollIntoView({behavior:'smooth', block:'nearest'});
   }
   $('#viewClose').onclick = () => { $('#viewCard').style.display='none'; if (ic){ ic.destroy(); ic=null; } };
-  function closeForm(){ $('#itemForm').style.display='none'; editing=null; }
+  function closeForm(){ $('#itemForm').style.display='none'; $('#lifeForm').style.display='none'; editing=null; lifeEditing=null; }
 
-  document.querySelectorAll('[data-add]').forEach(b => b.onclick = () => openForm(b.dataset.add));
+  function capReached(){ return S.item_cap != null && S.items.length >= S.item_cap; }
+  function showCap(msg){
+    const m = $('#capMsg');
+    m.textContent = msg + ' ';
+    const a = document.createElement('a'); a.href = UPGRADE_URL; a.textContent = 'Upgrade to Premium'; m.appendChild(a);
+    m.style.display = 'block'; m.scrollIntoView({behavior:'smooth', block:'nearest'});
+  }
+  function itemCapMsg(){ return 'Free life plans hold up to ' + S.item_cap + ' items.'; }
+  document.querySelectorAll('[data-add]').forEach(b => b.onclick = () => { $('#capMsg').style.display = 'none'; if (capReached()) showCap(itemCapMsg()); else openForm(b.dataset.add); });
+
+  const LIFE = [
+    {label:'Home purchase', kind:'expense', name:'Home down payment', amount:60000},
+    {label:'College', kind:'expense', name:'College tuition', amount:30000},
+    {label:'Wedding', kind:'expense', name:'Wedding', amount:25000},
+    {label:'New car', kind:'expense', name:'New car', amount:35000},
+    {label:'Inheritance', kind:'income', name:'Inheritance', amount:50000, taxed:'0'},
+    {label:'Home sale', kind:'income', name:'Home sale proceeds', amount:100000, taxed:'0'},
+    {label:'Other', kind:'expense', name:'', amount:''}];
+  let lifeEditing = null;
+  function syncLife(){ $('#le_taxedBox').style.display = $('#le_kind').value==='income' ? '' : 'none'; }
+  $('#le_kind').addEventListener('change', syncLife);
+  const presetBox = $('#lifePresets');
+  LIFE.forEach(p => {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'btn btn-sm btn-outline-secondary'; b.textContent = p.label;
+    b.onclick = () => { $('#le_name').value = p.name; $('#le_kind').value = p.kind; $('#le_amount').value = p.amount; $('#le_taxed').value = p.taxed || '0'; syncLife(); $('#le_name').focus(); };
+    presetBox.appendChild(b);
+  });
+  function openLife(item){
+    lifeEditing = item || null;
+    $('#capMsg').style.display = 'none';
+    if (!item && capReached()){ showCap(itemCapMsg()); return; }
+    $('#lifeErr').textContent = '';
+    $('#lifeTitle').textContent = item ? 'Edit life event' : 'Add a life event';
+    $('#le_name').value = item ? item.name : ''; $('#le_kind').value = item ? item.kind : 'expense';
+    $('#le_amount').value = item ? item.amount : ''; $('#le_taxed').value = item && item.taxed ? '1' : '0';
+    $('#le_age').value = item ? (item.start_age ?? '') : '';
+    $('#le_age').min = S.scenario.age + 1; $('#le_age').max = S.scenario.plan_to_age - 1;
+    $('#le_age').placeholder = (S.scenario.age + 1) + ' or later';
+    $('#lifePresets').style.display = item ? 'none' : '';
+    $('#lifeDel').style.display = item ? '' : 'none';
+    syncLife();
+    $('#itemForm').style.display = 'none'; editing = null;
+    const lf = $('#lifeForm'); lf.style.display = 'block'; lf.scrollIntoView({behavior:'smooth', block:'nearest'}); $('#le_name').focus();
+  }
+  $('#lifeBtn').onclick = () => openLife(null);
+  $('#lifeForm').onsubmit = async e => {
+    e.preventDefault();
+    const k = $('#le_kind').value;
+    const body = {kind:k, name:$('#le_name').value.trim() || (k==='income' ? 'Life event income' : 'Life event expense'), amount:$('#le_amount').value,
+      frequency:'once', start_age:$('#le_age').value, growth_pct:0, bonus_pct:0, end_mode:'life',
+      taxed:k==='income' && $('#le_taxed').value==='1', payroll_taxed:false, tax_deferred:false};
+    const r = await post(lifeEditing ? urls.edit(lifeEditing.id) : urls.add, body);
+    if (!r.ok){ $('#lifeErr').textContent = r.data.error || Object.values(r.data.errors||{}).flat().join(' '); return; }
+    S = r.data; closeForm(); render();
+  };
+  $('#lifeDiscard').onclick = closeForm;
+  $('#lifeDel').onclick = async () => {
+    if (!lifeEditing) return;
+    editing = lifeEditing; $('#delName').textContent = editing.name;
+    bootstrap.Modal.getOrCreateInstance($('#delModal')).show();
+  };
+  $('#nlBtn').onclick = () => {
+    $('#capMsg').style.display = 'none';
+    if (S.nl_left === 0){ showCap('Free accounts can use plain English 2 times per life plan.'); return; }
+    if (capReached()){ showCap(itemCapMsg()); return; }
+    bootstrap.Modal.getOrCreateInstance($('#nlModal')).show();
+  };
+
+  let wiSeq = 0, wiTimer = null;
+  const wiDefault = () => { const R = S.results; return R.fi_age != null ? R.fi_age : S.scenario.plan_to_age - 1; };
+  function wiLabels(){
+    const rt = parseFloat($('#wi_ret').value), sp = parseInt($('#wi_spend').value);
+    $('#wi_age_v').textContent = $('#wi_age').value;
+    $('#wi_ret_v').textContent = rt ? (rt > 0 ? '+' : '') + rt + ' pts' : 'as assumed';
+    $('#wi_spend_v').textContent = sp ? (sp > 0 ? '+' : '') + sp + '%' : 'as planned';
+  }
+  function wiSetup(){
+    const s = S.scenario, a = $('#wi_age');
+    a.min = s.age; a.max = s.plan_to_age - 1;
+    if (!a.dataset.touched || +a.value < s.age || +a.value > s.plan_to_age - 1) a.value = Math.min(Math.max(wiDefault(), s.age), s.plan_to_age - 1);
+    wiLabels();
+  }
+  function wiIsDefault(){ return !$('#wi_age').dataset.touched && !parseFloat($('#wi_ret').value) && !parseInt($('#wi_spend').value); }
+  async function wiRun(){
+    const out = $('#wiOut');
+    if (wiIsDefault()){ out.textContent = ''; return; }
+    const seq = ++wiSeq;
+    out.innerHTML = '<span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>Running simulations\u2026';
+    try {
+      const r = await fetch("{% url 'lab_what_if' sc.pk %}", {method:'POST', headers:{'Content-Type':'application/json','X-CSRFToken':csrf},
+        body:JSON.stringify({retire_age:+$('#wi_age').value, return_delta:parseFloat($('#wi_ret').value)||0, spend_pct:parseInt($('#wi_spend').value)||0})});
+      const d = await r.json();
+      if (seq !== wiSeq) return;
+      if (!r.ok){ out.textContent = d.error || 'Could not run that.'; return; }
+      const R = S.results, age = $('#wi_age').value;
+      if (d.success_pct == null){ out.textContent = 'Add some items to your plan first.'; return; }
+      const fi = d.fi_age == null ? 'not reached' : 'age ' + d.fi_age;
+      const base = R.fi_age == null ? 'not reached' : 'age ' + R.fi_age;
+      out.innerHTML = `Retiring at <strong>${age}</strong>: <strong>${d.success_pct}%</strong> chance your money lasts to ${S.scenario.plan_to_age}. Earliest FI age with these settings: <strong>${fi}</strong> (your plan: ${base}).`;
+    } catch (e) { if (seq === wiSeq) out.textContent = 'Could not run that. Try again.'; }
+  }
+  function wiChanged(touch){
+    if (touch) $('#wi_age').dataset.touched = '1';
+    wiLabels(); clearTimeout(wiTimer); wiTimer = setTimeout(wiRun, 400);
+  }
+  $('#wi_age').oninput = () => wiChanged(true);
+  $('#wi_ret').oninput = () => wiChanged(false);
+  $('#wi_spend').oninput = () => wiChanged(false);
+  $('#wiReset').onclick = () => {
+    delete $('#wi_age').dataset.touched; $('#wi_ret').value = 0; $('#wi_spend').value = 0;
+    wiSetup(); wiSeq++; $('#wiOut').textContent = '';
+  };
+
+  const FREQ_LABEL = {once:'one time', weekly:'a week', biweekly:'every 2 weeks', bimonthly:'twice a month', monthly:'a month', quarterly:'a quarter', biannual:'twice a year', yearly:'a year'};
+  let nlDrafts = [];
+  function nlDescribe(d){
+    const bits = [];
+    const amount = '$' + d.amount.toLocaleString(undefined, {maximumFractionDigits:2});
+    if (d.kind === 'account'){
+      bits.push(`${amount} balance`);
+      if (d.employer_match_pct) bits.push(`${d.employer_match_pct}% employer match`);
+      if (d.return_pct != null) bits.push(`${d.return_pct}% average return`);
+      if (d.volatility_pct != null) bits.push(`${d.volatility_pct}% volatility`);
+    } else if (d.frequency === 'once'){
+      bits.push(`${amount} ${d.kind === 'income' ? 'coming in' : 'going out'} at age ${d.start_age}`);
+    } else {
+      bits.push(`${amount} ${FREQ_LABEL[d.frequency] || d.frequency}`);
+      if (d.bonus_pct) bits.push(`${d.bonus_pct}% bonus`);
+      if (d.growth_pct) bits.push(`${d.growth_pct}% yearly ${d.kind==='income'?'raise':'inflation'}`);
+      if (d.start_age) bits.push(`from age ${d.start_age}`);
+      if (d.end_mode === 'age') bits.push(`until age ${d.end_age}`);
+      else if (d.kind === 'income' && d.end_mode === 'fi') bits.push('until FI');
+    }
+    return bits.join(' \u00b7 ');
+  }
+  function nlRender(notes){
+    const box = $('#nlPreview'); box.innerHTML = '';
+    nlDrafts.forEach((d, n) => {
+      const row = document.createElement('label'); row.className = 'd-flex align-items-start gap-2 p-2 mb-1 rounded border';
+      row.innerHTML = '<input type="checkbox" class="form-check-input mt-1" checked><span><span class="badge me-2 text-uppercase" style="background:' + COLORS[d.kind] + '"></span><strong></strong><div class="small text-muted"></div></span>';
+      row.querySelector('input').onchange = e => { d._skip = !e.target.checked; };
+      row.querySelector('.badge').textContent = d.frequency === 'once' ? 'Life event' : d.kind;
+      row.querySelector('strong').textContent = d.name;
+      row.querySelector('.small').textContent = nlDescribe(d);
+      box.appendChild(row);
+    });
+    $('#nlAdd').style.display = nlDrafts.length ? '' : 'none';
+    const msg = $('#nlMsg');
+    msg.className = 'small mt-2 ' + (nlDrafts.length ? 'text-muted' : 'text-danger');
+    msg.textContent = nlDrafts.length ? 'Untick any items you want to leave out, or edit the description and review it again.'
+      : 'No items ready to add. Describe an amount and what it is for.';
+    if (notes.length){
+      const list = document.createElement('ul'); list.className = 'mb-0 mt-1';
+      for (const note of notes){
+        const li = document.createElement('li'); li.textContent = note; list.appendChild(li);
+      }
+      msg.appendChild(list);
+    }
+  }
+  $('#nlText').oninput = () => {
+    nlDrafts = []; $('#nlPreview').replaceChildren(); $('#nlMsg').textContent = ''; $('#nlAdd').style.display = 'none';
+  };
+  $('#nlParse').onclick = async () => {
+    const text = $('#nlText').value.trim();
+    if (!text) return;
+    const r = await post("{% url 'lab_quick_add' sc.pk %}", {text}, false);
+    if ($('#nlText').value.trim() !== text) return;
+    nlDrafts = r.ok ? r.data.items : [];
+    nlRender(r.ok ? r.data.notes : []);
+    if (!r.ok && r.data.error){ $('#nlMsg').className = 'small mt-2 text-danger'; $('#nlMsg').textContent = r.data.error; }
+  };
+  $('#nlAdd').onclick = async () => {
+    const chosen = nlDrafts.filter(d => !d._skip);
+    if (!chosen.length) return;
+    const add = $('#nlAdd'); add.disabled = true;
+    let r;
+    try {
+      r = await post("{% url 'lab_quick_add' sc.pk %}", {items: chosen}, false);
+    } catch (error) {
+      $('#nlMsg').className = 'small mt-2 text-danger';
+      $('#nlMsg').textContent = 'Could not confirm the save. Check your plan before trying again.'; return;
+    } finally { add.disabled = false; }
+    if (!r.ok){ $('#nlMsg').className = 'small mt-2 text-danger'; $('#nlMsg').textContent = r.data.error || 'Could not add those.'; return; }
+    S = r.data; render();
+    if (r.data.skipped.length){
+      const msg = $('#capMsg'); msg.style.display = 'block';
+      msg.textContent = `Added ${r.data.added}. Not added: ${r.data.skipped.join(' ')}`;
+    }
+    bootstrap.Modal.getOrCreateInstance($('#nlModal')).hide();
+    $('#nlText').value = ''; $('#nlPreview').innerHTML = ''; $('#nlAdd').style.display = 'none'; $('#nlMsg').textContent = '';
+    nlDrafts = [];
+  };
   $('#discard').onclick = closeForm;
   ['end_mode','fixed_growth','account_type'].forEach(n => $('#itemForm')[n].addEventListener('change', syncToggles));
   $('#startMode').addEventListener('change', syncToggles);
@@ -384,7 +644,7 @@
     }
     const r = await post(editing ? urls.edit(editing.id) : urls.add, body);
     if (!r.ok){
-      $('#formErr').textContent = Object.values(r.data.errors||{}).flat().join(' ');
+      $('#formErr').textContent = r.data.error || Object.values(r.data.errors||{}).flat().join(' ');
       return;
     }
     S = r.data; closeForm(); render();
@@ -577,10 +837,11 @@
   }
 
   function render(){
+    if ($('#nlLeft')) $('#nlLeft').textContent = (S.nl_left ?? 0) + ' of 2 free uses left on this life plan.';
     fillSettings(); renderSidebar(); renderStats(); renderAlloc();
     const has = S.results.status==='ok';
     $('#charts').style.display = has ? 'block' : 'none';
-    if (has){ renderTimeline(); renderSankey(); renderCashLines();
+    if (has){ wiSetup(); if (!wiIsDefault()) wiChanged(false); renderTimeline(); renderSankey(); renderCashLines();
       ['acctStack','retireOpts'].forEach(id => { const box = $('#'+id).closest('.chart-box'); box.style.display = PREMIUM ? '' : 'none'; box.previousElementSibling.style.display = PREMIUM ? 'none' : 'block'; });
       if (PREMIUM){ renderAcctStack(); renderRetireOpts(); } }
   }

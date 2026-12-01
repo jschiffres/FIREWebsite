@@ -1,10 +1,10 @@
 import json
 
-from django.test import TestCase, override_settings
+from django.test import SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 
-from . import simulation
-from .models import Scenario
+from . import nlp, simulation
+from .models import Item, Scenario
 
 SC = {'age': 30, 'plan_to_age': 95, 'filing_status': 'single', 'state': 'NONE', 'seed': 1}
 
@@ -51,6 +51,14 @@ class SimulationTests(TestCase):
         self.assertAlmostEqual(cf['contrib'][5][0], max(left, 0), places=2)
         self.assertAlmostEqual(cf['free'][0], 0, places=1)
 
+    def test_no_employer_match_without_contribution(self):
+        for level, expected in (('none', 0), ('match', 3600)):
+            items = [inc(amount=6000), inc(id=3, kind='account', name='401k', amount=0, account_type='employer',
+                                          contribution_type='pretax', savings_level=level, employer_match_pct=5,
+                                          linked_income=1)]
+            cf = simulation.cashflows(SC, items, 60)
+            self.assertAlmostEqual(cf['employer'][3][0], expected * 0.05 * 20 if level == 'match' else 0, places=1)
+
     def test_user_limit_is_not_inflated_in_first_year(self):
         items = [inc(), inc(id=3, kind='account', name='HSA', amount=0, account_type='hsa',
                             contribution_type='pretax', savings_level='max', contribution_limit=4500)]
@@ -76,6 +84,42 @@ class SimulationTests(TestCase):
     def test_no_savings_never_fi(self):
         items = [inc(), inc(id=2, kind='expense', name='Life', amount=6000, end_mode='life')]
         self.assertIsNone(simulation.run(SC, items)['fi_age'])
+
+
+class PlainEnglishTests(SimpleTestCase):
+    def test_similar_words_can_describe_different_items(self):
+        examples = [
+            ('I collect $900 a month in rent', 'income', 'Rental income', 900, 'monthly', None),
+            ('I pay 900 a month in rent from checking', 'expense', 'Rent', 900, 'monthly', None),
+            ('My partner is paid $1,850 every other week', 'income', 'Salary (partner)', 1850, 'biweekly', None),
+            ('My salary is $80k a year, paid biweekly', 'income', 'Salary', 80000, 'yearly', None),
+            ('My pension pays me $2k monthly starting at 65', 'income', 'Pension', 2000, 'monthly', 65),
+            ('My 529 has $24,000 for college', 'account', '529 plan', 24000, 'yearly', None),
+            ('My savings balance is $401k', 'account', 'Cash savings', 401000, 'yearly', None),
+            ('College tuition costs $2,400 per quarter', 'expense', 'Education', 2400, 'quarterly', None),
+            ('I will pay $24k for college at age 55', 'expense', 'Education', 24000, 'once', 55),
+            ("When I'm 60, I'll sell my house for $250k", 'income', 'Home sale proceeds', 250000, 'once', 60),
+            ('In 5 years I plan to buy a car for $25k', 'expense', 'Car purchase', 25000, 'once', 35),
+            ('In five years I plan to sell a boat for $12k', 'income', 'Sale proceeds', 12000, 'once', 35),
+        ]
+        for text, kind, name, amount, frequency, start in examples:
+            with self.subTest(text=text):
+                items, notes = nlp.parse(text, Scenario(age=30))
+                self.assertEqual(notes, [])
+                item, = items
+                self.assertEqual((item['kind'], item['name'], item['amount'], item['frequency'], item.get('start_age')),
+                                 (kind, name, amount, frequency, start))
+
+    def test_unclear_amounts_and_unscheduled_events_do_not_become_salary(self):
+        for text, hint in [('$700', 'whether'), ('My 401(k) matches 5%', 'percentage'),
+                           ('I contribute $300 a month to my IRA', 'balance'), ('I will inherit $40k', 'when'),
+                           ('A $20k wedding at age 25', 'between 31 and 94'),
+                           ('I earn $20 per hour', 'hourly'), ('My mortgage balance is $320k', 'payment'),
+                           ("I don't earn $75k", 'leave out')]:
+            with self.subTest(text=text):
+                items, notes = nlp.parse(text, Scenario(age=30))
+                self.assertEqual(items, [])
+                self.assertIn(hint, notes[0])
 
 
 class ViewTests(TestCase):
@@ -123,6 +167,58 @@ class ViewTests(TestCase):
     def test_disabled_404(self):
         self.assertEqual(self.client.get(reverse('lab_home')).status_code, 404)
 
+    def test_plain_english_preview_then_save(self):
+        text = ('I currently make $75k a year with a 8% bonus. I have $85k in my 401k with a 4% employer match, '
+                '$20k in a Roth IRA. Rent is $1,800 a month')
+        r = self.post('lab_quick_add', {'text': text})
+        self.assertEqual(r.status_code, 200)
+        drafts = r.json()['items']
+        self.assertEqual([d['kind'] for d in drafts], ['income', 'account', 'account', 'expense'])
+        self.assertEqual(Item.objects.count(), 0)
+        r = self.post('lab_quick_add', {'items': drafts})
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.json()['added'], 4)
+        items = {i['name']: i for i in r.json()['items']}
+        self.assertEqual(items['Salary']['bonus_pct'], 8)
+        self.assertEqual(items['401(k)']['linked_income'], items['Salary']['id'])
+        self.assertEqual(items['401(k)']['savings_level'], 'match')
+        self.assertEqual(items['Rent']['amount'], 1800)
+
+    def test_mixed_description_previews_and_saves_events_once(self):
+        text = ("I'll inherit $25k at age 55. My 401(k) balance is $82,500 with a 4% match. "
+                "I earn $75k and spend 85.50 a week on groceries and at age 40, I'll spend $30k on a wedding. "
+                "I want to buy a house for $350k.")
+        result = self.post('lab_quick_add', {'text': text}).json()
+        drafts = result['items']
+        self.assertEqual(len(result['notes']), 1)
+        self.assertIn('when', result['notes'][0])
+        self.assertEqual([(i['kind'], i['frequency'], i['amount']) for i in drafts],
+                         [('income', 'once', 25000), ('account', 'yearly', 82500), ('income', 'yearly', 75000),
+                          ('expense', 'weekly', 85.50), ('expense', 'once', 30000)])
+        self.assertFalse(self.sc.items.exists())
+        self.sc.refresh_from_db()
+        self.assertEqual(self.sc.nl_uses, 0)
+        saved = self.post('lab_quick_add', {'items': drafts}).json()
+        self.assertEqual((saved['added'], saved['skipped']), (5, []))
+        inheritance = self.sc.items.get(name='Inheritance')
+        self.assertEqual((inheritance.frequency, inheritance.start_age, inheritance.taxed), ('once', 55, False))
+        self.assertEqual(self.sc.items.get(name='Wedding').start_age, 40)
+        self.assertEqual(self.sc.items.get(kind='account').linked_income.name, 'Salary')
+        self.sc.refresh_from_db()
+        self.assertEqual(self.sc.nl_uses, 1)
+
+    def test_match_cannot_use_an_inheritance_as_salary(self):
+        drafts = self.post('lab_quick_add', {'text': 'I will inherit $10k at 40. My 401k holds $80k with a 3% match.'}).json()['items']
+        rejected = self.post('lab_quick_add', {'items': [drafts[1]]})
+        self.assertEqual(rejected.status_code, 400)
+        self.assertIn('401(k)', rejected.json()['error'])
+        self.sc.refresh_from_db()
+        self.assertEqual(self.sc.nl_uses, 0)
+        saved = self.post('lab_quick_add', {'items': drafts}).json()
+        self.assertEqual(saved['added'], 1)
+        self.assertIn('which income', saved['skipped'][0])
+        self.assertEqual(self.sc.items.get().name, 'Inheritance')
+
 
 class OwnershipAndPremiumTests(TestCase):
     def setUp(self):
@@ -144,11 +240,10 @@ class OwnershipAndPremiumTests(TestCase):
 
     def test_free_limit_and_premium(self):
         self.client.force_login(self.u)
-        for _ in range(2):
-            self.assertEqual(self.client.post(reverse('lab_home'), {'age': 30}).status_code, 302)
+        self.assertEqual(self.client.post(reverse('lab_home'), {'age': 30}).status_code, 302)
         r = self.client.post(reverse('lab_home'), {'age': 30})
         self.assertEqual(r.status_code, 200)
-        self.assertEqual(self.u.lab_scenarios.count(), 2)
+        self.assertEqual(self.u.lab_scenarios.count(), 1)
         self.premium(self.u)
         self.assertEqual(self.client.post(reverse('lab_home'), {'age': 30}).status_code, 302)
 
@@ -157,7 +252,7 @@ class OwnershipAndPremiumTests(TestCase):
         sc = Scenario.objects.get()
         self.assertIsNone(sc.owner)
         self.client.force_login(self.u)
-        self.assertEqual(self.client.get(reverse('lab_mine')).status_code, 200)
+        self.assertEqual(self.client.get(reverse('userplans')).status_code, 200)
         sc.refresh_from_db()
         self.assertEqual(sc.owner, self.u)
 
@@ -225,3 +320,89 @@ class RefundConvergenceTests(TestCase):
                          contribution_type='pretax', savings_level='max')]
             r = simulation.run(SC, items)
             self.assertEqual(r['unallocated_now'], 0, expense)
+
+
+@override_settings(LAB_ENABLED=True)
+class StarterTests(TestCase):
+    def test_every_starter_builds_and_runs(self):
+        from . import starters
+        from .views import state
+        for key in starters.STARTERS:
+            r = self.client.post(reverse('lab_home'), {'template': key})
+            self.assertEqual(r.status_code, 302, key)
+            sc = Scenario.objects.latest('created')
+            self.assertTrue(sc.items.exists())
+            res = state(sc)['results']
+            self.assertIsNotNone(res['fi_age'], key)
+            self.assertEqual(round(sum(i.allocation_pct for i in sc.items.filter(account_type='taxable'))), 100)
+            match = sc.items.filter(employer_match_pct__gt=0)
+            self.assertTrue(all(m.linked_income_id for m in match), key)
+
+    def test_unknown_template_falls_back_to_age_error(self):
+        r = self.client.post(reverse('lab_home'), {'template': 'nope'})
+        self.assertEqual(r.status_code, 200)
+
+
+@override_settings(LAB_ENABLED=True)
+class IntegrationTests(TestCase):
+    def setUp(self):
+        from django.contrib.auth.models import User
+        self.u = User.objects.create_user('ia', 'ia@example.com', 'pw12345!x')
+
+    def test_home_page_offers_lab_for_anonymous_and_signed_in(self):
+        for _ in range(2):
+            body = self.client.get(reverse('landing')).content.decode()
+            self.assertIn(reverse('lab_home'), body)
+            self.assertIn('Single saver', body)
+            self.client.force_login(self.u)
+
+    def test_quick_plan_and_take_into_lab(self):
+        post = {'plan_name': 'Quick', 'current_age': '30', 'retirement_age': '55', 'annual_income': '100000',
+                'annual_spending': '50000', 'current_savings': '60000', 'expected_return': '6',
+                'filing_status': 'single'}
+        r = self.client.post(reverse('newplan'), post)
+        self.assertEqual(r.status_code, 302)
+        from FIRE.models import Plan
+        plan = Plan.objects.get(plan_name='Quick')
+        self.assertEqual(plan.savings[0], 'Simple')
+        self.assertEqual(self.client.get(r.url).status_code, 200)
+        plan.user = self.u
+        plan.save()
+        self.client.force_login(self.u)
+        edit = self.client.post(reverse('runplan', args=[plan.id]), {
+            'current_age': '31', 'retirement_age': '55', 'annual_income': '120000', 'annual_spending': '50000',
+            'current_savings': '60000', 'filing_status': 'single'})
+        self.assertNotIn('Invalid age', edit.content.decode())
+        self.assertEqual(edit.status_code, 200)
+        plan.refresh_from_db()
+        self.assertEqual(plan.incomes[0]['starting_amount'], 120000)
+        self.assertEqual(self.client.post(reverse('newplan'), {**post, 'annual_income': 'x'}).status_code, 200)
+        r = self.client.post(reverse('lab_from_plan', args=[plan.id]))
+        sc = Scenario.objects.get(name='Quick')
+        self.assertRedirects(r, reverse('lab_scenario', args=[sc.pk]), fetch_redirect_response=False)
+        self.assertEqual(sorted(sc.items.values_list('kind', flat=True)), ['account', 'expense', 'income'])
+        self.assertEqual(self.client.get(r.url).status_code, 200)
+
+    def test_home_page_summarizes_latest_life_plan(self):
+        Scenario.objects.create(age=30, owner=self.u, name='Early retirement')
+        self.client.force_login(self.u)
+        body = self.client.get(reverse('landing')).content.decode()
+        self.assertIn('Your most recent life plan', body)
+        self.assertIn('Early retirement', body)
+        self.assertNotIn("haven't started yet", body)
+
+    def test_my_plans_lists_labs_and_old_page_redirects(self):
+        sc = Scenario.objects.create(age=30, owner=self.u, name='Early retirement')
+        self.client.force_login(self.u)
+        body = self.client.get(reverse('userplans')).content.decode()
+        self.assertIn('Early retirement', body)
+        self.assertIn(reverse('lab_scenario', args=[sc.pk]), body)
+        self.assertRedirects(self.client.get(reverse('lab_mine')), reverse('userplans'), fetch_redirect_response=False)
+        self.client.post(reverse('lab_remove', args=[sc.pk]))
+        self.assertEqual(self.u.lab_scenarios.count(), 0)
+
+    @override_settings(LAB_ENABLED=False)
+    def test_lab_hidden_when_disabled(self):
+        self.client.force_login(self.u)
+        self.assertNotIn('My Labs', self.client.get(reverse('userplans')).content.decode())
+        self.assertNotIn('New Lab', self.client.get(reverse('landing')).content.decode())

@@ -1,0 +1,95 @@
+{% extends 'FIRE/base.html' %}
+{% block title %}Compare life plans | FI Planner{% endblock %}
+
+{% block content %}
+<nav id="app-navbar" class="navbar mt-0 shadow-lg sticky-top navbar-expand-lg">
+    <div class="container">
+        <h1 class="mt-3 mb-3 fs-3 fw-bold" id="nav-header">Compare Life Plans</h1>
+        <ul class="nav nav-pills">
+            <li><a class="btn btn-sm btn-action-empty" href="{% url 'userplans' %}"><i class="bi bi-arrow-left"></i> My Life Plans</a></li>
+        </ul>
+    </div>
+</nav>
+
+<div class="container mt-4">
+    <div class="container tbl-container mb-3">
+        <div class="row tbl-fixed">
+            <table class="table table-hover table-striped">
+                <caption class="visually-hidden">Life plans side by side</caption>
+                <thead>
+                    <tr>
+                        <th scope="col">Life plan</th>
+                        <th scope="col">Age</th>
+                        <th scope="col">FI age</th>
+                        <th scope="col">Chance it holds</th>
+                        <th scope="col">Net worth at FI</th>
+                        <th scope="col">Income now</th>
+                        <th scope="col">Expenses now</th>
+                        <th scope="col">Savings rate</th>
+                        <th scope="col">Items</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for row in rows %}
+                    <tr>
+                        <th scope="row"><a href="{% url 'lab_scenario' row.sc.pk %}">{{ row.sc.name }}</a></th>
+                        <td>{{ row.sc.age }} to {{ row.sc.plan_to_age }}</td>
+                        <td>{% if row.r.fi_age is not None %}{{ row.r.fi_age }}{% else %}Not reached{% endif %}</td>
+                        <td>{% if row.r.success_pct is not None %}{{ row.r.success_pct }}%{% else %}&ndash;{% endif %}</td>
+                        <td>{% if row.at_fi is not None %}${{ row.at_fi|floatformat:"0g" }}{% else %}&ndash;{% endif %}</td>
+                        <td>{% if row.income is not None %}${{ row.income|floatformat:"0g" }}{% else %}&ndash;{% endif %}</td>
+                        <td>{% if row.expenses is not None %}${{ row.expenses|floatformat:"0g" }}{% else %}&ndash;{% endif %}</td>
+                        <td>{% if row.savings_rate is not None %}{{ row.savings_rate }}%{% else %}&ndash;{% endif %}</td>
+                        <td>{{ row.items }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+    <div class="card dashboard-card mb-4">
+        <div class="card-body">
+            <div class="chart-box" style="height:380px"><canvas id="CompareChart" role="img" aria-label="Median projected net worth by age for each selected life plan"></canvas></div>
+            <p class="small text-muted mb-0 mt-2">Median of 1,000 simulated markets, in future dollars. Each plan keeps its own starting age.</p>
+        </div>
+    </div>
+</div>
+
+{{ chart|json_script:"compare-data" }}
+<script>
+    (function() {
+        const data = JSON.parse(document.getElementById('compare-data').textContent);
+        const palette = ['#285C53', '#EC652B', '#4F378A'];
+        new Chart(document.getElementById('CompareChart').getContext('2d'), {
+            type: 'line',
+            data: {
+                datasets: data.datasets.map((s, i) => ({
+                    label: s.label,
+                    data: s.data,
+                    borderColor: palette[i % palette.length],
+                    backgroundColor: palette[i % palette.length],
+                    borderWidth: 3,
+                    pointRadius: 0,
+                    tension: 0.3
+                }))
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                animation: false,
+                parsing: false,
+                interaction: { mode: 'nearest', intersect: false },
+                plugins: {
+                    legend: { position: 'top' },
+                    title: { display: true, text: 'Median net worth by age', align: 'start' },
+                    tooltip: { callbacks: { label: c => c.dataset.label + ': $' + Math.round(c.parsed.y).toLocaleString() } }
+                },
+                scales: {
+                    x: { type: 'linear', title: { display: true, text: 'Age' }, ticks: { precision: 0 } },
+                    y: { title: { display: true, text: 'Net worth ($)' }, ticks: { callback: v => '$' + v.toLocaleString() } }
+                }
+            }
+        });
+    })();
+</script>
+{% endblock %}

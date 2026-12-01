@@ -36,11 +36,6 @@
         <div class="container flex-wrap">
             <h1 class="mt-3 mb-3 fs-3 fw-bold" id="nav-header">{{ plan.plan_name }}</h1>
             {% if user.is_authenticated %}
-            <ul class="nav nav-pills flex-wrap">
-                <li><button type="button" class="btn btn-sm me-2 btn-edit-income" data-bs-toggle="modal" data-bs-target="#income-Modal"><i class="bi bi-pencil icon-income" aria-hidden="true"></i> Income</button></li>
-                <li><button type="button" class="btn btn-sm me-2 btn-edit-expenses" data-bs-toggle="modal" data-bs-target="#expenses-Modal"><i class="bi bi-pencil icon-expenses" aria-hidden="true"></i> Expenses</button></li>
-                <li><button type="button" class="btn btn-sm btn-edit-savings" data-bs-toggle="modal" data-bs-target="#savings-Modal"><i class="bi bi-pencil icon-savings" aria-hidden="true"></i> Savings</button></li>
-            </ul>
             <ul class="nav nav-pills">
                 <li class="nav-item"><a class="nav-link nav-link-tips" href="{% url 'downloadplan' plan.id %}"><i class="bi bi-download" aria-hidden="true"></i> CSV{% if not is_premium %} <i class="bi bi-lock-fill" aria-label="Premium feature"></i>{% endif %}</a></li>
                 <li class="nav-item"><a class="nav-link nav-link-tips" href="{% url 'downloadpdf' plan.id %}"><i class="bi bi-file-earmark-pdf" aria-hidden="true"></i> PDF{% if not is_premium %} <i class="bi bi-lock-fill" aria-label="Premium feature"></i>{% endif %}</a></li>
@@ -50,14 +45,14 @@
                 <li class="text text-center align-self-center">Want to save, edit and download this plan? <a class="link-success" href="{% url 'signupsave' plan.id %}">Sign-up to gain access!</a></li>
             </ul>
             {% endif %}
+            {% if lab_enabled %}
+            <button type="submit" form="lab-from-plan" class="btn btn-action-filled btn-sm ms-auto"><i class="bi bi-rocket-takeoff" aria-hidden="true"></i> Take this into a Life Plan</button>
+            {% endif %}
         </div>
     </nav>
     <div class="container">
-        {% if user.is_authenticated %}
-            {% include 'FIRE/partials/dashboard/modals.html' %}
-            {% include 'FIRE/partials/dashboard/modal_guard.html' %}
-        {% endif %}
         {% include 'FIRE/partials/dashboard/age_inputs.html' %}
+        {% include 'FIRE/partials/dashboard/edit_cards.html' %}
         {% include 'FIRE/partials/dashboard/kpis.html' %}
         <ul class="nav nav-tabs dash-tabs mb-3 no-print" id="dash-tabs" role="tablist">
             <li class="nav-item" role="presentation"><button class="nav-link active" id="tab-overview" data-bs-toggle="tab" data-bs-target="#pane-overview" type="button" role="tab" aria-controls="pane-overview" aria-selected="true">Overview</button></li>
@@ -109,3 +104,4 @@
         });
     })();
 </script>
+{% if lab_enabled %}<form id="lab-from-plan" method="post" action="{% url 'lab_from_plan' plan.id %}" hidden>{% csrf_token %}</form>{% endif %}
