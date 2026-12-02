@@ -570,6 +570,9 @@
   $('#lifeBtn').onclick = () => openLife(null);
   $('#lifeForm').onsubmit = async e => {
     e.preventDefault();
+    if (itemSaving) return;
+    itemSaving = true;
+    try {
     const k = $('#le_kind').value;
     const body = {kind:k, name:$('#le_name').value.trim() || (k==='income' ? 'Life event income' : 'Life event expense'), amount:$('#le_amount').value,
       frequency:'once', start_age:$('#le_age').value, growth_pct:0, bonus_pct:0, end_mode:'life',
@@ -577,6 +580,7 @@
     const r = await post(lifeEditing ? urls.edit(lifeEditing.id) : urls.add, body);
     if (!r.ok){ $('#lifeErr').textContent = r.data.error || Object.values(r.data.errors||{}).flat().join(' '); return; }
     S = r.data; closeForm(); render();
+    } finally { itemSaving = false; }
   };
   $('#lifeDiscard').onclick = closeForm;
   $('#lifeDel').onclick = async () => {
@@ -736,7 +740,14 @@
 
   $('#itemForm').onsubmit = async e => {
     e.preventDefault();
-    const f = e.target, body = {kind, start_at_fi: kind!=='account' && $('#startMode').value==='fi'};
+    if (itemSaving) return;
+    itemSaving = true;
+    const saveBtn = e.target.querySelector('button[type=submit]'); if (saveBtn) saveBtn.disabled = true;
+    try { await submitItem(e.target); } finally { itemSaving = false; if (saveBtn) saveBtn.disabled = false; }
+  };
+  let itemSaving = false;
+  async function submitItem(f){
+    const body = {kind, start_at_fi: kind!=='account' && $('#startMode').value==='fi'};
     for (const el of f.elements){
       if (!el.name || el.closest('.grp') && el.closest('.grp').style.display==='none') continue;
       let v = el.value;
@@ -749,7 +760,7 @@
       return;
     }
     S = r.data; closeForm(); render();
-  };
+  }
   $('#del').onclick = () => {
     if (!editing) return;
     $('#delName').textContent = editing.name;
