@@ -13,6 +13,11 @@
   .lab-kpi{height:100%;border-top:4px solid var(--accent);border-radius:1rem;padding:clamp(.75rem,2vw,1.25rem);background:linear-gradient(125deg,#fff,var(--tint));box-shadow:0 .35rem 1rem rgba(29,70,64,.12)}
   .lab-kpi .v{color:var(--accent);font-size:clamp(1.4rem,4vw,2rem);font-weight:700;overflow-wrap:anywhere}
   .plan-dashboard{--surface-accent:#315773;--surface-tint:#edf4f8}
+  .life-track{display:flex;align-items:flex-start;overflow-x:auto;padding:.45rem .25rem}
+  .life-track .age-gap{min-width:.5rem;border-top:3px solid #b2ccc7;margin-top:1rem}
+  .life-stop{flex:none;max-width:9rem;background:none;border:0;padding:0 .15rem;color:#315773;font-weight:600;font-size:.8rem}
+  .life-stop b{display:table;margin:auto auto .3rem;border:2px solid #285c53;border-radius:2rem;padding:.2rem .65rem;background:white;color:#285c53;font-size:.9rem}
+  .life-stop[aria-pressed=true] b{background:#285c53;color:white}
   .plan-dashboard .card-body{border:1px solid #d6e0e1;border-top:3px solid var(--surface-accent);border-radius:1rem;
     background:linear-gradient(150deg,var(--surface-tint),#fff 13rem);box-shadow:0 .35rem 1rem rgba(29,55,52,.10);
     padding:clamp(.875rem,2vw,1.4rem);min-width:0}
@@ -122,7 +127,13 @@
     <div class="col-6 col-md-3"><div class="lab-kpi"><div class="small text-muted">FI age <span class="tip" data-bs-toggle="tooltip" title="The earliest age you can stop working and have your money last to your plan age in at least 85% of 1,000 simulated markets.">?</span></div><div class="v" id="k_fi">Never</div></div></div>
     <div class="col-6 col-md-3"><div class="lab-kpi"><div class="small text-muted">Chance plan holds to <span id="k_plan"></span> <span class="tip" data-bs-toggle="tooltip" title="Out of 1,000 simulated markets, the share where your money lasts to your plan age. See FAQ / Logic for how it works.">?</span></div><div class="v" id="k_succ">&mdash;</div></div></div>
   </div>
-  <div id="headline" class="alert alert-secondary"></div>
+  <section id="headline" class="card card-body mb-3" aria-labelledby="timelineTitle">
+    <h2 class="h5 mb-1" id="timelineTitle">Your life timeline</h2>
+    <p class="small text-muted mb-1">Hover, tap or focus an age to explore your milestones.</p>
+    <div id="lifeTrack" class="life-track"></div>
+    <p id="lifeDetail" class="mb-1" aria-live="polite"></p>
+    <p id="lifeNotes" class="small text-muted mb-0"></p>
+  </section>
 
   <div class="d-flex flex-wrap gap-2 mb-3" id="addBar">
     <button class="btn btn-action-filled" data-add="income">+ Income</button>
@@ -792,11 +803,54 @@
     $('#k_fi').textContent = R.status==='empty' ? 'Never' : R.fi_age===null ? 'Never' : R.fi_age;
     $('#k_coast').textContent = R.rule_age ?? '\u2014';
     $('#k_succ').textContent = R.success_pct===null ? '\u2014' : R.success_pct + '%';
-    const h = $('#headline');
-    if (!S.items.length) h.innerHTML = `Your net worth is <strong>$0</strong> and, for now, you will <strong>never retire</strong>. Add an income, expense or account to get started.`;
-    else if (R.fi_age===null) h.innerHTML = `On these inputs you will <strong>not reach financial independence</strong> by ${s.plan_to_age}. ${R.notes.join(' ')}`;
-    else if (R.fi_age===s.age) h.innerHTML = `You can already be financially independent today (${R.success_pct}% of simulations hold to ${s.plan_to_age}).`;
-    else h.innerHTML = `You could reach financial independence at age <strong>${R.fi_age}</strong>, ${R.fi_age-s.age} years from now. ${R.notes.join(' ')}`;
+    renderLifeTimeline(s, R, S.items);
+  }
+
+  function renderLifeTimeline(s, R, items){
+    const groups = new Map(), track = $('#lifeTrack');
+    function add(age, label, detail){
+      if (age == null || age < s.age || age > s.plan_to_age) return;
+      if (!groups.has(age)) groups.set(age, []);
+      groups.get(age).push({label, detail});
+    }
+    add(s.age, 'Today', 'Your plan starts here.');
+    add(s.plan_to_age, 'Plan end', 'Last year of your projection.');
+    add(R.rule_age, '4% rule', 'Projected median net worth reaches your 4% rule target.');
+    add(R.fi_age, 'FI age', 'Projected financial independence.');
+    for (const i of items){
+      if (i.kind === 'account' || i.frequency !== 'once') continue;
+      const age = i.start_at_fi ? R.fi_age : Math.max(s.age, i.start_age ?? s.age);
+      add(age, i.name, `${i.name}: ${money(i.amount)} one-time ${i.kind}.`);
+    }
+    track.replaceChildren();
+    let previousAge, selected;
+    for (const [age, events] of [...groups].sort(([a],[b]) => a-b)){
+      if (previousAge != null){
+        const gap = document.createElement('span');
+        gap.className = 'age-gap';
+        gap.style.flexGrow = age - previousAge;
+        track.append(gap);
+      }
+      const stop = document.createElement('button'), badge = document.createElement('b');
+      stop.type = 'button'; stop.className = 'life-stop';
+      badge.textContent = age;
+      stop.append(badge, events.map(e => e.label).join(' / '));
+      stop.setAttribute('aria-label', `Age ${age}: ${events.map(e => e.label).join(', ')}`);
+      stop.setAttribute('aria-pressed', 'false');
+      const show = () => {
+        if (selected) selected.setAttribute('aria-pressed', 'false');
+        selected = stop;
+        stop.setAttribute('aria-pressed', 'true');
+        $('#lifeDetail').textContent = `Age ${age} \u2014 ${events.map(e => e.detail).join(' ')}`;
+      };
+      stop.onmouseenter = stop.onfocus = stop.onclick = show;
+      track.append(stop);
+      if (previousAge == null) show();
+      previousAge = age;
+    }
+    $('#lifeNotes').textContent = !items.length ? 'Add an income, expense or account to start your projection.' :
+      [R.fi_age == null && `FI is not reached by age ${s.plan_to_age}.`,
+       R.rule_age == null && `The 4% rule target is not reached by age ${s.plan_to_age}.`, ...R.notes].filter(Boolean).join(' ');
   }
 
   function renderAlloc(){
