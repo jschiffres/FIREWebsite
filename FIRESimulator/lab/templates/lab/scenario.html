@@ -20,6 +20,10 @@
   #expense-panel{--surface-accent:#A34718;--surface-tint:#fff2e9}
   #account-panel,#allocCard{--surface-accent:#4F378A;--surface-tint:#f3eefb}
   #allocCard{border-left:4px solid var(--surface-accent)}
+  .alloc-toggle{display:inline-flex;align-items:center;gap:.35rem;border:1px solid var(--surface-accent);color:var(--surface-accent);background:#fff;border-radius:999px;padding:.2rem .75rem;font-size:.8rem;font-weight:600;line-height:1.4}
+  .alloc-toggle:hover,.alloc-toggle:focus-visible{background:var(--surface-accent);color:#fff}
+  .alloc-toggle svg{transition:transform .2s}
+  .alloc-toggle.collapsed svg{transform:rotate(180deg)}
   .plan-dashboard .card-body h6{color:var(--surface-accent);font-weight:650}
   .plan-dashboard .chart-box{border:1px solid #e1e7e7;border-radius:.65rem;background:#fff}
   #itemForm{--surface-accent:var(--kc,#315773)}
@@ -30,6 +34,8 @@
   #chartTabs .nav-link{color:var(--tab-color);border:1px solid currentColor}
   #chartTabs .nav-link.active{background:var(--tab-color);border-color:var(--tab-color);color:white;font-weight:600}
   .grp{display:none}
+  #itemForm .form-sec{font-size:.72rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--kc,#315773);border-bottom:1px solid color-mix(in srgb,var(--kc,#315773) 30%,transparent);padding-bottom:.2rem;margin-top:1rem}
+  #itemForm .form-sec.first{margin-top:.25rem}
   #itemForm{border-left:8px solid var(--kc,#999);background:color-mix(in srgb,var(--kc,#999) 6%,#fff)}
   #itemForm.kind-income{--kc:#285C53}#itemForm.kind-expense{--kc:#EC652B}#itemForm.kind-account{--kc:#4F378A}
   #lifeForm{--event-accent:#315773;border-left:8px solid var(--event-accent);background:#f2f6f9}
@@ -147,12 +153,15 @@
     </div></div>
   </div>
 
+  <div class="d-flex justify-content-between align-items-center mb-2">
+    <h6 class="text-muted mb-0">Your plan</h6>
+    <button type="button" class="btn btn-sm btn-outline-secondary" id="planToggle" aria-controls="planCol" aria-expanded="true">&laquo; Hide plan items</button>
+  </div>
   <div class="row g-3">
-    <div class="col-lg-3 order-lg-1">
-      <h6 class="text-muted">Your plan</h6>
+    <div class="col-lg-3 order-lg-1" id="planCol">
       <div id="sidebar"><p class="small text-muted">Nothing yet.</p></div>
     </div>
-    <div class="col-lg-9 order-lg-2">
+    <div class="col-lg-9 order-lg-2" id="chartCol">
       <form id="lifeForm" class="card card-body mb-3" style="display:none" novalidate>
         <h5 id="lifeTitle">Add a life event</h5>
         <p class="small text-muted mb-2">A big one-time income or expense in a single year, such as buying a home, paying for college or receiving an inheritance.</p>
@@ -174,15 +183,13 @@
       </form>      <form id="itemForm" class="card card-body mb-3" style="display:none" novalidate>
         <h5 id="formTitle"></h5>
         <div class="row g-2">
-          <div class="col-md-6"><label class="form-label small">Name</label><input class="form-control" name="name" maxlength="60"></div>
+          <div class="col-12 form-sec first">Basics</div>
+          <div class="col-md-5"><label class="form-label small">Name</label><input class="form-control" name="name" maxlength="60"></div>
           <div class="col-md-3"><label class="form-label small"><span id="amountLabel">Amount</span></label><div class="input-group"><span class="input-group-text">$</span><input class="form-control" type="number" step="0.01" min="0" name="amount"></div></div>
-          <div class="col-md-3 grp g-flow"><label class="form-label small">Frequency</label>
+          <div class="col-md-4 grp g-flow"><label class="form-label small">Frequency</label>
             <select class="form-select" name="frequency">{% for v, l in frequencies %}<option value="{{ v }}"{% if v == 'monthly' %} selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
 
-          <div class="col-md-3 grp g-flow">          <label class="form-label small"><span id="growthLabel">Annual change</span> <span class="tip" data-bs-toggle="tooltip" title="How much this amount grows each year. For income this is a raise; for expenses it is inflation.">?</span></label><div class="input-group"><input class="form-control" type="number" step="0.1" name="growth_pct" value="0"><span class="input-group-text">%</span></div></div>
-                    <div class="col-md-3 grp g-income"><label class="form-label small">Bonus <span class="tip" data-bs-toggle="tooltip" title="Yearly bonus as a percent of your regular pay.">?</span></label><div class="input-group"><input class="form-control" type="number" step="0.1" min="0" name="bonus_pct" value="0"><span class="input-group-text">%</span></div></div>
-                    <div class="col-md-3 grp g-income"><label class="form-label small">Taxed? <span class="tip" data-bs-toggle="tooltip" title="Choose No for income that is already after tax or not taxable.">?</span></label><select class="form-select" name="taxed"><option value="1">Yes</option><option value="0">No</option></select></div>
-                    <div class="col-md-3 grp g-income"><label class="form-label small">Payroll taxes? <span class="tip" data-bs-toggle="tooltip" title="Social Security and Medicare apply to wages. Choose No for income such as rental or investment income.">?</span></label><select class="form-select" name="payroll_taxed"><option value="1">Yes (wages)</option><option value="0">No (other income)</option></select></div>
+          <div class="col-12 grp g-flow form-sec">Timing</div>
                     <div class="col-md-3 grp g-flow"><label class="form-label small">Starts <span class="tip" data-bs-toggle="tooltip" title="Now begins immediately. At age begins at the age you choose. At FI begins when you reach financial independence, such as health insurance after you stop working.">?</span></label>
             <select class="form-select" id="startMode"><option value="now">Now</option><option value="age">At age&hellip;</option><option value="fi">At FI</option></select></div>
                     <div class="col-md-3 grp g-flow" id="startAgeBox"><label class="form-label small">Start age</label><input class="form-control" type="number" name="start_age"></div>
@@ -190,19 +197,26 @@
                     <div class="col-md-3 grp g-flow"><label class="form-label small">End age <span class="tip" data-bs-toggle="tooltip" title="Until FI stops when you reach financial independence. At age stops at the age you choose. For life runs to the end of your plan.">?</span></label>
             <select class="form-select" name="end_mode"><option value="fi">Until FI</option><option value="age">At age&hellip;</option><option value="life">For life</option></select></div>
           <div class="col-md-3 grp g-flow" id="endAgeBox"><label class="form-label small">Age</label><input class="form-control" type="number" name="end_age"></div>
+          <div class="col-12 grp g-flow form-sec" id="growthSec">Growth and taxes</div>
+          <div class="col-md-3 grp g-flow"><label class="form-label small"><span id="growthLabel">Annual change</span> <span class="tip" data-bs-toggle="tooltip" title="How much this amount grows each year. For income this is a raise; for expenses it is inflation.">?</span></label><div class="input-group"><input class="form-control" type="number" step="0.1" name="growth_pct" value="0"><span class="input-group-text">%</span></div></div>
+          <div class="col-md-3 grp g-income"><label class="form-label small">Bonus <span class="tip" data-bs-toggle="tooltip" title="Yearly bonus as a percent of your regular pay.">?</span></label><div class="input-group"><input class="form-control" type="number" step="0.1" min="0" name="bonus_pct" value="0"><span class="input-group-text">%</span></div></div>
+          <div class="col-md-3 grp g-income"><label class="form-label small">Taxed? <span class="tip" data-bs-toggle="tooltip" title="Choose No for income that is already after tax or not taxable.">?</span></label><select class="form-select" name="taxed"><option value="1">Yes</option><option value="0">No</option></select></div>
+          <div class="col-md-3 grp g-income"><label class="form-label small">Payroll taxes? <span class="tip" data-bs-toggle="tooltip" title="Social Security and Medicare apply to wages. Choose No for income such as rental or investment income.">?</span></label><select class="form-select" name="payroll_taxed"><option value="1">Yes (wages)</option><option value="0">No (other income)</option></select></div>
                     <div class="col-md-3 grp g-expense"><label class="form-label small">Tax deferred? <span class="tip" data-bs-toggle="tooltip" title="Pre-tax expenses, such as health insurance premiums, lower your taxable income.">?</span></label><select class="form-select" name="tax_deferred"><option value="0">No</option><option value="1">Yes</option></select></div>
 
-          <div class="col-md-6 grp g-account"><label class="form-label small">Account type</label>
+          <div class="col-md-4 grp g-account"><label class="form-label small">Account type</label>
             <select class="form-select" name="account_type"><option value="">Choose&hellip;</option>{% for v, l in account_types %}<option value="{{ v }}">{{ l }}</option>{% endfor %}</select></div>
+          <div class="col-12 grp g-account form-sec">Contributions</div>
           <div class="col-md-3 grp g-account">          <label class="form-label small">Contributions <span class="tip" data-bs-toggle="tooltip" title="Pre tax lowers your taxable income now. Post tax does not. Dormant accounts receive no new savings.">?</span></label>
             <select class="form-select" name="contribution_type">{% for v, l in contribution_types %}<option value="{{ v }}">{{ l }}</option>{% endfor %}</select></div>
                     <div class="col-md-3 grp g-account"><label class="form-label small">Yearly limit <span class="tip" data-bs-toggle="tooltip" title="The most you can contribute each year, in today's dollars. Leave blank to use the default for this account type.">?</span></label><div class="input-group"><span class="input-group-text">$</span><input class="form-control" type="number" min="0" name="contribution_limit"></div></div>
+                    <div class="col-md-3 grp g-account g-employer"><label class="form-label small">Employer match <span class="tip" data-bs-toggle="tooltip" title="What your employer adds, as a percent of the linked income's yearly pay.">?</span></label><div class="input-group"><input class="form-control" type="number" step="0.1" min="0" name="employer_match_pct" value="0"><span class="input-group-text">%</span></div></div>
+                    <div class="col-md-6 grp g-account g-employer"><label class="form-label small">Match is based on income <span class="tip" data-bs-toggle="tooltip" title="The salary this match is a percent of. The match stops when that income ends.">?</span></label><select class="form-select" name="linked_income"></select></div>
+          <div class="col-12 grp g-account form-sec">Growth</div>
                     <div class="col-md-3 grp g-account"><label class="form-label small">Fixed growth rate? <span class="tip" data-bs-toggle="tooltip" title="No uses Monte Carlo simulation of market returns. Yes uses one steady rate every year.">?</span></label><select class="form-select" name="fixed_growth"><option value="0">No</option><option value="1">Yes</option></select></div>
                     <div class="col-md-3 grp g-account" id="fixedBox"><label class="form-label small">Growth</label><div class="input-group"><input class="form-control" type="number" step="0.1" name="fixed_growth_pct"><span class="input-group-text">%</span></div></div>
                     <div class="col-md-3 grp g-account" id="retBox"><label class="form-label small">Average return <span class="tip" data-bs-toggle="tooltip" title="The average yearly return you expect from this account, before inflation. Leave blank to use the default for this account type. Premium.">?</span>{% if not premium %} <span class="badge text-bg-warning">Premium</span>{% endif %}</label><div class="input-group"><input class="form-control" type="number" step="0.1" min="-20" max="30" name="return_pct"{% if not premium %} disabled{% endif %}><span class="input-group-text">%</span></div></div>
                     <div class="col-md-3 grp g-account" id="volBox"><label class="form-label small">Volatility <span class="tip" data-bs-toggle="tooltip" title="How much this account's yearly return swings, as a percent. Leave blank to use the default for this account type. Premium.">?</span>{% if not premium %} <span class="badge text-bg-warning">Premium</span>{% endif %}</label><div class="input-group"><input class="form-control" type="number" step="0.5" min="0" max="80" name="volatility_pct" id="volInput"{% if not premium %} disabled{% endif %}><span class="input-group-text">%</span></div></div>
-                    <div class="col-md-3 grp g-account g-employer"><label class="form-label small">Employer match <span class="tip" data-bs-toggle="tooltip" title="What your employer adds, as a percent of the linked income's yearly pay.">?</span></label><div class="input-group"><input class="form-control" type="number" step="0.1" min="0" name="employer_match_pct" value="0"><span class="input-group-text">%</span></div></div>
-                    <div class="col-md-6 grp g-account g-employer"><label class="form-label small">Match is based on income <span class="tip" data-bs-toggle="tooltip" title="The salary this match is a percent of. The match stops when that income ends.">?</span></label><select class="form-select" name="linked_income"></select></div>
         </div>
         <div id="formErr" class="text-danger small mt-2"></div>
         <div class="d-flex gap-2 mt-3">
@@ -225,7 +239,7 @@
       <div id="allocCard" class="card card-body mb-3" style="display:none">
         <div class="d-flex justify-content-between align-items-center">
           <h6 class="mb-0">Savings allocation preferences</h6>
-          <button type="button" class="btn btn-sm btn-link p-0" id="allocToggle" aria-expanded="true" title="Collapse">&#9650; Hide</button>
+          <button type="button" class="alloc-toggle" id="allocToggle" aria-expanded="true" aria-controls="allocBody"><span id="allocToggleText">Hide</span><svg width="12" height="12" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 10l5-5 5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
         </div>
         <div id="allocBody" class="mt-2">
         <p class="small text-muted mb-2" id="allocHint"></p>
@@ -704,6 +718,18 @@
   $('#discard').onclick = closeForm;
   ['end_mode','fixed_growth','account_type'].forEach(n => $('#itemForm')[n].addEventListener('change', syncToggles));
   $('#startMode').addEventListener('change', syncToggles);
+  function setPlanCollapsed(c){
+    $('#planCol').classList.toggle('d-none', c);
+    $('#chartCol').classList.toggle('col-lg-9', !c);
+    $('#chartCol').classList.toggle('col-lg-12', c);
+    const b = $('#planToggle');
+    b.setAttribute('aria-expanded', String(!c));
+    b.innerHTML = c ? 'Show plan items &raquo;' : '&laquo; Hide plan items';
+    try { localStorage.setItem('planCollapsed', c ? '1' : '0'); } catch (e) {}
+    setTimeout(() => window.dispatchEvent(new Event('resize')), 50);
+  }
+  $('#planToggle').onclick = () => setPlanCollapsed(!$('#planCol').classList.contains('d-none'));
+  try { if (localStorage.getItem('planCollapsed') === '1') setPlanCollapsed(true); } catch (e) {}
   $('#itemForm').start_age.addEventListener('input', syncToggles);
   ['start_age','end_age'].forEach(n => $('#itemForm')[n].addEventListener('change', () => { syncToggles(); clampAge($('#itemForm')[n]); syncToggles();
     const f = $('#itemForm'); if (f.end_age.value!=='' && f.start_age.value!=='' && +f.end_age.value < +f.start_age.value) f.end_age.value = f.start_age.value; }));
@@ -961,7 +987,8 @@
   $('#allocToggle').onclick = () => {
     const b = $('#allocBody'), hide = b.style.display !== 'none';
     b.style.display = hide ? 'none' : 'block';
-    $('#allocToggle').innerHTML = hide ? '&#9660; Show' : '&#9650; Hide';
+    $('#allocToggleText').textContent = hide ? 'Show' : 'Hide';
+    $('#allocToggle').classList.toggle('collapsed', hide);
     $('#allocToggle').setAttribute('aria-expanded', String(!hide));
   };
   document.querySelectorAll('[data-bs-toggle="tooltip"]').forEach(el => new bootstrap.Tooltip(el, {container:'body'}));
