@@ -4,8 +4,8 @@ from .models import Item
 
 COMMON = ['name', 'amount']
 FIELDS = {
-    'income': COMMON + ['frequency', 'growth_pct', 'bonus_pct', 'taxed',     'payroll_taxed', 'start_age', 'start_at_fi', 'end_mode', 'end_age'],
-        'expense': COMMON + ['frequency', 'growth_pct', 'tax_deferred', 'start_age', 'start_at_fi', 'end_mode', 'end_age'],
+    'income': COMMON + ['frequency', 'growth_pct', 'bonus_pct', 'taxed',         'payroll_taxed', 'start_age', 'start_at_fi', 'amount_basis', 'end_mode', 'end_age'],
+            'expense': COMMON + ['frequency', 'growth_pct', 'tax_deferred', 'start_age', 'start_at_fi', 'amount_basis', 'end_mode', 'end_age'],
     'account': COMMON + ['account_type', 'contribution_type', 'contribution_limit', 'fixed_growth', 'fixed_growth_pct',
                          'volatility_pct', 'return_pct', 'employer_match_pct', 'linked_income'],
 }
@@ -19,6 +19,8 @@ def item_form(kind, data, instance=None, scenario=None):
 
         def __init__(self, *a, **kw):
             super().__init__(*a, **kw)
+            if 'amount_basis' in self.fields:
+                self.fields['amount_basis'].required = False
             if 'linked_income' in self.fields:
                 self.fields['linked_income'].queryset = Item.objects.filter(scenario=scenario, kind='income')
             if 'employer_match_pct' in self.fields:
@@ -29,6 +31,10 @@ def item_form(kind, data, instance=None, scenario=None):
 
         def clean(self):
             d = super().clean()
+            if kind != 'account':
+                d['amount_basis'] = d.get('amount_basis') or 'today'
+                if d.get('start_at_fi') or d.get('start_age') is None:
+                    d['amount_basis'] = 'today'
             if scenario and kind != 'account':
                 lo, hi = scenario.age + 1, scenario.plan_to_age - 1
                 for f, label in (('start_age', 'Start'), ('end_age', 'End')):

@@ -82,7 +82,7 @@ def serialize_item(it):
     d = {f: (float(getattr(it, f)) if getattr(it, f) is not None else None) for f in NUM}
     d.update(id=it.pk, kind=it.kind, name=it.name, frequency=it.frequency, taxed=it.taxed,
              payroll_taxed=it.payroll_taxed, tax_deferred=it.tax_deferred, start_age=it.start_age,
-                          start_at_fi=it.start_at_fi,             end_mode=it.end_mode, end_age=it.end_age, account_type=it.account_type,
+                          start_at_fi=it.start_at_fi, amount_basis=it.amount_basis,             end_mode=it.end_mode, end_age=it.end_age, account_type=it.account_type,
              contribution_type=it.contribution_type, fixed_growth=it.fixed_growth,
              allocation_pct=it.allocation_pct, linked_income=it.linked_income_id,
              savings_level=it.savings_level, priority=it.priority)

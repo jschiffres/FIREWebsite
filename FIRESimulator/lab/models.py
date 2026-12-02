@@ -48,6 +48,8 @@ class Item(models.Model):
     tax_deferred = models.BooleanField(default=False)
     start_age = models.PositiveSmallIntegerField(null=True, blank=True)
     start_at_fi = models.BooleanField(default=False)
+    # For items that start later: is the amount in today's dollars or in dollars of the start year?
+    amount_basis = models.CharField(max_length=6, default='today', choices=[('today', "Today's dollars"), ('future', 'Start-year dollars')])
     end_mode = models.CharField(max_length=4, choices=END_MODES, default='life')
     end_age = models.PositiveSmallIntegerField(null=True, blank=True)
     account_type = models.CharField(max_length=10, choices=ACCOUNT_TYPES, blank=True)

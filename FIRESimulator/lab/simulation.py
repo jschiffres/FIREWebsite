@@ -112,7 +112,10 @@ def _annual(item, ages, a0):
     base = item['amount'] * FREQ[item['frequency']]
     if item['kind'] == 'income':
         base *= 1 + item['bonus_pct'] / 100
-    return base * (1 + item['growth_pct'] / 100) ** (ages - a0)
+    anchor = a0
+    if item.get('amount_basis') == 'future' and item.get('start_age') is not None and not item.get('start_at_fi'):
+        anchor = max(item['start_age'], a0)
+    return base * (1 + item['growth_pct'] / 100) ** (ages - anchor)
 
 
 def cashflows(sc, items, fi_age):

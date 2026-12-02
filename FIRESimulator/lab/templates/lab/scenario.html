@@ -186,6 +186,7 @@
                     <div class="col-md-3 grp g-flow"><label class="form-label small">Starts <span class="tip" data-bs-toggle="tooltip" title="Now begins immediately. At age begins at the age you choose. At FI begins when you reach financial independence, such as health insurance after you stop working.">?</span></label>
             <select class="form-select" id="startMode"><option value="now">Now</option><option value="age">At age&hellip;</option><option value="fi">At FI</option></select></div>
                     <div class="col-md-3 grp g-flow" id="startAgeBox"><label class="form-label small">Start age</label><input class="form-control" type="number" name="start_age"></div>
+                    <div class="col-md-3 grp g-flow" id="basisBox"><label class="form-label small">Amount is in <span class="tip" data-bs-toggle="tooltip" title="Today's dollars: the amount is what it costs or pays now, and it grows with the yearly change until the start age. Start-year dollars: the amount is what you expect it to be at the start age, with no growth before then.">?</span></label><select class="form-select" name="amount_basis"><option value="today">Today's dollars</option><option value="future">Start-age dollars</option></select></div>
                     <div class="col-md-3 grp g-flow"><label class="form-label small">End age <span class="tip" data-bs-toggle="tooltip" title="Until FI stops when you reach financial independence. At age stops at the age you choose. For life runs to the end of your plan.">?</span></label>
             <select class="form-select" name="end_mode"><option value="fi">Until FI</option><option value="age">At age&hellip;</option><option value="life">For life</option></select></div>
           <div class="col-md-3 grp g-flow" id="endAgeBox"><label class="form-label small">Age</label><input class="form-control" type="number" name="end_age"></div>
@@ -321,6 +322,7 @@
                   <caption class="visually-hidden">Projected account activity for the selected age</caption>
                   <thead><tr><th scope="col" class="text-start">Account</th><th scope="col">Starting balance</th><th scope="col">Contributions</th><th scope="col">Withdrawals</th><th scope="col">Ending balance</th></tr></thead>
                   <tbody id="activityRows"></tbody>
+                  <tfoot id="activityTotal" class="fw-bold border-top border-2"></tfoot>
                 </table>
               </div>
               <p class="small text-muted mb-0"><span id="activityUnits"></span> Contributions include employer matches, and ending balances include investment gains or losses.</p>
@@ -435,6 +437,7 @@
   function syncToggles(){
     const f = $('#itemForm');
     $('#startAgeBox').style.display = kind!=='account' && $('#startMode').value==='age' ?     'block':'none';
+    $('#basisBox').style.display = kind!=='account' && $('#startMode').value==='age' ? 'block':'none';
         $('#endAgeBox').style.display = kind!=='account' && f.end_mode.value==='age' ? 'block':'none';
         $('#fixedBox').style.display = kind==='account' && f.fixed_growth.value==='1' ? 'block':'none';
     $('#volBox').style.display = $('#retBox').style.display = kind==='account' && f.fixed_growth.value!=='1' ? 'block':'none';
@@ -492,7 +495,8 @@
     const end = i.end_mode==='age' && i.end_age!=null ? i.end_age : i.end_mode==='fi' ? (R.fi_age!=null ? R.fi_age-1 : s.plan_to_age) : s.plan_to_age;
     const base = i.amount * FREQ[i.frequency] * (i.kind==='income' ? 1 + (i.bonus_pct||0)/100 : 1);
     const once = i.frequency==='once';
-    const data = ages.map(a => (once ? a===start : a>=start && a<=end) ? Math.round(base * Math.pow(1+(i.growth_pct||0)/100, a - s.age)) : 0);
+    const anchor = (i.amount_basis==='future' && !i.start_at_fi && i.start_age!=null) ? Math.max(i.start_age, s.age) : s.age;
+    const data = ages.map(a => (once ? a===start : a>=start && a<=end) ? Math.round(base * Math.pow(1+(i.growth_pct||0)/100, a - anchor)) : 0);
     $('#viewTitle').textContent = i.name + (i.kind==='income' ? ' \u2013 yearly income' : ' \u2013 yearly expense');
     $('#viewCard').style.display = 'block';
     const color = COLORS[i.kind];
@@ -876,14 +880,20 @@
     const factor = $('#real').checked ? R.defl[t] : 1;
     $('#activityUnits').textContent = $('#real').checked ? "Amounts in today's dollars." : "Amounts in projected dollars.";
     const body = $('#activityRows'); body.replaceChildren();
+    const totals = [0, 0, 0, 0];
     for (const a of R.breakdown.account){
       const {balances, withdrawals} = a.runs[accountPercentile()];
       const row = body.insertRow(), label = document.createElement('th');
       label.scope = 'row'; label.className = 'text-start'; label.textContent = a.label; row.appendChild(label);
-      for (const v of [balances[t], a.contributions[t], withdrawals[t], balances[t+1]]){
+      [balances[t], a.contributions[t], withdrawals[t], balances[t+1]].forEach((v, k) => {
+        totals[k] += v * factor;
         row.insertCell().textContent = money(v * factor);
-      }
+      });
     }
+    const foot = $('#activityTotal'); foot.replaceChildren();
+    const trow = foot.insertRow(), tl = document.createElement('th');
+    tl.scope = 'row'; tl.className = 'text-start'; tl.textContent = 'Total'; trow.appendChild(tl);
+    totals.forEach(v => trow.insertCell().textContent = money(v));
   }
   function renderActivity(){
     const R = S.results, slider = $('#activityAge'), age = slider.valueAsNumber;

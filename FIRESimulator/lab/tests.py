@@ -105,6 +105,15 @@ class SimulationTests(TestCase):
         self.assertLess(endings[0], endings[1])
         self.assertLess(endings[1], endings[2])
 
+    def test_amount_basis_controls_inflation_before_future_start(self):
+        base = dict(kind='expense', amount=1000, frequency='yearly', start_age=40, end_mode='life', growth_pct=3)
+        today = simulation.cashflows(SC, [inc(), inc(id=2, **base)], 60)
+        future = simulation.cashflows(SC, [inc(), inc(id=2, amount_basis='future', **base)], 60)
+        i = list(today['ages']).index(40)
+        self.assertAlmostEqual(today['expenses'][i], 1000 * 1.03 ** 10, places=2)
+        self.assertAlmostEqual(future['expenses'][i], 1000, places=2)
+        self.assertAlmostEqual(future['expenses'][i + 1], 1030, places=2)
+
     def test_start_at_fi_expense_only_after_fi(self):
         items = [inc(), inc(id=2, kind='expense', name='Insurance', amount=500, end_mode='life', start_at_fi=True)]
         cf = simulation.cashflows(SC, items, 40)
