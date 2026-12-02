@@ -19,6 +19,14 @@ def inc(**kw):
 
 
 class SimulationTests(TestCase):
+    def test_tax_rate_in_working_withdrawal_and_no_inflow_years(self):
+        items = [inc(end_mode='age', end_age=30),
+                 inc(id=2, kind='expense', amount=1000, frequency='once', start_age=31),
+                 inc(id=3, kind='account', amount=50000, account_type='taxable')]
+        r = simulation.run({**SC, 'plan_to_age': 32}, items)
+        self.assertAlmostEqual(r['tax_rate'][0], 100 * r['taxes'][0] / r['income'][0], delta=0.06)
+        self.assertEqual(r['tax_rate'][1:], [7.5, None])
+
     def test_empty(self):
         r = simulation.run(SC, [])
         self.assertEqual(r['status'], 'empty')
@@ -65,6 +73,38 @@ class SimulationTests(TestCase):
         cf = simulation.cashflows(SC, items, 60)
         self.assertAlmostEqual(cf['contrib'][3][0], 4500)
 
+    def test_account_activity_includes_match_and_final_year_withdrawal_and_growth(self):
+        account = inc(id=3, kind='account', amount=10000, account_type='employer', savings_level='match',
+                      employer_match_pct=5, linked_income=1, fixed_growth=True, fixed_growth_pct=10)
+        items = [inc(end_mode='age', end_age=30), account,
+                 inc(id=2, kind='expense', amount=55000, frequency='once', start_age=31, end_mode='life', growth_pct=0)]
+        r = simulation.run({**SC, 'plan_to_age': 31}, items)
+        row = next(a for a in r['breakdown']['account'] if a['id'] == 3)
+        self.assertEqual(row['contributions'], [7200, 0])
+        self.assertEqual(r['acct_bal']['3'][1], [10000, 18920])
+        self.assertGreater(row['runs'][10]['withdrawals'][1], 0)
+        for path in row['runs'].values():
+            self.assertEqual(path['balances'][:2], [10000, 18920])
+            self.assertAlmostEqual(path['balances'][-1], (18920 - path['withdrawals'][1]) * 1.1, delta=0.01)
+
+    def test_account_percentiles_follow_one_withdrawal_path(self):
+        items = [inc(id=1, kind='expense', amount=1000, frequency='yearly', end_mode='life', growth_pct=0),
+                 inc(id=2, kind='account', amount=2200, account_type='cash', volatility_pct=70),
+                 inc(id=3, kind='account', amount=10000, account_type='ira',
+                     fixed_growth=True, fixed_growth_pct=0)]
+        out = simulation.simulate({**SC, 'plan_to_age': 32}, items, 30, 200, 1, detail=True, account_activity=True)
+        endings = []
+        for p in (10, 50, 90):
+            cash, ira = (out['activity'][aid]['runs'][p] for aid in (2, 3))
+            endings.append(cash['balances'][-1] + ira['balances'][-1])
+            for t, draw in enumerate(ira['withdrawals']):
+                self.assertAlmostEqual(draw + cash['withdrawals'][t], 1000, delta=0.01)
+                self.assertAlmostEqual(ira['balances'][t] - ira['balances'][t + 1], draw, delta=0.011)
+                if draw > 0:
+                    self.assertEqual(cash['balances'][t + 1], 0)
+        self.assertLess(endings[0], endings[1])
+        self.assertLess(endings[1], endings[2])
+
     def test_start_at_fi_expense_only_after_fi(self):
         items = [inc(), inc(id=2, kind='expense', name='Insurance', amount=500, end_mode='life', start_at_fi=True)]
         cf = simulation.cashflows(SC, items, 40)
@@ -74,12 +114,29 @@ class SimulationTests(TestCase):
 
     def test_run_chart_series_lengths(self):
         items = [inc(), inc(id=2, kind='expense', name='Life', amount=2000, end_mode='life')]
-        r = simulation.run(SC, items)
+        r = simulation.run(SC, items, retirement_table=True)
         n = len(r['ages'])
         for key in ('income', 'expenses', 'taxes', 'savings_rate'):
             self.assertEqual(len(r[key]), n)
         self.assertTrue(r['retire_options'])
         self.assertTrue(all(0 <= o['success'] <= 100 for o in r['retire_options']))
+
+    def test_dashboard_breakdown_uses_projected_yearly_flows(self):
+        items = [inc(bonus_pct=10), inc(id=2, kind='income', name='Job', amount=5000, frequency='once',
+                                         start_age=37, growth_pct=0, end_mode='life'),
+                 inc(id=3, kind='expense', amount=2000, start_age=36, end_mode='life')]
+        r = simulation.run(SC, items)
+        detail = r['breakdown']
+        salary, gift = detail['income']
+        self.assertNotEqual(salary['label'], gift['label'])
+        self.assertEqual(salary['values'][0], 6000 * 12 * 1.1)
+        self.assertEqual(sum(gift['values']), gift['values'][r['ages'].index(37)])
+        self.assertEqual(sum(gift['values']), 5000)
+        self.assertEqual(detail['expense'][0]['values'][0], 0)
+        for value, total in zip(detail['expense'][0]['values'], r['expenses'], strict=True):
+            self.assertAlmostEqual(value, total, delta=0.5)
+        self.assertTrue(all(str(row['id']) in r['acct_bal'] for row in detail['account']))
+        self.assertEqual(r['retire_options'], [])
 
     def test_no_savings_never_fi(self):
         items = [inc(), inc(id=2, kind='expense', name='Life', amount=6000, end_mode='life')]
@@ -283,6 +340,7 @@ class OwnershipAndPremiumTests(TestCase):
         res = r.json()['results']
         self.assertEqual(res['retire_options'], [])
         self.assertEqual(res['acct_bal'], {})
+        self.assertEqual(res['breakdown'], {})
 
     def test_exports_gated(self):
         sc = Scenario.objects.create(age=30, owner=self.u)

@@ -2,12 +2,33 @@
 {% block title %}FI Planner Life Plan{% endblock %}
 {% block content %}
 <style>
-  .lab-item{border-left:6px solid;border-radius:8px;background:#fff;padding:.5rem .75rem;margin-bottom:.5rem;position:relative;box-shadow:0 1px 2px rgba(0,0,0,.08)}
+  .lab-item{border:1px solid #dfe6e4;border-left:6px solid;border-radius:.75rem;background:#fff;padding:.55rem .75rem;margin-bottom:.6rem;position:relative;box-shadow:0 .2rem .55rem rgba(29,55,52,.09)}
   .lab-item.income{border-color:#285C53}.lab-item.expense{border-color:#EC652B}.lab-item.account{border-color:#4F378A}
   .lab-item .detail{display:none;font-size:.8rem;color:#555}
   .lab-item:hover .detail,.lab-item:focus-within .detail{display:block}
-  .lab-kpi{background:#fff;border-radius:10px;padding:.75rem 1rem;box-shadow:0 1px 3px rgba(0,0,0,.1)}
-  .lab-kpi .v{font-size:clamp(1.1rem,4.5vw,1.5rem);font-weight:700;overflow-wrap:anywhere}
+  #kpis{--accent:#285C53;--tint:#e1f3ef}
+  #kpis > :nth-child(2){--accent:#925022;--tint:#fff0df}
+  #kpis > :nth-child(3){--accent:#4F378A;--tint:#efe9fa}
+  #kpis > :nth-child(4){--accent:#315773;--tint:#e9f2f8}
+  .lab-kpi{height:100%;border-top:4px solid var(--accent);border-radius:1rem;padding:clamp(.75rem,2vw,1.25rem);background:linear-gradient(125deg,#fff,var(--tint));box-shadow:0 .35rem 1rem rgba(29,70,64,.12)}
+  .lab-kpi .v{color:var(--accent);font-size:clamp(1.4rem,4vw,2rem);font-weight:700;overflow-wrap:anywhere}
+  .plan-dashboard{--surface-accent:#315773;--surface-tint:#edf4f8}
+  .plan-dashboard .card-body{border:1px solid #d6e0e1;border-top:3px solid var(--surface-accent);border-radius:1rem;
+    background:linear-gradient(150deg,var(--surface-tint),#fff 13rem);box-shadow:0 .35rem 1rem rgba(29,55,52,.10);
+    padding:clamp(.875rem,2vw,1.4rem);min-width:0}
+  #income-panel{--surface-accent:#285C53;--surface-tint:#edf6f3}
+  #expense-panel{--surface-accent:#A34718;--surface-tint:#fff2e9}
+  #account-panel,#allocCard{--surface-accent:#4F378A;--surface-tint:#f3eefb}
+  #allocCard{border-left:4px solid var(--surface-accent)}
+  .plan-dashboard .card-body h6{color:var(--surface-accent);font-weight:650}
+  .plan-dashboard .chart-box{border:1px solid #e1e7e7;border-radius:.65rem;background:#fff}
+  #itemForm{--surface-accent:var(--kc,#315773)}
+  #chartTabs{--tab-color:#315773;gap:.35rem}
+  #income-tab{--tab-color:#285C53}
+  #expense-tab{--tab-color:#A34718}
+  #account-tab{--tab-color:#4F378A}
+  #chartTabs .nav-link{color:var(--tab-color);border:1px solid currentColor}
+  #chartTabs .nav-link.active{background:var(--tab-color);border-color:var(--tab-color);color:white;font-weight:600}
   .grp{display:none}
   #itemForm{border-left:8px solid var(--kc,#999);background:color-mix(in srgb,var(--kc,#999) 6%,#fff)}
   #itemForm.kind-income{--kc:#285C53}#itemForm.kind-expense{--kc:#EC652B}#itemForm.kind-account{--kc:#4F378A}
@@ -27,7 +48,7 @@
   #logicModal h6{font-weight:700;color:#285C53}
   #logicModal p + h6{border-top:1px solid #dce8e4;padding-top:1rem;margin-top:1rem}
 </style>
-<div class="container-fluid py-3" style="max-width:1300px">
+<div class="container-fluid plan-dashboard py-3" style="max-width:1300px">
   <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
     <div><strong id="scName">{{ sc.name }}</strong></div>
     <div class="d-flex flex-wrap gap-2" id="exportBar">
@@ -226,6 +247,14 @@
       </div>
 
       <div id="charts" style="display:none">
+        <div id="chartTabs" class="nav nav-pills flex-wrap mb-3" role="tablist" aria-label="Plan charts">
+          <button class="nav-link active" id="overview-tab" data-bs-toggle="pill" data-bs-target="#overview-panel" type="button" role="tab" aria-controls="overview-panel" aria-selected="true">Overview</button>
+          {% for kind, label in detail_tabs %}
+          <button class="nav-link" id="{{ kind }}-tab" data-bs-toggle="pill" data-bs-target="#{{ kind }}-panel" type="button" role="tab" aria-controls="{{ kind }}-panel" aria-selected="false">{{ label }}</button>
+          {% endfor %}
+        </div>
+        <div class="tab-content">
+        <div class="tab-pane active" id="overview-panel" role="tabpanel" aria-labelledby="overview-tab" tabindex="0">
         <div class="card card-body mb-3">
           <div class="d-flex justify-content-between align-items-center mb-2">
             <h6 class="mb-0">Your financial timeline</h6>
@@ -248,26 +277,59 @@
           <p class="small text-muted mb-0 mt-1">Move a slider to test a change without touching your plan. Results use 300 simulated markets and take a moment to update.</p>
         </div>
         <div class="card card-body mb-3">
-          <h6>Cash flow at age <span id="sankeyAge"></span></h6>
-          <input type="range" class="form-range" id="yearSlider" value="0" min="0" max="0">
+          <h6><label for="yearSlider">Cash flow at age <span id="sankeyAge"></span></label></h6>
+          <input type="range" class="form-range" id="yearSlider" value="0" min="0" max="0" aria-describedby="sankeyNote">
           <div class="chart-box"><canvas id="sankey"></canvas></div>
+          <p id="sankeyNote" class="small text-muted mb-0 mt-2">Flows show average dollar amounts for the selected year across simulations that funded the entire plan. If none did, all simulations are included. This is an average, not a percentile; the percentile buttons on the Accounts tab do not change this chart.</p>
         </div>
         <div class="card card-body mb-3">
-          <h6 class="mb-2">Your account balances over time</h6>
-          <div class="lock-note" style="display:none"></div>
-          <div class="chart-box"><canvas id="acctStack"></canvas></div>
-          <p class="small text-muted mb-0 mt-2">Median balance of each account (stacked). It shows which accounts carry your plan and how your mix shifts as you save, then draw down after FI. Follows the Today's dollars switch above.</p>
-        </div>
-        <div class="card card-body mb-3">
-          <h6 class="mb-2">What if you retire at a different age?</h6>
-          <div class="lock-note" style="display:none"></div>
-          <div class="chart-box" style="height:260px"><canvas id="retireOpts"></canvas></div>
-          <p class="small text-muted mb-0 mt-2">Chance your money lasts to <span class="plan-age"></span> for each possible retirement age. Your FI age is the earliest age at or above 85%.</p>
-        </div>
-        <div class="card card-body mb-3">
-          <h6 class="mb-2">Income, spending and savings rate</h6>
+          <h6 class="mb-2">Income, spending, savings rate and tax rate</h6>
           <div class="chart-box"><canvas id="cashLines"></canvas></div>
-          <p class="small text-muted mb-0 mt-2">Yearly income against spending (including taxes while you work), with the share of your income that you save. Savings rate is the biggest lever on how soon you reach FI.</p>
+          <p class="small text-muted mb-0 mt-2">Spending excludes taxes, which are shown separately. Savings rate is the share of income contributed to accounts. Tax rate is total modeled taxes (including payroll and withdrawal taxes) as a share of gross income plus account withdrawals, not your marginal tax bracket.</p>
+        </div>
+        </div>
+        {% for kind, label in detail_tabs %}
+        <div class="tab-pane" id="{{ kind }}-panel" role="tabpanel" aria-labelledby="{{ kind }}-tab" tabindex="0">
+          <div class="card card-body mb-3">
+            <h6>{% if kind == 'account' %}Your account balances over time{% else %}{{ label }} by year{% endif %}</h6>
+            {% if premium %}
+            {% if kind == 'account' %}
+            <fieldset id="accountPercentile" class="mb-2">
+              <legend class="fs-6">Simulated outcome</legend>
+              <div class="btn-group">
+                {% for p in account_percentiles %}
+                <input class="btn-check" type="radio" name="accountPercentile" id="accountP{{ p }}" value="{{ p }}" {% if p == 50 %}checked{% endif %}>
+                <label class="btn btn-sm btn-outline-secondary" for="accountP{{ p }}">{{ p }}th</label>
+                {% endfor %}
+              </div>
+            </fieldset>
+            <p class="small text-muted">Choose a percentile of final net worth across all simulations. Both views follow that one run at every age. Each chart value is the corresponding account's ending balance in the table. Both use the dollar setting on Overview.</p>
+            {% else %}
+            <p class="small text-muted">Each bar represents one year of your plan, with a segment for each item in that year's dollars.</p>
+            {% endif %}
+            <p id="{{ kind }}-empty" hidden>No {{ label|lower }} to show yet.</p>
+            <div class="chart-box"><canvas id="{{ kind }}-chart" role="img" aria-label="{{ label }} by item and age"></canvas></div>
+            {% if kind == 'account' %}
+            <section id="accountActivity" class="mt-4" aria-labelledby="activityTitle" hidden>
+              <div class="d-flex align-items-center gap-2 flex-wrap mb-2">
+                <h6 id="activityTitle" class="mb-0 me-auto">Yearly account activity</h6>
+                <label for="activityAge" class="small">Plan age: <span id="activityAgeValue"></span></label>
+              </div>
+              <input type="range" class="form-range mb-2" id="activityAge" min="0" max="0" value="0" step="1">
+              <div class="table-responsive">
+                <table class="table table-sm table-striped align-middle text-end">
+                  <caption class="visually-hidden">Projected account activity for the selected age</caption>
+                  <thead><tr><th scope="col" class="text-start">Account</th><th scope="col">Starting balance</th><th scope="col">Contributions</th><th scope="col">Withdrawals</th><th scope="col">Ending balance</th></tr></thead>
+                  <tbody id="activityRows"></tbody>
+                </table>
+              </div>
+              <p class="small text-muted mb-0"><span id="activityUnits"></span> Contributions include employer matches, and ending balances include investment gains or losses.</p>
+            </section>
+            {% endif %}
+            {% else %}<div class="lock-note"></div>{% endif %}
+          </div>
+        </div>
+        {% endfor %}
         </div>
       </div>
     </div>
@@ -301,7 +363,7 @@
   const $ = s => document.querySelector(s);
   const money = n => (n < 0 ? '-$' : '$') + Math.abs(Math.round(n)).toLocaleString();
   const COLORS = {income:'#285C53', expense:'#EC652B', account:'#4F378A'};
-  let S = JSON.parse($('#lab-state').textContent), editing = null, kind = null, tl = null, sk = null, st = null, ro = null, cl = null;
+  let S = JSON.parse($('#lab-state').textContent), editing = null, kind = null, tl = null, sk = null, cl = null;
 
   let pending = 0, savedTimer = null;
   function saveBadge(text, spin){
@@ -808,28 +870,52 @@
     if (flows.length) sk = new Chart($('#sankey'), cfg); else sk = null;
   }
 
-  function renderAcctStack(){
-    const R = S.results, k = $('#real').checked ? R.defl : R.ages.map(()=>1);
-    const pal = ['#4F378A','#285C53','#EC652B','#28A06E','#8E6BD1','#D4A017','#3C7DD9','#B5446E'];
-    const accts = S.items.filter(i=>i.kind==='account' && R.acct_bal && R.acct_bal[i.id]);
-    const data = {labels:R.ages.map(String), datasets:accts.map((a,n) => ({label:a.name, data:R.acct_bal[a.id][1].map((v,t)=>Math.round(v*k[t])),
-      backgroundColor:pal[n%pal.length]+'CC', borderColor:pal[n%pal.length], borderWidth:1, pointRadius:0, fill:true}))};
-    const opts = {responsive:true, maintainAspectRatio:false, interaction:{mode:'index', intersect:false},
-      plugins:{fiMarker:{age:R.fi_age}, legend:{position:'bottom'}, tooltip:{callbacks:{label:c=>c.dataset.label+': '+money(c.parsed.y)}}},
-      scales:{y:{stacked:true, ticks:{callback:v=>money(v)}}, x:{ticks:{maxTicksLimit:12}}}};
-    if (st){ st.data = data; st.options = opts; st.update(); }
-    else st = new Chart($('#acctStack'), {type:'line', data, options:opts, plugins:[fiMarker]});
+  function renderActivityRows(){
+    const R = S.results, age = $('#activityAge').valueAsNumber, t = R.ages.indexOf(age);
+    $('#activityAgeValue').textContent = age;
+    const factor = $('#real').checked ? R.defl[t] : 1;
+    $('#activityUnits').textContent = $('#real').checked ? "Amounts in today's dollars." : "Amounts in projected dollars.";
+    const body = $('#activityRows'); body.replaceChildren();
+    for (const a of R.breakdown.account){
+      const {balances, withdrawals} = a.runs[accountPercentile()];
+      const row = body.insertRow(), label = document.createElement('th');
+      label.scope = 'row'; label.className = 'text-start'; label.textContent = a.label; row.appendChild(label);
+      for (const v of [balances[t], a.contributions[t], withdrawals[t], balances[t+1]]){
+        row.insertCell().textContent = money(v * factor);
+      }
+    }
+  }
+  function renderActivity(){
+    const R = S.results, slider = $('#activityAge'), age = slider.valueAsNumber;
+    $('#accountActivity').hidden = !R.breakdown.account.length;
+    if (!R.breakdown.account.length) return;
+    slider.max = R.ages[R.ages.length - 1];
+    slider.min = R.ages[0];
+    slider.value = R.ages.includes(age) ? age : R.ages[0];
+    renderActivityRows();
+  }
+  const accountPercentile = () => $('#accountPercentile input:checked').value;
+  if (PREMIUM){
+    $('#activityAge').addEventListener('input', renderActivityRows);
+    $('#accountPercentile').addEventListener('change', () => renderBreakdown('account'));
   }
 
-  function renderRetireOpts(){
-    const R = S.results, o = R.retire_options || [];
-    document.querySelectorAll('.plan-age').forEach(e => e.textContent = S.scenario.plan_to_age);
-    const data = {labels:o.map(x=>String(x.age)), datasets:[{label:'Chance money lasts', data:o.map(x=>x.success),
-      backgroundColor:o.map(x => x.age===R.fi_age ? '#EC652B' : x.success>=85 ? '#285C53' : '#285C5355')}]};
-    const opts = {responsive:true, maintainAspectRatio:false,
-      plugins:{legend:{display:false}, tooltip:{callbacks:{label:c=>`Retire at ${c.label}: ${c.parsed.y}% chance`}}},
-      scales:{y:{min:0, max:100, ticks:{callback:v=>v+'%'}}, x:{title:{display:true, text:'Retirement age'}}}};
-    if (ro){ ro.data = data; ro.options = opts; ro.update(); } else ro = new Chart($('#retireOpts'), {type:'bar', data, options:opts});
+  function renderBreakdown(kind){
+    const R = S.results, accounts = kind === 'account', rows = R.breakdown[kind];
+    const canvas = $('#'+kind+'-chart'), chart = Chart.getChart(canvas);
+    if (accounts) renderActivity();
+    $('#'+kind+'-empty').hidden = rows.length > 0;
+    canvas.parentElement.hidden = !rows.length;
+    if (!rows.length){ if (chart) chart.destroy(); return; }
+    const pal = ['#4F378A','#285C53','#EC652B','#28A06E','#8E6BD1','#D4A017','#3C7DD9','#B5446E'];
+    const data = {labels:R.ages.map(String), datasets:rows.map((row,n) => ({
+      label:row.label, data:accounts ? row.runs[accountPercentile()].balances.slice(1).map((v,t)=>Math.round(v*($('#real').checked ? R.defl[t] : 1))) : row.values,
+      backgroundColor:pal[n%pal.length]+'CC', borderColor:pal[n%pal.length], borderWidth:1, pointRadius:0, fill:accounts}))};
+    const opts = {responsive:true, maintainAspectRatio:false, interaction:{mode:'index', intersect:false},
+      plugins:{fiMarker:{age:R.fi_age}, legend:{position:'bottom'}, tooltip:{callbacks:{label:c=>c.dataset.label+': '+money(c.parsed.y)}}},
+      scales:{y:{stacked:true, ticks:{callback:v=>money(v)}}, x:{stacked:true, title:{display:true,text:'Age'},ticks:{maxTicksLimit:12}}}};
+    if (chart){ chart.data = data; chart.options = opts; chart.update(); }
+    else new Chart(canvas, {type:accounts ? 'line' : 'bar', data, options:opts, plugins:[fiMarker]});
   }
 
   function renderCashLines(){
@@ -838,6 +924,7 @@
       {label:'Income', data:R.income, borderColor:'#285C53', backgroundColor:'#285C53', pointRadius:0, borderWidth:2, yAxisID:'y'},
       {label:'Spending (excl. taxes)', data:R.expenses, borderColor:'#EC652B', backgroundColor:'#EC652B', pointRadius:0, borderWidth:2, yAxisID:'y'},
       {label:'Taxes', data:R.taxes, borderColor:'#C0392B', backgroundColor:'#C0392B', pointRadius:0, borderWidth:1, borderDash:[4,3], yAxisID:'y'},
+      {label:'Tax rate', data:R.tax_rate, borderColor:'#315773', backgroundColor:'#315773', pointRadius:0, borderWidth:2, borderDash:[7,3], yAxisID:'y1', spanGaps:false},
       {label:'Savings rate', data:R.savings_rate, borderColor:'#4F378A', backgroundColor:'#4F378A', pointRadius:0, borderWidth:2, yAxisID:'y1', spanGaps:false}]};
     const opts = {responsive:true, maintainAspectRatio:false, interaction:{mode:'index', intersect:false},
       plugins:{fiMarker:{age:R.fi_age}, legend:{position:'bottom'}, tooltip:{callbacks:{label:c=>c.dataset.label+': '+(c.dataset.yAxisID==='y1' ? (c.parsed.y==null?'\u2013':c.parsed.y+'%') : money(c.parsed.y))}}},
@@ -845,16 +932,21 @@
     if (cl){ cl.data = data; cl.options = opts; cl.update(); } else cl = new Chart($('#cashLines'), {type:'line', data, options:opts, plugins:[fiMarker]});
   }
 
+  function renderChartTab(){
+    if (S.results.status !== 'ok') return;
+    const tab = $('#chartTabs .active').id.replace('-tab','');
+    if (tab === 'overview'){ renderTimeline(); renderSankey(); renderCashLines(); }
+    else if (PREMIUM) renderBreakdown(tab);
+  }
+  $('#chartTabs').addEventListener('shown.bs.tab', renderChartTab);
   function render(){
     if ($('#nlLeft')) $('#nlLeft').textContent = (S.nl_left ?? 0) + ' of 2 free uses left on this life plan.';
     fillSettings(); renderSidebar(); renderStats(); renderAlloc();
     const has = S.results.status==='ok';
     $('#charts').style.display = has ? 'block' : 'none';
-    if (has){ wiSetup(); if (!wiIsDefault()) wiChanged(false); renderTimeline(); renderSankey(); renderCashLines();
-      ['acctStack','retireOpts'].forEach(id => { const box = $('#'+id).closest('.chart-box'); box.style.display = PREMIUM ? '' : 'none'; box.previousElementSibling.style.display = PREMIUM ? 'none' : 'block'; });
-      if (PREMIUM){ renderAcctStack(); renderRetireOpts(); } }
+    if (has){ wiSetup(); if (!wiIsDefault()) wiChanged(false); renderChartTab(); }
   }
-  $('#real').onchange = () => { if (S.results.status==='ok'){ renderTimeline(); if (PREMIUM) renderAcctStack(); } };
+  $('#real').onchange = () => { if (S.results.status==='ok') renderTimeline(); };
   $('#yearSlider').oninput = () => renderSankey();
   $('#allocToggle').onclick = () => {
     const b = $('#allocBody'), hide = b.style.display !== 'none';

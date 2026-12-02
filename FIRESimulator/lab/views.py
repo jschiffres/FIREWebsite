@@ -90,12 +90,12 @@ def serialize_item(it):
     return d
 
 
-def state(sc, premium=False):
+def state(sc, premium=False, *, retirement_table=False):
     items = [serialize_item(i) for i in sc.items.all()]
     cfg = {'age': sc.age, 'plan_to_age': sc.plan_to_age, 'filing_status': sc.filing_status,
            'state': sc.state, 'seed': sc.id.int % (2 ** 32)}
     return {'scenario': {**{k: cfg[k] for k in ('age', 'plan_to_age', 'filing_status', 'state')}, 'name': sc.name},
-            'items': items, 'premium': premium, 'results': simulation.run(cfg, items, extras=premium),
+            'items': items, 'premium': premium, 'results': simulation.run(cfg, items, extras=premium, retirement_table=retirement_table),
             'item_cap': None if premium else FREE_ITEM_LIMIT,
             'nl_left': None if premium else max(0, FREE_NL_USES - sc.nl_uses)}
 
@@ -229,6 +229,8 @@ def scenario(request, pk):
     others = user.is_authenticated and Scenario.objects.filter(owner=user).exclude(pk=sc.pk).exists()
     return render(request, 'lab/scenario.html', {
         'sc': sc, 'state': state(sc, premium), 'states': taxes.state_choices(),
+        'detail_tabs': [('income', 'Incomes'), ('expense', 'Expenses'), ('account', 'Accounts')],
+        'account_percentiles': simulation.ACCOUNT_PERCENTILES,
         'frequencies': [f for f in Item.FREQUENCIES if f[0] != 'once'], 'account_types': Item.ACCOUNT_TYPES,
         'contribution_types': [c for c in Item.CONTRIBUTION_TYPES if c[0] != 'none'],
         'premium': premium, 'mine': user.is_authenticated and sc.owner_id == user.id,
@@ -292,7 +294,7 @@ def export_pdf(request, pk):
     blocked = _export_blocked(request)
     if blocked:
         return blocked
-    st = state(sc, True)
+    st = state(sc, True, retirement_table=True)
     try:
         pdf = exports.build_pdf(sc, st['items'], st['results'])
     except Exception:

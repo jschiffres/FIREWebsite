@@ -14,6 +14,7 @@ GENERAL_INFLATION = 0.025       # used only to show "today's dollars"
 SUCCESS_THRESHOLD = 0.85        # share of simulated lifetimes that must stay funded to plan age
 CAP_GAINS_EFFECTIVE = 0.075     # 15% long-term rate on an assumed 50% gain share
 N_SEARCH, N_FINAL = 300, 1000
+ACCOUNT_PERCENTILES = (10, 50, 90)
 
 # Account type -> (mean nominal return, volatility, correlation with the market)
 MARKET = {
@@ -235,7 +236,7 @@ def cashflows(sc, items, fi_age):
     }
 
 
-def simulate(sc, items, fi_age, n, seed, detail=False):
+def simulate(sc, items, fi_age, n, seed, detail=False, account_activity=False):
     cf = cashflows(sc, items, fi_age)
     T = len(cf['ages'])
     rng = np.random.default_rng(seed)
@@ -266,6 +267,7 @@ def simulate(sc, items, fi_age, n, seed, detail=False):
     ruined = np.zeros(n, dtype=bool)
     wd = {a['id']: np.zeros((T, n)) for a in accounts}
     ab = {a['id']: np.zeros((3, T)) for a in accounts}
+    closing = {aid: np.empty((T, n)) for aid in bal} if account_activity else {}
     wd_tax, shortfall, cash_used = np.zeros((T, n)), np.zeros((T, n)), np.zeros((T, n))
     status, srate = cf['status'], cf['srate']
 
@@ -324,6 +326,8 @@ def simulate(sc, items, fi_age, n, seed, detail=False):
                 shortfall[t] = need
         for aid in bal:
             bal[aid] = bal[aid] * (1 + growth[aid][t])
+            if account_activity:
+                closing[aid][t] = bal[aid]
 
     out = {'nw': nw, 'ruin': ruined.mean(), 'cf': cf}
     if detail:
@@ -331,6 +335,19 @@ def simulate(sc, items, fi_age, n, seed, detail=False):
         avg = lambda x: x[:, keep].mean(axis=1)
         out.update(wd={k: avg(v) for k, v in wd.items()}, wd_tax=avg(wd_tax), shortfall=avg(shortfall),
                    cash_used=avg(cash_used), acct_bal=ab)
+        if account_activity:
+            ranked = np.argsort(unalloc + sum(bal.values()), kind='stable')
+            runs = {p: ranked[round((n - 1) * p / 100)] for p in ACCOUNT_PERCENTILES}
+            out['activity'] = {}
+            for a in accounts:
+                aid = a['id']
+                deposits = cf['contrib'].get(aid, np.zeros(T)) + cf['employer'].get(aid, 0)
+                out['activity'][aid] = {
+                    'contributions': deposits.round(2).tolist(),
+                    'runs': {p: {'withdrawals': wd[aid][:, idx].round(2).tolist(),
+                                 'balances': [float(a['amount']), *closing[aid][:, idx].round(2).tolist()]}
+                             for p, idx in runs.items()},
+                }
     return out
 
 
@@ -411,7 +428,7 @@ def what_if(sc, items, retire_age, return_delta=0.0, spend_pct=0.0):
         fi = hi
     return {'fi_age': fi, 'success_pct': round(100 * success(retire_age))}
 
-def run(sc, items, extras=True):
+def run(sc, items, extras=True, *, retirement_table=False):
     """sc: dict(age, plan_to_age, filing_status, state, seed). Returns a JSON-ready results dict.
     extras=False leaves out the Premium series (per-account balances and the retire-at-other-ages odds)."""
     a0, plan = sc['age'], sc['plan_to_age']
@@ -443,7 +460,7 @@ def run(sc, items, extras=True):
         fi = hi
 
     show_age = fi if fi is not None else plan + 1
-    out = simulate(sc, items, show_age, N_FINAL, seed, detail=True)
+    out = simulate(sc, items, show_age, N_FINAL, seed, detail=True, account_activity=extras)
     cf, nw = out['cf'], out['nw']
     ages = cf['ages']
     p10, p50, p90 = np.percentile(nw, [10, 50, 90], axis=1)
@@ -452,10 +469,14 @@ def run(sc, items, extras=True):
     need_now = np.maximum(0.0, cf['expenses'] - lasting)
     magic = need_now / WITHDRAWAL_RATE
     saved = sum(cf['contrib'].values(), np.zeros(len(ages))) + np.maximum(cf['free'], 0)
-    withdrawn = -(sum(out['wd'].values(), np.zeros(len(ages))) + out['cash_used'])
+    account_draws = sum(out['wd'].values(), np.zeros(len(ages)))
+    withdrawn = -(account_draws + out['cash_used'])
     success = 1 - out['ruin']
 
     gross = sum((arr for _, arr in cf['inc_rows']), np.zeros(len(ages)))
+    taxes = cf['tax_fed'] + cf['tax_state'] + cf['tax_payroll'] + out['wd_tax']
+    tax_rate = [round(100 * float(t) / float(g), 1) if g > 0 else None
+                for t, g in zip(taxes, gross + account_draws)]
     contrib_total = sum(cf['contrib'].values(), np.zeros(len(ages)))
     savings_rate = [round(100 * float(c) / float(g)) if g > 0 else None for c, g in zip(contrib_total, gross)]
     if fi is not None:
@@ -466,7 +487,7 @@ def run(sc, items, extras=True):
     if fi is not None and fi not in opts_ages and fi < plan:
         opts_ages = sorted(opts_ages + [fi])
     retire_options = [{'age': a, 'success': round(100 * (1 - simulate(sc, items, a, N_SEARCH, seed)['ruin']))}
-                      for a in opts_ages] if extras else []
+                      for a in opts_ages] if extras and retirement_table else []
     coast = None
     if fi is not None and fi > a0:
         mean = sum(a['amount'] * (a['return_pct'] / 100 if a.get('return_pct') is not None else MARKET[a['account_type']][0])
@@ -512,9 +533,14 @@ def run(sc, items, extras=True):
         'sankey': _sankey(sc, items, cf, out, labels),
         'acct_bal': ({str(k): [[round(float(x)) for x in row] for row in v] for k, v in out['acct_bal'].items()}
                      if extras else {}),
+        'breakdown': ({
+            **{kind: [{'label': labels[it['id']], 'values': arr.round(2).tolist()} for it, arr in cf[key]]
+               for kind, key in [('income', 'inc_rows'), ('expense', 'exp_rows')]},
+            'account': [{'label': labels[a['id']], 'id': a['id'], **out['activity'][a['id']]} for a in accounts],
+        } if extras else {}),
         'income': [round(float(x)) for x in gross],
         'expenses': [round(float(x)) for x in cf['expenses']],
-        'taxes': [round(float(x)) for x in cf['tax_fed'] + cf['tax_state'] + cf['tax_payroll'] + out['wd_tax']],
+        'taxes': [round(float(x)) for x in taxes], 'tax_rate': tax_rate,
         'savings_rate': savings_rate,
         'retire_options': retire_options,
         'node_kinds': {**{labels[i['id']]: i['kind'] for i in items if i['kind'] != 'account'},
