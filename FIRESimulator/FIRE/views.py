@@ -314,6 +314,9 @@ def _lab_context(request):
 def landing(request):
     context = {'faq': LANDING_FAQ, 'premium_features': PREMIUM_FEATURES, 'premium_plan_limit': MAX_USER_PLANS}
     context.update(_lab_context(request))
+    if settings.LAB_ENABLED:
+        from lab.demo import demo_data
+        context['demo_data'] = demo_data()
     if request.user.is_authenticated:
         plans = Plan.objects.filter(user=request.user).order_by('-id')
         latest = plans.first()

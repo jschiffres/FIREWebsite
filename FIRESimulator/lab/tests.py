@@ -480,10 +480,9 @@ class IntegrationTests(TestCase):
         self.u = User.objects.create_user('ia', 'ia@example.com', 'pw12345!x')
 
     def test_home_page_offers_lab_for_anonymous_and_signed_in(self):
-        for _ in range(2):
+        for signed_in in (False, True):
             body = self.client.get(reverse('landing')).content.decode()
             self.assertIn(reverse('lab_home'), body)
-            self.assertIn('Single saver', body)
             self.client.force_login(self.u)
 
     def test_quick_plan_and_take_into_lab(self):

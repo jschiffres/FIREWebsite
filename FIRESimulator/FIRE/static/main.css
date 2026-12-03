@@ -190,6 +190,21 @@ body:not(.tax-auto) .tax-auto-fields { display: none; }
   }
 
   /* LANDING PAGE */
+
+  /* SCROLL REVEAL */
+  .feature-showcase { overflow-x: clip; }
+  .js-reveal .reveal {
+    opacity: 0;
+    transform: translateY(32px);
+    transition: opacity .7s ease, transform .7s ease;
+    transition-delay: var(--reveal-delay, 0s);
+  }
+  .js-reveal .reveal-left { transform: translateX(-48px); }
+  .js-reveal .reveal-right { transform: translateX(48px); }
+  .js-reveal .reveal.is-visible { opacity: 1; transform: none; }
+  @media (prefers-reduced-motion: reduce) {
+    .js-reveal .reveal { opacity: 1; transform: none; transition: none; }
+  }
   #landing-header {
     color: var(--Black, #0A0A0A);
     font-family: Inter;
@@ -497,7 +512,11 @@ tr {
 #app-navbar.sticky-top{top:var(--site-top-h,0)}
 @media (max-width:575.98px){.promo-banner{font-size:.8rem;padding:.35rem 2rem}}
 
-.feature-img{width:100%;height:auto;border-radius:1rem;box-shadow:0 .75rem 2rem rgba(40,92,83,.18)}
+.feature-img{display:block;width:100%;aspect-ratio:16/9;object-fit:contain;object-position:center;background:#fff;padding:.75rem;border:1px solid rgba(40,92,83,.15);border-radius:1rem;box-shadow:0 .75rem 2rem rgba(40,92,83,.18)}
+.demo-card{background:#fff;border:1px solid rgba(40,92,83,.15);border-top:3px solid #315773;border-radius:1rem;box-shadow:0 .75rem 2rem rgba(40,92,83,.18);padding:1rem 1.1rem}
+.demo-title{font-size:1rem;font-weight:700;color:#315773;margin:0}
+.demo-chart{position:relative;height:300px;min-width:0}
+.demo-note{margin:.6rem 0 0;font-size:.8rem;color:#6c757d}
 
 .faq-block{background:var(--Light-Green);border-radius:1.5rem;padding:2.5rem 1.5rem}
 .faq-block .faq-accordion{max-width:800px;margin:0 auto}
@@ -556,7 +575,7 @@ tr {
 .auth-alt{text-align:center;margin:1.5rem 0 0;padding-top:1.25rem;border-top:1px solid #eee}
 @media (min-width:768px){.auth-aside{display:flex}.auth-main{padding:3rem 2.5rem}}
 /* Navbar & footer polish */
-#navbar-main{background:linear-gradient(90deg,#0f1f1c 0%,#1d4640 55%,#33296b 100%);box-shadow:0 2px 14px rgba(0,0,0,.25);border-bottom:3px solid transparent;border-image:linear-gradient(90deg,#EC652B,#B34E82,#4F378A) 1}
+#navbar-main{background:#000;box-shadow:none;border-bottom:0}
 #navbar-main .appname{font-weight:500;letter-spacing:.01em;transition:opacity .15s}
 #navbar-main .appname:hover{opacity:.85}
 #navbar-main .appname .bi{color:#ffb38f}
