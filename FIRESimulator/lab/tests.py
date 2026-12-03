@@ -426,6 +426,54 @@ class StarterTests(TestCase):
 
 
 @override_settings(LAB_ENABLED=True)
+class TourSampleTests(TestCase):
+    def _new(self, client=None, age=34):
+        c = client or self.client
+        r = c.post(reverse('lab_home'), {'age': age})
+        self.assertEqual(r.status_code, 302)
+        return Scenario.objects.latest('created')
+
+    def test_first_visit_gets_sample_items(self):
+        sc = self._new()
+        self.assertTrue(sc.sample_data)
+        self.assertEqual(sc.items.filter(kind='income').count(), 1)
+        self.assertEqual(sc.items.filter(kind='expense').count(), 2)
+        self.assertEqual(sc.items.filter(kind='account').count(), 2)
+        self.assertTrue(sc.items.filter(employer_match_pct__gt=0, linked_income__isnull=False).exists())
+        self.assertEqual(round(sum(i.allocation_pct for i in sc.items.filter(account_type='taxable'))), 100)
+        self.assertIn('let sample = true;', self.client.get(reverse('lab_scenario', args=[sc.pk])).content.decode())
+
+    def test_no_sample_for_templates_second_plan_or_finished_tour(self):
+        self.client.post(reverse('lab_home'), {'template': 'single'})
+        self.assertFalse(Scenario.objects.latest('created').sample_data)
+        self.assertFalse(self._new().sample_data)  # already has a plan in this session
+        other = self.client_class()
+        other.cookies['labTourDone'] = '1'
+        self.assertFalse(self._new(other).sample_data)
+
+    def test_skip_clears_and_finish_keeps(self):
+        sc = self._new()
+        r = self.client.post(reverse('lab_sample', args=[sc.pk]), json.dumps({'action': 'clear'}), content_type='application/json')
+        self.assertEqual(r.status_code, 200)
+        sc.refresh_from_db()
+        self.assertFalse(sc.sample_data)
+        self.assertFalse(sc.items.exists())
+
+        c = self.client_class()
+        sc2 = self._new(c)
+        c.post(reverse('lab_sample', args=[sc2.pk]), json.dumps({'action': 'keep'}), content_type='application/json')
+        sc2.refresh_from_db()
+        self.assertFalse(sc2.sample_data)
+        self.assertEqual(sc2.items.count(), 5)
+
+    def test_clear_cannot_wipe_real_plan(self):
+        sc = self.client.post(reverse('lab_home'), {'template': 'single'}) and Scenario.objects.latest('created')
+        n = sc.items.count()
+        self.client.post(reverse('lab_sample', args=[sc.pk]), json.dumps({'action': 'clear'}), content_type='application/json')
+        self.assertEqual(sc.items.count(), n)
+
+
+@override_settings(LAB_ENABLED=True)
 class IntegrationTests(TestCase):
     def setUp(self):
         from django.contrib.auth.models import User

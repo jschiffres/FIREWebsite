@@ -10,7 +10,7 @@
           <form method="post" action="{% url 'lab_home' %}" class="d-flex flex-wrap gap-2 align-items-center mt-auto">
             {% csrf_token %}
             <input type="number" name="age" min="16" max="90" class="form-control form-control-lg" style="max-width:130px" placeholder="Your age" aria-label="Your age" required>
-            <button class="btn btn-light btn-lg fw-bold">Start building</button>
+            <button class="btn btn-light btn-lg fw-bold">Start building <i class="bi bi-arrow-right ms-1" aria-hidden="true"></i></button>
             {% if lab_starters %}
             <div class="dropdown">
               <button type="button" class="btn btn-outline-light btn-lg dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false"><i class="bi bi-lightning-charge" aria-hidden="true"></i> Start from a template</button>

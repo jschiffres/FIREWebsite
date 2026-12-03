@@ -19,8 +19,9 @@
 (function(){
   const KEY = 'labTourDone', $ = s => document.querySelector(s);
   const prem = {{ premium|yesno:"true,false" }};
+  let sample = {{ sample|yesno:"true,false" }};
   const steps = [
-    {title:'Welcome to your Life Plan', text:'Explore how your income, spending and savings affect when you could retire. You can edit the items in your plan as your circumstances change.'},
+    {title:'Welcome to your Life Plan', text:'Explore how your income, spending and savings affect when you could retire. You can edit the items in your plan as your circumstances change.' + (sample ? ' We added a few example items so you can see how each part works. Choose Skip to remove them, or finish the tour to keep them.' : '')},
     {sel:'#addBar', title:'Build your plan', text:'Add income, an expense or an account balance using the forms on this page. Choose Life event for money that comes in or goes out just once, like an inheritance or a down payment.'},
     {sel:'#nlBtn', title:'Plan in Words', text:'Prefer to type a sentence? Describe an amount and what it is for. Review the suggested items and choose which ones to add. ' + (prem ? 'Premium includes unlimited uses.' : 'Free plans get two saves per plan; previewing does not use one.')},
     {sel:'#sidebar', title:'Your plan', text:'Use the pencil beside an item to change its details or delete it.'},
@@ -67,19 +68,26 @@
     pop.style.left = Math.min(Math.max(12, r.left), vw - pw - 12) + 'px';
   }
   function start(){ i = 0; open = true; shade.style.display = 'block'; place(); $('#tourNext').focus(); }
-  function end(){ open = false; shade.style.display = hole.style.display = pop.style.display = 'none'; try { localStorage.setItem(KEY, '1'); } catch(e){} }
-  $('#tourNext').onclick = () => { if (i >= steps.length - 1) end(); else { i++; place(); } };
+  function end(action){
+    open = false; shade.style.display = hole.style.display = pop.style.display = 'none';
+    try { localStorage.setItem(KEY, '1'); } catch(e){}
+    document.cookie = KEY + '=1; path=/; max-age=31536000; SameSite=Lax';
+    if (sample){ sample = false; document.dispatchEvent(new CustomEvent('lab-sample', {detail: action})); }
+  }
+  $('#tourNext').onclick = () => { if (i >= steps.length - 1) end('keep'); else { i++; place(); } };
   $('#tourBack').onclick = () => { if (i) { i--; place(); } };
-  $('#tourSkip').onclick = shade.onclick = end;
+  $('#tourSkip').onclick = () => end('clear');
+  shade.onclick = () => { if (!sample) end(); };
   $('#tourBtn').onclick = start;
   addEventListener('resize', () => open && place());
   addEventListener('keydown', e => {
     if (!open) return;
-    if (e.key === 'Escape') end();
+    if (e.key === 'Escape') { if (!sample) end(); }
     else if (e.key === 'ArrowRight') $('#tourNext').click();
     else if (e.key === 'ArrowLeft') $('#tourBack').click();
   });
   let done = false; try { done = !!localStorage.getItem(KEY); } catch(e){}
-  if ({{ show_tour|yesno:"true,false" }} && !done) setTimeout(start, 400);
+  if (sample && done) { sample = false; document.dispatchEvent(new CustomEvent('lab-sample', {detail: 'clear'})); }
+  else if ({{ show_tour|yesno:"true,false" }} && !done) setTimeout(start, 400);
 })();
 </script>

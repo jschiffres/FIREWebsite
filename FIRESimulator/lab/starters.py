@@ -75,6 +75,13 @@ STARTERS = {
     },
 }
 
+TOUR_SAMPLE = [
+    _inc('Sample salary', 75000, end_mode='fi'),
+    _exp('Sample bills', 2000), _exp('Sample cost of living', 1800),
+    _acct('Sample 401k', 50000, 'employer', 'pretax', savings_level='match', employer_match_pct=4, link='Sample salary'),
+    _acct('Sample brokerage', 75000, 'taxable', allocation_pct=100),
+]
+
 _FIELDS = {f.name for f in Item._meta.get_fields() if hasattr(f, 'column')} - {'id', 'scenario', 'linked_income'}
 
 
@@ -84,11 +91,22 @@ def create_from_starter(key, owner=None):
     if not spec:
         return None
     sc = Scenario.objects.create(age=spec['age'], filing_status=spec['filing_status'], name=spec['name'], owner=owner)
+    add_items(sc, spec['items'])
+    return sc
+
+
+def add_items(sc, specs):
     by_name = {}
-    for n, raw in enumerate(spec['items']):
+    for n, raw in enumerate(specs):
         d = {k: v for k, v in raw.items() if k in _FIELDS}
         it = Item.objects.create(scenario=sc, priority=n, linked_income=by_name.get(raw.get('link')), **d)
         by_name[it.name] = it
     from .views import rebalance
     rebalance(sc)
+
+
+def create_tour_sample(age, owner=None):
+    """A new plan pre-filled with example items so the tour has something to point at."""
+    sc = Scenario.objects.create(age=age, owner=owner, sample_data=True)
+    add_items(sc, TOUR_SAMPLE)
     return sc

@@ -19,4 +19,5 @@ urlpatterns = [
     path('<uuid:pk>/item/<int:item_pk>/delete/', views.delete_item, name='lab_item_delete'),
     path('<uuid:pk>/settings/', views.settings_view, name='lab_settings'),
     path('<uuid:pk>/allocate/', views.allocate, name='lab_allocate'),
+    path('<uuid:pk>/sample/', views.end_sample, name='lab_sample'),
 ]

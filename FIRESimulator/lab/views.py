@@ -208,7 +208,9 @@ def home(request):
                 remember(request, sc)
             return redirect('lab_scenario', pk=sc.pk)
         elif 16 <= age <= 90:
-            sc = Scenario.objects.create(age=age, owner=user if signed_in else None)
+            first_visit = not request.COOKIES.get('labTourDone') and not (owned if signed_in else request.session.get('lab_ids'))
+            owner = user if signed_in else None
+            sc = starters.create_tour_sample(age, owner) if first_visit else Scenario.objects.create(age=age, owner=owner)
             if not signed_in:
                 remember(request, sc)
             return redirect('lab_scenario', pk=sc.pk)
@@ -235,8 +237,21 @@ def scenario(request, pk):
         'contribution_types': [c for c in Item.CONTRIBUTION_TYPES if c[0] != 'none'],
         'premium': premium, 'mine': user.is_authenticated and sc.owner_id == user.id,
         'limit': scenario_limit(user) if user.is_authenticated else None,
-        'show_tour': not others and not sc.items.exists(),
+        'show_tour': not others and (sc.sample_data or not sc.items.exists()), 'sample': sc.sample_data,
     })
+
+
+@lab_only
+@require_POST
+def end_sample(request, pk):
+    """End the tour's example data: 'clear' removes the example items, anything else keeps them as the user's own."""
+    sc = get_scenario(request, pk)
+    if sc.sample_data:
+        if _body(request).get('action') == 'clear':
+            sc.items.all().delete()
+        sc.sample_data = False
+        sc.save(update_fields=['sample_data'])
+    return JsonResponse(_state(request, sc))
 
 
 @lab_only

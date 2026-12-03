@@ -382,7 +382,7 @@
   const urls = {
     add: "{% url 'lab_item_add' sc.pk %}", edit: id => "{% url 'lab_item_add' sc.pk %}" + id + "/",
     del: id => "{% url 'lab_item_add' sc.pk %}" + id + "/delete/",
-    settings: "{% url 'lab_settings' sc.pk %}", allocate: "{% url 'lab_allocate' sc.pk %}"};
+    settings: "{% url 'lab_settings' sc.pk %}", allocate: "{% url 'lab_allocate' sc.pk %}", sample: "{% url 'lab_sample' sc.pk %}"};
   const csrf = "{{ csrf_token }}";
   const PREMIUM = {{ premium|yesno:"true,false" }}, SHOW_TOUR = {{ show_tour|yesno:"true,false" }};
   const UPGRADE_URL = "{% if user.is_authenticated %}{% url 'myaccount' %}#premium{% else %}{% url 'signupuser' %}{% endif %}";
@@ -1057,6 +1057,10 @@
     $('#allocToggle').setAttribute('aria-expanded', String(!hide));
   };
   document.querySelectorAll('[data-bs-toggle="tooltip"]').forEach(el => new bootstrap.Tooltip(el, {container:'body'}));
+  document.addEventListener('lab-sample', async e => {
+    const r = await post(urls.sample, {action: e.detail});
+    if (r.ok){ S = r.data; closeForm(); render(); }
+  });
   render();
 })();
 </script>

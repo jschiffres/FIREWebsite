@@ -19,6 +19,8 @@ class Scenario(models.Model):
     created = models.DateTimeField(auto_now_add=True)
     # Times the plain-English entry has been used (Free accounts get a few per plan).
     nl_uses = models.PositiveSmallIntegerField(default=0)
+    # True while the example items added for a first-time visitor's tour are still on the plan.
+    sample_data = models.BooleanField(default=False)
 
 
 class Item(models.Model):
