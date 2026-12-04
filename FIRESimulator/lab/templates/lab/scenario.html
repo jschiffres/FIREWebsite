@@ -35,6 +35,17 @@
   .lab-item .detail{display:none;font-size:.8rem;color:#555}
   .lab-item:hover .detail,.lab-item:focus-within .detail{display:block}
   #headline{background:#285C53;border-color:#285C53;color:#fff}
+  .form-range{accent-color:#285C53}
+  .form-range::-webkit-slider-thumb{background-color:#285C53}
+  .form-range::-moz-range-thumb{background-color:#285C53}
+  .form-range:focus::-webkit-slider-thumb{box-shadow:0 0 0 .2rem rgba(40,92,83,.25)}
+  .form-range:focus::-moz-range-thumb{box-shadow:0 0 0 .2rem rgba(40,92,83,.25)}
+  .form-range:disabled::-webkit-slider-thumb{background-color:#a9b8b4}
+  .form-range:disabled::-moz-range-thumb{background-color:#a9b8b4}
+  .stat-card{border:1px solid #e2e7e3;border-radius:12px;padding:.6rem .9rem;background:#fff;height:100%}
+  .stat-card .lbl{display:flex;align-items:center;gap:.4rem;font-size:.78rem;font-weight:600;color:#5d6b66}
+  .stat-card .lbl .bi{color:#285C53}
+  .stat-card .v{color:#285C53;font-size:1.35rem;font-weight:700;line-height:1.2}
   #headline .card-title-ico{color:#fff}
   #headline .hint{color:#c3d8d3}  #headline .age-gap{border-top-color:#7fa8a0}
   #headline .life-stop{color:#fff}
@@ -103,7 +114,7 @@
         <h6>What does the Today's dollars switch do?</h6>
         <p>By default the timeline shows future (nominal) dollars, so balances grow with inflation and later years look bigger. Turn on Today's dollars to divide each year by cumulative inflation, so every amount is in the buying power of today's money. It changes how values are displayed, not the simulation, and your FI age is unchanged. Use it to judge whether a future balance will actually feel like enough.</p>
         <h6>What do the chart band and line show?</h6>
-        <p>The line is the median (middle) outcome. The shaded band runs from the 10th to the 90th percentile, so 1 in 10 runs is worse than the bottom edge and 1 in 10 is better than the top edge.</p>
+        <p>The line is the median (middle) outcome at each age. The shaded band runs from the 10th to the 90th percentile, so 1 in 10 runs is worse than the bottom edge and 1 in 10 is better than the top edge.</p>
         <h6>How are taxes calculated?</h6>
         <p>Taxes are estimated each year from your income: federal income tax with your filing status, FICA payroll tax, and a flat state estimate. Pre-tax contributions (401k, traditional IRA, HSA) lower taxable income and any refund is counted as extra savings. Tax brackets and limits grow with inflation.</p>
         <h6>How are savings allocated?</h6>
@@ -111,9 +122,34 @@
         <h6>How are withdrawals taken after you stop working?</h6>
         <p>Spending not covered by other income comes from cash first, then taxable accounts, alternative assets, post-tax retirement (Roth), pre-tax retirement (401k, IRA) and finally the HSA. Taxable withdrawals assume a flat 7.5% effective capital gains rate. Pre-tax withdrawals are increased so that, after income tax, you still receive the amount needed.</p>
         <h6>Why does the cash flow chart show an age?</h6>
-        <p>It shows the average of the runs that last to your plan age, for the year you pick. Runs that run out of money are left out so the chart shows what a working plan looks like.</p>
+        <p>It shows the year you pick, averaged across the simulations that kept funding your plan.</p>
         <h6>What is not modeled?</h6>
         <p>Random inflation, changing tax law, sequence-dependent spending changes, long-term care or other surprises, and detailed Social Security rules. Treat results as estimates, not financial advice.</p>
+      </div>
+      <div class="modal-footer"><button type="button" class="btn btn-action-empty" data-bs-dismiss="modal">Close</button></div>
+    </div></div>
+  </div>
+  <div class="modal fade plan-modal" id="tipsModal" tabindex="-1" aria-labelledby="tipsTitle" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable"><div class="modal-content">
+      <div class="modal-header"><h5 class="modal-title" id="tipsTitle"><i class="bi bi-lightbulb" aria-hidden="true"></i> Tips for building your plan</h5><button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button></div>
+      <div class="modal-body small">
+        <p>A few things people often forget. Add them as incomes, expenses or life events so your projection reflects real life.</p>
+        <h6>Social Security and pensions</h6>
+        <p>Add them as an income that starts at the age you plan to claim, such as 62, 67 or 70. Your statement at ssa.gov shows an estimate. Claiming later pays more each month.</p>
+        <h6>Health care after you stop working</h6>
+        <p>Employer coverage usually ends when you retire. Add an expense that starts at your FI age to cover insurance premiums and out-of-pocket costs until Medicare begins at 65, and consider higher costs later in life.</p>
+        <h6>Debts that end, like a mortgage</h6>
+        <p>A 30-year mortgage payment should stop when the loan is paid off. Set the expense to end at a specific age. Remember property tax, insurance and upkeep continue after the loan ends.</p>
+        <h6>Children and education</h6>
+        <p>Add child costs for the years they apply and end them when your children become independent. College can be a one-time life event or a yearly expense, and an education account can hold money saved for it.</p>
+        <h6>One-time events</h6>
+        <p>Use a life event for money that comes in or goes out once, such as an inheritance, home sale, car purchase or wedding.</p>
+        <h6>Spending that changes</h6>
+        <p>Travel often costs more early in retirement, while other spending slows later. Split expenses into separate items with their own start and end ages. Use the growth rate to keep up with inflation.</p>
+        <h6>Taxes and account types</h6>
+        <p>Choose your filing status and state under Tax preferences, and mark each account's type (401k, Roth, HSA, taxable) correctly, since the types are taxed differently when you withdraw.</p>
+        <h6>Test your assumptions</h6>
+        <p>Use the What if sliders on Overview to see how a different retirement age, lower returns or higher spending changes your outcome.</p>
       </div>
       <div class="modal-footer"><button type="button" class="btn btn-action-empty" data-bs-dismiss="modal">Close</button></div>
     </div></div>
@@ -181,7 +217,7 @@
     </div>
     <div id="stateTax" class="tax-note mt-3" role="status" aria-live="polite"></div>
     <div class="d-flex flex-wrap align-items-center gap-2 mt-3">
-      <button id="t_save" class="btn btn-action-filled" type="button">Update</button>
+      <span class="small text-muted">Changes update your plan automatically.</span>
       <span id="t_err" class="text-danger small"></span>
     </div>
   </section>
@@ -287,6 +323,11 @@
         </div>
         <div class="tab-content">
         <div class="tab-pane active" id="overview-panel" role="tabpanel" aria-labelledby="overview-tab" tabindex="0">
+        <div class="row g-3 mb-3" id="overviewStats">
+          <div class="col-12 col-sm-4"><div class="stat-card"><div class="lbl"><i class="bi bi-wallet2" aria-hidden="true"></i>Current net worth</div><div class="v" id="k_nw">$0</div></div></div>
+          <div class="col-12 col-sm-4"><div class="stat-card"><div class="lbl"><i class="bi bi-cash-coin" aria-hidden="true"></i>Current yearly income</div><div class="v" id="k_inc">$0</div></div></div>
+          <div class="col-12 col-sm-4"><div class="stat-card"><div class="lbl"><i class="bi bi-receipt" aria-hidden="true"></i>Current yearly expenses</div><div class="v" id="k_exp">$0</div></div></div>
+        </div>
         <div class="card card-body mb-3">
           <div class="d-flex justify-content-between align-items-center mb-2">
             <h6 class="mb-0"><i class="bi bi-graph-up card-title-ico" aria-hidden="true"></i>Your financial timeline</h6>
@@ -312,7 +353,7 @@
           <h6><label for="yearSlider"><i class="bi bi-diagram-3 card-title-ico" aria-hidden="true"></i>Cash flow at age <span id="sankeyAge"></span></label></h6>
           <input type="range" class="form-range" id="yearSlider" value="0" min="0" max="0" aria-describedby="sankeyNote">
           <div class="chart-box"><canvas id="sankey"></canvas></div>
-          <p id="sankeyNote" class="small text-muted mb-0 mt-2">Flows show average dollar amounts for the selected year across simulations that funded the entire plan. If none did, all simulations are included. This is an average, not a percentile; the percentile buttons on the Accounts tab do not change this chart.</p>
+          <p id="sankeyNote" class="small text-muted mb-0 mt-2">Flows show average dollar amounts for the selected year across the simulations that kept funding your plan.</p>
         </div>
         <div class="card card-body mb-3">
           <h6 class="mb-2"><i class="bi bi-bar-chart-line card-title-ico" aria-hidden="true"></i>Income, spending, savings rate and tax rate</h6>
@@ -335,7 +376,7 @@
                 {% endfor %}
               </div>
             </fieldset>
-            <p class="small text-muted">Choose a percentile of final net worth across all simulations. Both views follow that one run at every age. Each chart value is the corresponding account's ending balance in the table. Both use the dollar setting on Overview.</p>
+            <p class="small text-muted">Choose a simulated outcome (10th, 50th or 90th percentile). Each chart value is the account's starting balance for that age in the table. Both use the dollar setting on Overview.</p>
             {% else %}
             <p class="small text-muted">Each bar represents one year of your plan, with a segment for each item in that year's dollars.</p>
             {% endif %}
@@ -875,14 +916,19 @@
     $('#s_err').textContent = r.ok ? '' : (r.data.error || 'Invalid settings.');
     if (r.ok){ S = r.data; render(); }
   };
-      $('#t_save').onclick = async () => {
+      const saveTax = async () => {
         const r = await post(urls.settings, {filing_status:$('#s_status').value, state:$('#s_state').value});
         $('#t_err').textContent = r.ok ? '' : (r.data.error || 'Invalid tax preferences.');
         if (r.ok){ S = r.data; render(); }
       };
+      $('#s_status').addEventListener('change', saveTax);
+      $('#s_state').addEventListener('change', saveTax);
 
   function renderStats(){
     const R = S.results, s = S.scenario;
+    $('#k_nw').textContent = money(R.net_worth_now);
+    $('#k_inc').textContent = money(R.income ? R.income[0] : 0);
+    $('#k_exp').textContent = money(R.expenses ? R.expenses[0] : 0);
     renderLifeTimeline(s, R, S.items);
   }
 
@@ -1092,7 +1138,7 @@
     if (!rows.length){ if (chart) chart.destroy(); return; }
     const pal = ['#4F378A','#285C53','#EC652B','#28A06E','#8E6BD1','#D4A017','#3C7DD9','#B5446E'];
     const data = {labels:R.ages.map(String), datasets:rows.map((row,n) => ({
-      label:row.label, data:accounts ? row.runs[accountPercentile()].balances.slice(1).map((v,t)=>Math.round(v*($('#real').checked ? R.defl[t] : 1))) : row.values,
+      label:row.label, data:accounts ? row.runs[accountPercentile()].balances.slice(0, -1).map((v,t)=>Math.round(v*($('#real').checked ? R.defl[t] : 1))) : row.values,
       backgroundColor:pal[n%pal.length], borderColor:'#fff', borderWidth:1, pointRadius:0, fill:accounts}))};
     const opts = {responsive:true, maintainAspectRatio:false, interaction:{mode:'index', intersect:false},
       plugins:{fiMarker:{age:R.fi_age}, legend:{position:'bottom'}, tooltip:{callbacks:{label:c=>c.dataset.label+': '+money(c.parsed.y)}}},

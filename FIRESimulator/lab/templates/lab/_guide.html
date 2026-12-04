@@ -50,7 +50,7 @@
     }
     if (prefsOn && !prefs.length && (SAMPLE || kinds.every(k => saved.has(k)))){
       return {target: $('#toolsSection'), side: 'right', fallback: 'above', done: true, title: 'Plan tools',
-        text: 'Settings sets your current age and planning age. Take the tour walks through the dashboard. FAQ / Logic explains how projections are calculated.'};
+        text: 'Settings sets your current age and planning age. Take the tour walks through the dashboard. Tips lists things to remember, like Social Security and health care. FAQ / Logic explains how projections are calculated.'};
     }
     if (SAMPLE) return null;
     const next = kinds.find(k => !saved.has(k));
