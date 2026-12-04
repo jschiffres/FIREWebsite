@@ -11,7 +11,7 @@ class Scenario(models.Model):
     # Null for anonymous scenarios, which stay reachable by their link until a signed-in user claims them.
     owner = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.CASCADE,
                               related_name='lab_scenarios')
-    name = models.CharField(max_length=60, default='My scenario')
+    name = models.CharField(max_length=60, default='My Plan')
     age = models.PositiveSmallIntegerField()
     plan_to_age = models.PositiveSmallIntegerField(default=95)
     filing_status = models.CharField(max_length=10, choices=FILING, default='single')

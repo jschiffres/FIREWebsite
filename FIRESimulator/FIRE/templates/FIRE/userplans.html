@@ -118,7 +118,7 @@ letter-spacing: 0.17px;
 					<tr>
 						<td style="vertical-align: middle;">{% if is_premium %}<input class="form-check-input compare-check" type="checkbox" name="plans" value="{{ plan.id }}" form="compare-form" aria-label="Select {{ plan.plan_name }} to compare">{% endif %}</td>
 						<td style="vertical-align: middle;">{{ plan.plan_name }}</td>
-						<td style="vertical-align: middle;">{{ plan.created_at|date:"D d M Y" }}</td>
+						<td style="vertical-align: middle;">{{ plan.created_at|date:"F jS, Y" }}</td>
 						<td style="vertical-align: middle;">{{ plan.retirement_age }}</td>
 						<td style="vertical-align: middle;">{{ plan.fi_age }}</td>
 						<td style="vertical-align: middle;">{% if plan.funded_percent != None %}{{ plan.funded_percent }}%{% else %}N/A{% endif %}</td>
@@ -285,7 +285,7 @@ letter-spacing: 0.17px;
 					<tr>
 						<td style="vertical-align: middle;">{% if is_premium %}<input class="form-check-input lab-compare-check" type="checkbox" name="plans" value="{{ s.pk }}" form="lab-compare-form" aria-label="Select {{ s.name }} to compare">{% endif %}</td>
 						<td style="vertical-align: middle;">{{ s.name }}</td>
-						<td style="vertical-align: middle;">{{ s.created|date:"D d M Y" }}</td>
+						<td style="vertical-align: middle;">{{ s.created|date:"F jS, Y" }}</td>
 						<td style="vertical-align: middle;">{{ s.age }}</td>
 						<td style="vertical-align: middle;">{{ s.plan_to_age }}</td>
 						<td style="vertical-align: middle;">{{ s.item_count }}</td>
@@ -293,6 +293,7 @@ letter-spacing: 0.17px;
 							<div class="btn-group p-1" role="group">
 								<a class="btn btn-sm btn-edit-savings me-2" href="{% url 'lab_scenario' s.pk %}"><i class="bi bi-play"></i> Open</a>
 								<button type="button" class="btn btn-sm me-2" data-bs-toggle="modal" data-bs-target="#labRenameModal{{ s.pk }}" aria-label="Rename {{ s.name }}"><i class="bi bi-pencil-square" aria-hidden="true"></i></button>
+								<form method="post" action="{% url 'lab_duplicate' s.pk %}" class="d-inline me-2">{% csrf_token %}<button type="submit" class="btn btn-sm" aria-label="Duplicate {{ s.name }}" title="Duplicate"><i class="bi bi-copy" aria-hidden="true"></i></button></form>
 								<button type="button" class="btn btn-sm" data-lab-del="{% url 'lab_remove' s.pk %}" data-name="{{ s.name }}" aria-label="Delete {{ s.name }}"><i class="bi bi-trash action-icon" aria-hidden="true"></i></button>
 								<div class="modal fade" id="labRenameModal{{ s.pk }}" tabindex="-1" aria-label="Rename life plan" aria-hidden="true">
 									<div class="modal-dialog modal-dialog-centered">

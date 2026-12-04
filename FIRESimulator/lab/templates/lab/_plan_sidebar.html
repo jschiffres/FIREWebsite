@@ -1,0 +1,40 @@
+<aside class="plan-rail" aria-label="Plan actions">
+  <div class="rail-header">
+    <span class="rail-label">Plan workspace</span>
+    <button id="planToggle" class="rail-toggle" type="button" aria-controls="planActions" aria-expanded="true" aria-label="Hide plan actions" title="Hide plan actions"><i class="bi bi-layout-sidebar-inset" aria-hidden="true"></i><span class="d-lg-none ms-1" id="toggleText">Hide actions</span></button>
+  </div>
+  <div id="planActions">
+    <h1 id="scName">{{ sc.name }}</h1>
+    <section class="rail-section" aria-labelledby="planItemsTitle">
+      <h2 class="rail-label" id="planItemsTitle">Plan items</h2>
+      {% for kind, label in detail_tabs %}
+      <div class="rail-group">
+        <div class="d-flex align-items-center gap-1">
+          <button type="button" class="rail-action group-toggle flex-grow-1" data-bs-toggle="collapse" data-bs-target="#items-{{ kind }}" aria-controls="items-{{ kind }}" aria-expanded="true">
+            <i class="bi bi-chevron-down" aria-hidden="true"></i>{{ label }}
+          </button>
+          <button type="button" class="rail-add" data-add="{{ kind }}" aria-label="Add {{ kind }}" title="Add {{ kind }}">+</button>
+        </div>
+        <div id="items-{{ kind }}" class="collapse show item-list"></div>
+      </div>
+      {% endfor %}
+      <button class="rail-action" type="button" id="lifeBtn"><i class="bi bi-plus-lg" aria-hidden="true"></i>Life event</button>
+      <button class="rail-action" type="button" id="nlBtn"><i class="bi bi-stars" aria-hidden="true"></i>Plan in Words</button>
+    </section>
+    <section class="rail-section" id="planSettingsGroup" aria-labelledby="planSettingsTitle">
+      <h2 class="rail-label" id="planSettingsTitle">Plan Settings</h2>
+      <button class="rail-action" id="allocBtn" type="button" aria-controls="allocCard" aria-expanded="false"><i class="bi bi-sliders" aria-hidden="true"></i>Savings preferences</button>
+            <button class="rail-action" id="taxBtn" type="button" aria-controls="taxCard" aria-expanded="false"><i class="bi bi-sliders" aria-hidden="true"></i>Tax preferences</button>    </section>
+    <section class="rail-section" id="exportBar" aria-labelledby="exportTitle">
+      <h2 class="rail-label" id="exportTitle">Plan Export</h2>
+      <a class="rail-action" href="{% url 'lab_export_csv' sc.pk %}"{% if not premium %} title="Premium feature"{% endif %}><i class="bi bi-filetype-csv" aria-hidden="true"></i>CSV{% if not premium %} <span aria-hidden="true">&#128274;</span>{% endif %}</a>
+      <a class="rail-action" href="{% url 'lab_export_pdf' sc.pk %}"{% if not premium %} title="Premium feature"{% endif %}><i class="bi bi-file-earmark-pdf" aria-hidden="true"></i>PDF{% if not premium %} <span aria-hidden="true">&#128274;</span>{% endif %}</a>
+    </section>
+    <section class="rail-section" id="toolsSection" aria-labelledby="toolsTitle">
+      <h2 class="rail-label" id="toolsTitle">Plan tools</h2>
+      <button class="rail-action" id="settingsBtn" type="button" aria-controls="settings" aria-expanded="false"><i class="bi bi-gear" aria-hidden="true"></i>Settings</button>
+      <button class="rail-action" id="tourBtn" type="button"><i class="bi bi-compass" aria-hidden="true"></i>Take the tour</button>
+      <button class="rail-action" id="logicBtn" type="button" data-bs-toggle="modal" data-bs-target="#logicModal"><i class="bi bi-question-circle" aria-hidden="true"></i>FAQ / Logic</button>
+    </section>
+  </div>
+</aside>

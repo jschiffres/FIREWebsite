@@ -39,23 +39,33 @@ SOCIAL_SECURITY_WAGE_BASE = 176100
 MEDICARE_RATE = 0.0145
 ADDITIONAL_MEDICARE_RATE = 0.009
 
-# Approximate effective state income tax rate (percent of income)
+# State income tax rate (percent). Flat states use the statutory rate; graduated states use an
+# approximate effective rate for a single filer earning $60k-$100k after the state's standard
+# deduction. Based on Tax Foundation 2025 state income tax rates and brackets.
 NO_STATE = 'NONE'
 STATE_RATES = {
-    'AL': ('Alabama', 4.0), 'AK': ('Alaska', 0.0), 'AZ': ('Arizona', 2.5), 'AR': ('Arkansas', 3.9),
-    'CA': ('California', 5.0), 'CO': ('Colorado', 4.4), 'CT': ('Connecticut', 4.5), 'DE': ('Delaware', 5.0),
-    'DC': ('District of Columbia', 6.0), 'FL': ('Florida', 0.0), 'GA': ('Georgia', 5.2), 'HI': ('Hawaii', 6.0),
+    'AL': ('Alabama', 4.7), 'AK': ('Alaska', 0.0), 'AZ': ('Arizona', 2.5), 'AR': ('Arkansas', 3.7),
+    'CA': ('California', 4.2), 'CO': ('Colorado', 4.4), 'CT': ('Connecticut', 4.5), 'DE': ('Delaware', 5.0),
+    'DC': ('District of Columbia', 4.9), 'FL': ('Florida', 0.0), 'GA': ('Georgia', 5.39), 'HI': ('Hawaii', 5.7),
     'ID': ('Idaho', 5.3), 'IL': ('Illinois', 4.95), 'IN': ('Indiana', 3.0), 'IA': ('Iowa', 3.8),
-    'KS': ('Kansas', 5.0), 'KY': ('Kentucky', 4.0), 'LA': ('Louisiana', 3.0), 'ME': ('Maine', 5.5),
-    'MD': ('Maryland', 5.0), 'MA': ('Massachusetts', 5.0), 'MI': ('Michigan', 4.25), 'MN': ('Minnesota', 5.5),
-    'MS': ('Mississippi', 4.0), 'MO': ('Missouri', 4.5), 'MT': ('Montana', 5.0), 'NE': ('Nebraska', 4.5),
-    'NV': ('Nevada', 0.0), 'NH': ('New Hampshire', 0.0), 'NJ': ('New Jersey', 4.5), 'NM': ('New Mexico', 4.0),
-    'NY': ('New York', 5.5), 'NC': ('North Carolina', 4.25), 'ND': ('North Dakota', 1.5), 'OH': ('Ohio', 3.0),
-    'OK': ('Oklahoma', 4.0), 'OR': ('Oregon', 7.0), 'PA': ('Pennsylvania', 3.07), 'RI': ('Rhode Island', 4.5),
-    'SC': ('South Carolina', 5.0), 'SD': ('South Dakota', 0.0), 'TN': ('Tennessee', 0.0), 'TX': ('Texas', 0.0),
-    'UT': ('Utah', 4.55), 'VT': ('Vermont', 5.5), 'VA': ('Virginia', 5.0), 'WA': ('Washington', 0.0),
-    'WV': ('West Virginia', 4.0), 'WI': ('Wisconsin', 4.5), 'WY': ('Wyoming', 0.0),
+    'KS': ('Kansas', 4.5), 'KY': ('Kentucky', 4.0), 'LA': ('Louisiana', 3.0), 'ME': ('Maine', 4.6),
+    'MD': ('Maryland', 4.3), 'MA': ('Massachusetts', 4.7), 'MI': ('Michigan', 4.25), 'MN': ('Minnesota', 4.8),
+    'MS': ('Mississippi', 4.4), 'MO': ('Missouri', 3.5), 'MT': ('Montana', 4.4), 'NE': ('Nebraska', 4.0),
+    'NV': ('Nevada', 0.0), 'NH': ('New Hampshire', 0.0), 'NJ': ('New Jersey', 3.6), 'NM': ('New Mexico', 3.2),
+    'NY': ('New York', 4.7), 'NC': ('North Carolina', 4.25), 'ND': ('North Dakota', 0.4), 'OH': ('Ohio', 1.7),
+    'OK': ('Oklahoma', 4.0), 'OR': ('Oregon', 8.0), 'PA': ('Pennsylvania', 3.07), 'RI': ('Rhode Island', 3.0),
+    'SC': ('South Carolina', 4.1), 'SD': ('South Dakota', 0.0), 'TN': ('Tennessee', 0.0), 'TX': ('Texas', 0.0),
+    'UT': ('Utah', 4.55), 'VT': ('Vermont', 3.4), 'VA': ('Virginia', 4.7), 'WA': ('Washington', 0.0),
+    'WV': ('West Virginia', 3.6), 'WI': ('Wisconsin', 4.1), 'WY': ('Wyoming', 0.0),
 }
+FLAT_TAX_STATES = frozenset('AZ CO GA ID IL IN IA KY LA MI MS NC PA UT'.split())
+
+
+def state_structure(code):
+    """'none', 'flat' or 'graduated' for a state code; 'none' for unknown codes."""
+    if code in FLAT_TAX_STATES:
+        return 'flat'
+    return 'graduated' if STATE_RATES.get(code, ('', 0.0))[1] > 0 else 'none'
 
 DEFAULT_SETTINGS = {'mode': 'auto', 'filing_status': 'single', 'state': NO_STATE}
 

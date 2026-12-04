@@ -70,7 +70,7 @@ body:not(.tax-auto) .tax-auto-fields { display: none; }
   --Primary-Black: #0A0A0A;
   --Light-Black: #282222;
   --Muted-Black: #727A90;
-  --Primary-Background: #F3EEE8;
+  --Primary-Background: #F7F8F5;
   --Light-Background: #FCFBF9;
 
   --income: #DFF5F1;
@@ -575,7 +575,7 @@ tr {
 .auth-alt{text-align:center;margin:1.5rem 0 0;padding-top:1.25rem;border-top:1px solid #eee}
 @media (min-width:768px){.auth-aside{display:flex}.auth-main{padding:3rem 2.5rem}}
 /* Navbar & footer polish */
-#navbar-main{background:#000;box-shadow:none;border-bottom:0}
+#navbar-main{background:linear-gradient(90deg,#0f1f1c 0%,#1d4640 55%,#33296b 100%);box-shadow:0 2px 14px rgba(0,0,0,.25);border-bottom:3px solid transparent;border-image:linear-gradient(90deg,#EC652B,#B34E82,#4F378A) 1}
 #navbar-main .appname{font-weight:500;letter-spacing:.01em;transition:opacity .15s}
 #navbar-main .appname:hover{opacity:.85}
 #navbar-main .appname .bi{color:#ffb38f}

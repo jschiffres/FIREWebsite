@@ -1,0 +1,114 @@
+<style>
+  #guideBubble{position:fixed;z-index:1200;display:none;max-width:250px;background:#fff;color:#1f2d29;border:2px solid #E0A526;border-radius:10px;padding:.6rem 2rem .6rem .8rem;font-size:.875rem;line-height:1.35;box-shadow:0 6px 18px rgba(0,0,0,.28)}
+  #guideBubble strong{display:block;font-size:.95rem;color:#285C53}
+  #guideBubble .btn-close{position:absolute;top:.4rem;right:.4rem;font-size:.6rem}
+  #guideActions{display:none;gap:.4rem;margin-top:.5rem}
+  #guideActions button{font-size:.78rem;padding:.15rem .55rem;border-radius:6px;border:1px solid #285C53;background:transparent;color:#285C53}
+  #guideActions button.primary{background:#285C53;color:#fff;font-weight:600}
+  #guideBubble::before{content:"";position:absolute;width:12px;height:12px;background:#fff;border:2px solid #E0A526;transform:rotate(45deg)}
+  #guideBubble.side-right::before{left:-8px;top:calc(50% - 6px);border-right:0;border-top:0}
+  #guideBubble.side-below::before{top:-8px;left:var(--arrow-x,20px);border-right:0;border-bottom:0}
+  #guideBubble.side-above::before{bottom:-8px;left:var(--arrow-x,20px);border-left:0;border-top:0}
+</style>
+<div id="guideBubble" role="status" aria-live="polite">
+  <strong id="guideTitle"></strong><span id="guideText"></span>
+  <div id="guideActions"><button type="button" class="primary" id="guideKeep">Got it</button><button type="button" id="guideClear">Remove examples</button><button type="button" class="primary" id="guideDone">Got it</button></div>
+  <button type="button" class="btn-close" id="guideClose" aria-label="Dismiss tip"></button>
+</div>
+<script>
+(function(){
+  const $ = s => document.querySelector(s), bubble = $('#guideBubble');
+  const kinds = ['income', 'expense', 'account'], names = {income: 'income', expense: 'expense', account: 'account'};
+  const saved = new Set();
+  const SAMPLE = {{ sample|yesno:"true,false" }}, SAMPLE_URL = "{% url 'lab_sample' sc.pk %}", CSRF = "{{ csrf_token }}";
+  let prefsOn = false, prefs = ['alloc', 'tax'], active = true, timer = null, sampleNote = SAMPLE, shown = null;
+  const dismissed = new Set();
+  function endSample(action){
+    return fetch(SAMPLE_URL, {method: 'POST', headers: {'Content-Type': 'application/json', 'X-CSRFToken': CSRF}, body: JSON.stringify({action})});
+  }
+  function markDone(){ document.cookie = 'labTourDone=1; path=/; max-age=31536000; SameSite=Lax'; }
+
+  if ($('#planActions').hidden) $('#planToggle').click();
+
+  function visible(el){ return !!el && el.offsetParent !== null; }
+  function current(){
+    const form = $('#itemForm');
+    if (form.style.display === 'block'){
+      const k = form.classList.contains('kind-account') ? 'account' : form.classList.contains('kind-expense') ? 'expense' : 'income';
+      const target = form;
+      return {target, side: 'right', fallback: 'above', title: 'Enter your details here',
+        text: k === 'account' ? 'Name the account and add its current balance, then choose Save.' : 'Name it, add the amount and how often it happens, then choose Save.'};
+    }
+    for (const panel of $('#actionWorkspace').children) if (visible(panel) && panel.id !== 'capMsg') return null;
+    if (sampleNote) return {target: $('[data-add="income"]'), side: 'right', actions: true, title: 'Your plan already has examples',
+      text: 'We added a sample income, bills and accounts so you can see how it works. Use the eye and pencil icons to view or edit them, or the plus buttons to add your own.'};
+    if (prefsOn && prefs.length){
+      const p = prefs[0];
+      return {target: $(p === 'alloc' ? '#allocBtn' : '#taxBtn'), side: 'right',
+        title: p === 'alloc' ? 'Review your savings preferences' : 'Review your tax preferences',
+        text: p === 'alloc' ? 'Choose which accounts your savings go to first.' : 'Set your filing status and state so taxes are estimated for you.'};
+    }
+    if (prefsOn && !prefs.length && (SAMPLE || kinds.every(k => saved.has(k)))){
+      return {target: $('#toolsSection'), side: 'right', fallback: 'above', done: true, title: 'Plan tools',
+        text: 'Settings sets your current age and planning age. Take the tour walks through the dashboard. FAQ / Logic explains how projections are calculated.'};
+    }
+    if (SAMPLE) return null;
+    const next = kinds.find(k => !saved.has(k));
+    if (!next) return null;
+    return {target: $('[data-add="' + next + '"]'), side: 'right',
+      title: saved.size ? 'Next up' : 'Start here!',
+      text: saved.size ? 'Add your ' + names[next] + (next === 'account' ? 's' : 's') + ' with the plus.' : 'Add your first income, then your expenses and accounts.'};
+  }
+  function tick(){
+    if (!active) return;
+    const c = current();
+    if (!c || !visible(c.target) || dismissed.has(c.title)){ bubble.style.display = 'none'; return; }
+    $('#guideTitle').textContent = c.title; $('#guideText').textContent = c.text;
+    $('#guideActions').style.display = c.actions || c.done ? 'flex' : 'none';
+    $('#guideKeep').style.display = c.actions ? '' : 'none'; $('#guideClear').style.display = c.actions ? '' : 'none';
+    $('#guideDone').style.display = c.done ? '' : 'none';
+    bubble.style.display = 'block'; shown = c;
+    const r = c.target.getBoundingClientRect(), bw = bubble.offsetWidth, bh = bubble.offsetHeight, vw = innerWidth, vh = innerHeight;
+    let left, top, side = c.side;
+    if (side === 'right' && r.right + 14 + bw > vw - 8) side = c.fallback || 'below';
+    if (side === 'right'){ left = r.right + 14; top = r.top + r.height / 2 - bh / 2; }
+    else {
+      left = Math.min(Math.max(8, r.left), vw - bw - 8);
+      top = side === 'above' ? r.top - bh - 12 : r.bottom + 12;
+      bubble.style.setProperty('--arrow-x', Math.max(12, Math.min(r.left + r.width / 2 - left - 6, bw - 24)) + 'px');
+    }
+    bubble.classList.toggle('side-right', side === 'right'); bubble.classList.toggle('side-below', side === 'below'); bubble.classList.toggle('side-above', side === 'above');
+    bubble.style.left = left + 'px'; bubble.style.top = Math.min(Math.max(8, top), vh - bh - 8) + 'px';
+  }
+  function stop(){
+    active = false; bubble.style.display = 'none'; clearInterval(timer);
+    removeEventListener('scroll', tick, true); removeEventListener('resize', tick);
+    markDone();
+    if (SAMPLE) endSample('keep');
+  }
+  $('#guideDone').onclick = stop;
+  $('#guideKeep').onclick = () => { sampleNote = false; prefsOn = true; endSample('keep'); markDone(); tick(); };
+  $('#guideClear').onclick = async () => { await endSample('clear'); markDone(); location.reload(); };
+  document.addEventListener('lab-item-saved', e => {
+    saved.add(e.detail.kind);
+    if (e.detail.kind === 'account') prefsOn = true;
+    tick();
+  });
+  function prefSeen(p){
+    if (!prefsOn || prefs[0] !== p) return;
+    prefs.shift(); tick();
+  }
+  $('#allocBtn').addEventListener('click', () => prefSeen('alloc'));
+  $('#taxBtn').addEventListener('click', () => prefSeen('tax'));
+  document.addEventListener('lab-guide-stop', stop);
+  $('#guideClose').onclick = () => {
+    if (!shown) return;
+    if (shown.done) stop();
+    else if (sampleNote && shown.actions) $('#guideKeep').click();
+    else { dismissed.add(shown.title); tick(); }
+  };
+  addEventListener('scroll', tick, true); addEventListener('resize', tick);
+  timer = setInterval(tick, 300);
+  tick();
+})();
+</script>

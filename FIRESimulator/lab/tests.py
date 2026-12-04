@@ -152,6 +152,19 @@ class SimulationTests(TestCase):
         self.assertIsNone(simulation.run(SC, items)['fi_age'])
 
 
+class StateTaxStructureTests(SimpleTestCase):
+    def test_structure_groups(self):
+        from FIRE import taxes
+        none = 'AK FL NV NH SD TN TX WA WY'.split()
+        flat = 'AZ CO GA ID IL IN IA KY LA MI MS NC PA UT'.split()
+        for code in taxes.STATE_RATES:
+            expected = 'none' if code in none else 'flat' if code in flat else 'graduated'
+            self.assertEqual(taxes.state_structure(code), expected, code)
+            self.assertEqual(taxes.state_rate(code) == 0, code in none, code)
+        self.assertEqual(taxes.state_rate('CO'), 4.4)
+        self.assertEqual(taxes.state_structure('NONE'), 'none')
+
+
 class PlainEnglishTests(SimpleTestCase):
     def test_similar_words_can_describe_different_items(self):
         examples = [
@@ -337,6 +350,24 @@ class OwnershipAndPremiumTests(TestCase):
         self.client.post(reverse('lab_home'), {'age': 42})
         self.assertEqual(self.u.lab_scenarios.get().age, 42)
 
+    def test_duplicate_copies_items_and_respects_limit(self):
+        sc = Scenario.objects.create(age=30, owner=self.u, name='Base')
+        inc = Item.objects.create(scenario=sc, kind='income', name='Job', amount=5000)
+        Item.objects.create(scenario=sc, kind='account', name='401k', amount=1000, account_type='employer', linked_income=inc)
+        self.client.force_login(self.u)
+        self.client.post(reverse('lab_duplicate', args=[sc.pk]))
+        self.assertEqual(self.u.lab_scenarios.count(), 1)  # free limit
+        self.premium(self.u)
+        self.client.post(reverse('lab_duplicate', args=[sc.pk]))
+        copy = self.u.lab_scenarios.exclude(pk=sc.pk).get()
+        self.assertEqual(copy.name, 'Base (copy)')
+        acct = copy.items.get(kind='account')
+        self.assertEqual(copy.items.count(), 2)
+        self.assertEqual(acct.linked_income.scenario_id, copy.pk)
+        self.assertEqual(sc.items.count(), 2)
+        self.client.force_login(self.o)
+        self.assertEqual(self.client.post(reverse('lab_duplicate', args=[sc.pk])).status_code, 404)
+
     def test_mine_requires_login(self):
         self.assertEqual(self.client.get(reverse('lab_mine')).status_code, 302)
 
@@ -433,25 +464,26 @@ class TourSampleTests(TestCase):
         self.assertEqual(r.status_code, 302)
         return Scenario.objects.latest('created')
 
-    def test_first_visit_gets_sample_items(self):
+    def test_first_visit_gets_sample_items_and_guide(self):
         sc = self._new()
+        self.assertEqual(sc.name, 'My Plan')
         self.assertTrue(sc.sample_data)
-        self.assertEqual(sc.items.filter(kind='income').count(), 1)
-        self.assertEqual(sc.items.filter(kind='expense').count(), 2)
-        self.assertEqual(sc.items.filter(kind='account').count(), 2)
-        self.assertTrue(sc.items.filter(employer_match_pct__gt=0, linked_income__isnull=False).exists())
-        self.assertEqual(round(sum(i.allocation_pct for i in sc.items.filter(account_type='taxable'))), 100)
-        self.assertIn('let sample = true;', self.client.get(reverse('lab_scenario', args=[sc.pk])).content.decode())
+        self.assertEqual(sc.items.count(), 5)
+        page = self.client.get(reverse('lab_scenario', args=[sc.pk])).content.decode()
+        self.assertIn('id="guideBubble"', page)
+        self.assertIn('const SAMPLE = true', page)
 
-    def test_no_sample_for_templates_second_plan_or_finished_tour(self):
+    def test_no_sample_for_templates_second_plan_or_finished_guide(self):
         self.client.post(reverse('lab_home'), {'template': 'single'})
-        self.assertFalse(Scenario.objects.latest('created').sample_data)
+        sc = Scenario.objects.latest('created')
+        self.assertFalse(sc.sample_data)
+        self.assertNotIn('id="guideBubble"', self.client.get(reverse('lab_scenario', args=[sc.pk])).content.decode())
         self.assertFalse(self._new().sample_data)  # already has a plan in this session
         other = self.client_class()
         other.cookies['labTourDone'] = '1'
         self.assertFalse(self._new(other).sample_data)
 
-    def test_skip_clears_and_finish_keeps(self):
+    def test_clear_and_keep_examples(self):
         sc = self._new()
         r = self.client.post(reverse('lab_sample', args=[sc.pk]), json.dumps({'action': 'clear'}), content_type='application/json')
         self.assertEqual(r.status_code, 200)

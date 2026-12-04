@@ -11,6 +11,7 @@ urlpatterns = [
     path('from-plan/<uuid:plan_id>/', views.from_plan, name='lab_from_plan'),
     path('<uuid:pk>/rename/', views.rename, name='lab_rename'),
     path('<uuid:pk>/remove/', views.remove, name='lab_remove'),
+    path('<uuid:pk>/duplicate/', views.duplicate, name='lab_duplicate'),
     path('<uuid:pk>/export.csv', views.export_csv, name='lab_export_csv'),
     path('<uuid:pk>/export.pdf', views.export_pdf, name='lab_export_pdf'),
     path('<uuid:pk>/item/', views.save_item, name='lab_item_add'),
@@ -19,5 +20,5 @@ urlpatterns = [
     path('<uuid:pk>/item/<int:item_pk>/delete/', views.delete_item, name='lab_item_delete'),
     path('<uuid:pk>/settings/', views.settings_view, name='lab_settings'),
     path('<uuid:pk>/allocate/', views.allocate, name='lab_allocate'),
-    path('<uuid:pk>/sample/', views.end_sample, name='lab_sample'),
+        path('<uuid:pk>/sample/', views.end_sample, name='lab_sample'),
 ]

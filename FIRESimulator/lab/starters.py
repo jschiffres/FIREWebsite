@@ -77,8 +77,8 @@ STARTERS = {
 
 TOUR_SAMPLE = [
     _inc('Sample salary', 75000, end_mode='fi'),
-    _exp('Sample bills', 2000), _exp('Sample cost of living', 1800),
-    _acct('Sample 401k', 50000, 'employer', 'pretax', savings_level='match', employer_match_pct=4, link='Sample salary'),
+    _exp('Sample bills', 1750), _exp('Sample cost of living', 1800),
+    _acct('Sample 401k', 75000, 'employer', 'pretax', savings_level='match', employer_match_pct=4, link='Sample salary'),
     _acct('Sample brokerage', 75000, 'taxable', allocation_pct=100),
 ]
 
@@ -106,7 +106,7 @@ def add_items(sc, specs):
 
 
 def create_tour_sample(age, owner=None):
-    """A new plan pre-filled with example items so the tour has something to point at."""
+    """A new plan pre-filled with example items so the guide has something to point at."""
     sc = Scenario.objects.create(age=age, owner=owner, sample_data=True)
     add_items(sc, TOUR_SAMPLE)
     return sc

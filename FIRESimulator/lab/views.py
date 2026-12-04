@@ -7,6 +7,7 @@ from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ValidationError
+from django.db import transaction
 from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
@@ -231,20 +232,21 @@ def scenario(request, pk):
     others = user.is_authenticated and Scenario.objects.filter(owner=user).exclude(pk=sc.pk).exists()
     return render(request, 'lab/scenario.html', {
         'sc': sc, 'state': state(sc, premium), 'states': taxes.state_choices(),
+                'state_rates': {code: {'name': name, 'rate': rate, 'structure': taxes.state_structure(code)} for code, (name, rate) in taxes.STATE_RATES.items()},
         'detail_tabs': [('income', 'Incomes'), ('expense', 'Expenses'), ('account', 'Accounts')],
         'account_percentiles': simulation.ACCOUNT_PERCENTILES,
         'frequencies': [f for f in Item.FREQUENCIES if f[0] != 'once'], 'account_types': Item.ACCOUNT_TYPES,
         'contribution_types': [c for c in Item.CONTRIBUTION_TYPES if c[0] != 'none'],
         'premium': premium, 'mine': user.is_authenticated and sc.owner_id == user.id,
         'limit': scenario_limit(user) if user.is_authenticated else None,
-        'show_tour': not others and (sc.sample_data or not sc.items.exists()), 'sample': sc.sample_data,
+        'guide': not others and (sc.sample_data or not sc.items.exists()), 'sample': sc.sample_data,
     })
 
 
 @lab_only
 @require_POST
 def end_sample(request, pk):
-    """End the tour's example data: 'clear' removes the example items, anything else keeps them as the user's own."""
+    """End the guide's example data: 'clear' removes the example items, anything else keeps them as the user's own."""
     sc = get_scenario(request, pk)
     if sc.sample_data:
         if _body(request).get('action') == 'clear':
@@ -269,6 +271,35 @@ def rename(request, pk):
     if name:
         sc.name = name
         sc.save(update_fields=['name'])
+    return redirect('userplans')
+
+
+@lab_only
+@login_required
+@require_POST
+def duplicate(request, pk):
+    sc = get_scenario(request, pk)
+    if sc.owner_id != request.user.id:
+        raise Http404
+    if request.user.lab_scenarios.count() >= scenario_limit(request.user):
+        messages.error(request, 'You have used all of your life plans. Delete one'
+                       f'{"" if user_is_premium(request.user) else " or upgrade to Premium"} to make a copy.')
+        return redirect('userplans')
+    suffix = ' (copy)'
+    with transaction.atomic():
+        copy = Scenario.objects.create(
+            owner=sc.owner, name=sc.name[:60 - len(suffix)] + suffix, age=sc.age, plan_to_age=sc.plan_to_age,
+            filing_status=sc.filing_status, state=sc.state)
+        made = {}
+        for old in sc.items.all():
+            fields = {f.name: getattr(old, f.name) for f in Item._meta.concrete_fields
+                      if f.name not in ('id', 'scenario', 'linked_income', 'created')}
+            made[old.pk] = Item.objects.create(scenario=copy, **fields)
+        for old in sc.items.exclude(linked_income=None):
+            new = made[old.pk]
+            new.linked_income = made.get(old.linked_income_id)
+            new.save(update_fields=['linked_income'])
+    messages.success(request, f'Copied "{sc.name}".')
     return redirect('userplans')
 
 

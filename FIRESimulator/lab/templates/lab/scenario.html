@@ -2,73 +2,83 @@
 {% block title %}FI Planner Life Plan{% endblock %}
 {% block content %}
 <style>
-  .lab-item{border:1px solid #dfe6e4;border-left:6px solid;border-radius:.75rem;background:#fff;padding:.55rem .75rem;margin-bottom:.6rem;position:relative;box-shadow:0 .2rem .55rem rgba(29,55,52,.09)}
-  .lab-item.income{border-color:#285C53}.lab-item.expense{border-color:#EC652B}.lab-item.account{border-color:#4F378A}
+  .dashboard-layout{display:grid;align-items:start;gap:1rem}
+  @media(min-width:992px){
+    .dashboard-layout{grid-template-columns:17rem minmax(0,1fr)}
+    .dashboard-layout.rail-closed{grid-template-columns:3rem minmax(0,1fr)}
+    .rail-closed .rail-label{display:none}
+  }
+  .plan-rail{min-width:0;background:#fff;border:1px solid #e2e7e3;border-radius:12px;color:#285C53;overflow-wrap:anywhere}
+  .rail-header,.rail-section,#scName{padding:.75rem 1rem}
+  .rail-header{display:flex;align-items:center;justify-content:space-between;gap:.5rem}
+  .rail-closed .rail-header{padding:.35rem;justify-content:center}
+  .rail-label{font-size:.72rem;font-weight:700;letter-spacing:.07em;text-transform:uppercase;margin:0;color:#586b63}
+  #scName{color:#285C53;font-size:1.55rem;font-weight:700;line-height:1.2;padding-top:0;margin:0}
+  .rail-section{border-top:1px solid #e2e7e3}
+  .rail-section .rail-label{margin-bottom:.4rem}
+  .rail-action,.rail-add,.rail-toggle{border:0;background:transparent;color:#285C53;border-radius:6px;min-height:2.1rem}
+  .rail-action{display:flex;align-items:center;gap:.6rem;width:100%;text-align:left;padding:.35rem .45rem;font-weight:600}
+  a.rail-action{text-decoration:none}
+  .rail-action:hover,.rail-toggle:hover,.rail-add:hover{background:#edf4f0}
+  .rail-toggle,.rail-add{min-width:2.1rem;border:1px solid #dce5df}
+  .group-toggle .bi{font-size:.75rem}.group-toggle[aria-expanded=false] .bi{transform:rotate(-90deg)}
+  .item-list{padding-left:.6rem}
+  .lab-item{border-left:2px solid #dce5df;padding:.3rem .4rem;font-size:.88rem}
+  .lab-item strong{min-width:0}
+  .item-action,.panel-dismiss{display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;border:0;border-radius:.5rem;background:transparent;color:#53675f}
+  .item-action{width:2rem;height:2rem;font-size:.95rem}
+  .panel-dismiss{gap:.3rem;min-height:2rem;padding:.25rem .55rem;font-size:.875rem}
+  .item-action:hover,.panel-dismiss:hover{color:#285c53;background:#edf4f0}
+  .item-action:focus-visible,.panel-dismiss:focus-visible{outline:2px solid #285c53;outline-offset:1px}
+  #chartCol{min-width:0}
+  #actionWorkspace>*{scroll-margin-top:7rem}
   .lab-item .detail{display:none;font-size:.8rem;color:#555}
   .lab-item:hover .detail,.lab-item:focus-within .detail{display:block}
-  #kpis{--accent:#285C53;--tint:#e1f3ef}
-  #kpis > :nth-child(2){--accent:#925022;--tint:#fff0df}
-  #kpis > :nth-child(3){--accent:#4F378A;--tint:#efe9fa}
-  #kpis > :nth-child(4){--accent:#315773;--tint:#e9f2f8}
-  .lab-kpi{height:100%;border-top:4px solid var(--accent);border-radius:1rem;padding:clamp(.75rem,2vw,1.25rem);background:linear-gradient(125deg,#fff,var(--tint));box-shadow:0 .35rem 1rem rgba(29,70,64,.12)}
-  .lab-kpi .v{color:var(--accent);font-size:clamp(1.4rem,4vw,2rem);font-weight:700;overflow-wrap:anywhere}
-  .plan-dashboard{--surface-accent:#315773;--surface-tint:#edf4f8}
+  #headline{background:#285C53;border-color:#285C53;color:#fff}
+  #headline .card-title-ico{color:#fff}
+  #headline .hint{color:#c3d8d3}  #headline .age-gap{border-top-color:#7fa8a0}
+  #headline .life-stop{color:#fff}
+  #headline .life-stop b{background:#285C53;border-color:#fff;color:#fff}
+  #headline .life-stop[aria-pressed=true] b{background:#fff;color:#285C53}
+  .plan-dashboard{--surface-accent:#285C53}
+  .plan-dashboard .card-title-ico{color:#285C53;margin-right:.4rem}
   .life-track{display:flex;align-items:flex-start;overflow-x:auto;padding:.45rem .25rem}
   .life-track .age-gap{min-width:.5rem;border-top:3px solid #b2ccc7;margin-top:1rem}
   .life-stop{flex:none;max-width:9rem;background:none;border:0;padding:0 .15rem;color:#315773;font-weight:600;font-size:.8rem}
   .life-stop b{display:table;margin:auto auto .3rem;border:2px solid #285c53;border-radius:2rem;padding:.2rem .65rem;background:white;color:#285c53;font-size:.9rem}
   .life-stop[aria-pressed=true] b{background:#285c53;color:white}
-  .plan-dashboard .card-body{border:1px solid #d6e0e1;border-top:3px solid var(--surface-accent);border-radius:1rem;
-    background:linear-gradient(150deg,var(--surface-tint),#fff 13rem);box-shadow:0 .35rem 1rem rgba(29,55,52,.10);
+  .plan-dashboard .card-body{border:1px solid #e2e7e3;border-radius:12px;background:#fff;box-shadow:none;
     padding:clamp(.875rem,2vw,1.4rem);min-width:0}
-  #income-panel{--surface-accent:#285C53;--surface-tint:#edf6f3}
-  #expense-panel{--surface-accent:#A34718;--surface-tint:#fff2e9}
-  #account-panel,#allocCard{--surface-accent:#4F378A;--surface-tint:#f3eefb}
-  #allocCard{border-left:4px solid var(--surface-accent)}
-  .alloc-toggle{display:inline-flex;align-items:center;gap:.35rem;border:1px solid var(--surface-accent);color:var(--surface-accent);background:#fff;border-radius:999px;padding:.2rem .75rem;font-size:.8rem;font-weight:600;line-height:1.4}
-  .alloc-toggle:hover,.alloc-toggle:focus-visible{background:var(--surface-accent);color:#fff}
-  .alloc-toggle svg{transition:transform .2s}
-  .alloc-toggle.collapsed svg{transform:rotate(180deg)}
   .plan-dashboard .card-body h6{color:var(--surface-accent);font-weight:650}
   .plan-dashboard .chart-box{border:1px solid #e1e7e7;border-radius:.65rem;background:#fff}
   #itemForm{--surface-accent:var(--kc,#315773)}
-  #chartTabs{--tab-color:#315773;gap:.35rem}
-  #income-tab{--tab-color:#285C53}
-  #expense-tab{--tab-color:#A34718}
-  #account-tab{--tab-color:#4F378A}
-  #chartTabs .nav-link{color:var(--tab-color);border:1px solid currentColor}
-  #chartTabs .nav-link.active{background:var(--tab-color);border-color:var(--tab-color);color:white;font-weight:600}
+  #chartTabs{gap:.25rem;border-bottom:1px solid #d9ded9;padding-left:.25rem}
+  #chartTabs .nav-link{color:#5d6b66;background:#eef1ee;border:1px solid #d9ded9;border-bottom:0;border-radius:10px 10px 0 0;margin-bottom:-1px;padding:.45rem 1rem}
+  #chartTabs .nav-link:hover{background:#e4e9e5;color:#285C53}
+  #chartTabs .nav-link.active{background:#fff;color:#285C53;font-weight:600;border-color:#d9ded9;box-shadow:inset 0 3px 0 #285C53}
   .grp{display:none}
   #itemForm .form-sec{font-size:.72rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--kc,#315773);border-bottom:1px solid color-mix(in srgb,var(--kc,#315773) 30%,transparent);padding-bottom:.2rem;margin-top:1rem}
   #itemForm .form-sec.first{margin-top:.25rem}
-  #itemForm{border-left:8px solid var(--kc,#999);background:color-mix(in srgb,var(--kc,#999) 6%,#fff)}
+  #itemForm{border-left:4px solid var(--kc,#999);background:#fff}
   #itemForm.kind-income{--kc:#285C53}#itemForm.kind-expense{--kc:#EC652B}#itemForm.kind-account{--kc:#4F378A}
-  #lifeForm{--event-accent:#315773;border-left:8px solid var(--event-accent);background:#f2f6f9}
+  #settings,#allocCard,#taxCard{border-left:4px solid #000;background:#fff}
+  .tax-note{display:flex;align-items:baseline;gap:.5rem;padding:.6rem .75rem;border:1px solid #d9e1dc;border-radius:10px;background:#f7f8f5;font-size:.9rem}
+  .tax-note strong{color:#285C53;font-size:1.05rem}
+  #lifeForm{--event-accent:#315773;border-left:4px solid var(--event-accent);background:#fff}
   #lifeForm h5{color:var(--event-accent)}
   #lifeForm .btn-action-filled{background:var(--event-accent);border-color:var(--event-accent)}
-  .plan-modal .modal-content{border:0;border-radius:1rem;overflow:hidden;box-shadow:0 1rem 3rem rgba(15,31,28,.2)}
-  .plan-modal .modal-header{background:linear-gradient(110deg,#1d4640,#285C53 55%,#4F378A);color:white}
-  #nlModal .entry-example{background:#edf6f3;border-left:3px solid #285C53;border-radius:.4rem;padding:.75rem 1rem}
+  .plan-modal .modal-content{border:1px solid #e2e7e3;border-radius:12px;overflow:hidden;box-shadow:none}
+  .plan-modal .modal-header{background:#285C53;color:white}
+  #wordsPanel .entry-example{background:#edf6f3;border-left:3px solid #285C53;border-radius:.4rem;padding:.75rem 1rem}
   .plan-modal .modal-footer{background:#f7f6fa}
   #itemForm h5{color:var(--kc)}
   #itemForm .btn-action-filled{background:var(--kc);border-color:var(--kc)}
   .tip{display:inline-block;width:1.1rem;height:1.1rem;line-height:1.1rem;text-align:center;border-radius:50%;background:#e4e4e4;color:#555;font-size:.7rem;font-weight:700;cursor:help;margin-left:.15rem}
   .chart-box{position:relative;height:360px}
-  .caret-ico{display:inline-block;transition:transform .2s}
-  #settingsBtn[aria-expanded=true] .caret-ico{transform:rotate(180deg)}
   #logicModal h6{font-weight:700;color:#285C53}
   #logicModal p + h6{border-top:1px solid #dce8e4;padding-top:1rem;margin-top:1rem}
 </style>
 <div class="container-fluid plan-dashboard py-3" style="max-width:1300px">
-  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-    <div><strong id="scName">{{ sc.name }}</strong></div>
-    <div class="d-flex flex-wrap gap-2" id="exportBar">
-      <button class="btn btn-sm btn-outline-secondary" id="settingsBtn" type="button" data-bs-toggle="collapse" data-bs-target="#settings" aria-expanded="false" aria-controls="settings">Settings <span class="caret-ico" aria-hidden="true">&#9662;</span></button>
-      <a class="btn btn-sm btn-outline-secondary" href="{% url 'lab_export_csv' sc.pk %}"{% if not premium %} title="Premium feature"{% endif %}>{% if not premium %}&#128274; {% endif %}CSV</a>
-      <a class="btn btn-sm btn-outline-secondary" href="{% url 'lab_export_pdf' sc.pk %}"{% if not premium %} title="Premium feature"{% endif %}>{% if not premium %}&#128274; {% endif %}PDF</a>
-      <button class="btn btn-sm btn-outline-secondary" id="tourBtn" type="button">Take the tour</button>
-      <button class="btn btn-sm btn-outline-secondary" id="logicBtn" type="button" data-bs-toggle="modal" data-bs-target="#logicModal">FAQ / Logic</button>    </div>
-  </div>
   {% if not user.is_authenticated %}
   <div class="alert alert-info py-2 small">This life plan is only saved in this browser link. <a href="{% url 'signupuser' %}">Sign up free</a> or <a href="{% url 'loginuser' %}">log in</a> to keep it on your account (free accounts keep {{ free_plan_limit }} life plan{{ free_plan_limit|pluralize }}).</div>
   {% elif not mine %}
@@ -107,47 +117,78 @@
       </div>
       <div class="modal-footer"><button type="button" class="btn btn-action-empty" data-bs-dismiss="modal">Close</button></div>
     </div></div>
-  </div>  <div id="settings" class="collapse mb-3">
-    <div class="row g-2 align-items-end">
-      {% if mine %}<div class="col-12 col-md-3"><label class="form-label small">Plan name</label><input id="s_name" maxlength="60" class="form-control" value="{{ sc.name }}"></div>{% endif %}
-      <div class="col-6 col-md-1"><label class="form-label small">Your age</label><input id="s_age" type="number" class="form-control" value="{{ sc.age }}"></div>
-      <div class="col-6 col-md-2"><label class="form-label small">Plan to age</label><input id="s_plan" type="number" class="form-control" value="{{ sc.plan_to_age }}"></div>
-      <div class="col-6 col-md-2"><label class="form-label small">Filing status</label>
-        <select id="s_status" class="form-select"><option value="single">Single</option><option value="married">Married (joint)</option></select></div>
-      <div class="col-6 col-md-2"><label class="form-label small">State</label>
-        <select id="s_state" class="form-select">{% for code, name in states %}<option value="{{ code }}" title="{{ name }}">{% if code == 'NONE' %}None{% else %}{{ code }}{% endif %}</option>{% endfor %}</select></div>
-      <div class="col-12 col-md-2"><button id="s_save" class="btn btn-action-filled w-100">Update</button></div>
-    </div>
-    <div id="s_err" class="text-danger small mt-1"></div>
   </div>
-
-  <div class="row g-3 mb-3" id="kpis">
-    <div class="col-6 col-md-3"><div class="lab-kpi"><div class="small text-muted">Current net worth</div><div class="v" id="k_nw">$0</div></div></div>
-    <div class="col-6 col-md-3"><div class="lab-kpi"><div class="small text-muted">4% rule age <span class="tip" data-bs-toggle="tooltip" title="The first age your median net worth reaches the Magic Number: 25 times your yearly spending.">?</span></div><div class="v" id="k_coast">&mdash;</div></div></div>
-    <div class="col-6 col-md-3"><div class="lab-kpi"><div class="small text-muted">FI age <span class="tip" data-bs-toggle="tooltip" title="The earliest age you can stop working and have your money last to your plan age in at least 85% of 1,000 simulated markets.">?</span></div><div class="v" id="k_fi">Never</div></div></div>
-    <div class="col-6 col-md-3"><div class="lab-kpi"><div class="small text-muted">Chance plan holds to <span id="k_plan"></span> <span class="tip" data-bs-toggle="tooltip" title="Out of 1,000 simulated markets, the share where your money lasts to your plan age. See FAQ / Logic for how it works.">?</span></div><div class="v" id="k_succ">&mdash;</div></div></div>
-  </div>
+  <div class="dashboard-layout" id="dashboardLayout">
+    {% include "lab/_plan_sidebar.html" %}
+    <div id="chartCol">
   <section id="headline" class="card card-body mb-3" aria-labelledby="timelineTitle">
-    <h2 class="h5 mb-1" id="timelineTitle">Your life timeline</h2>
-    <p class="small text-muted mb-1">Hover, tap or focus an age to explore your milestones.</p>
+    <h2 class="h5 mb-1" id="timelineTitle"><i class="bi bi-signpost-split card-title-ico" aria-hidden="true"></i>Your life timeline</h2>
+    <p class="small mb-1 hint">Hover, tap or focus an age to explore your milestones.</p>
     <div id="lifeTrack" class="life-track"></div>
     <p id="lifeDetail" class="mb-1" aria-live="polite"></p>
-    <p id="lifeNotes" class="small text-muted mb-0"></p>
+    <p id="lifeNotes" class="small mb-0 hint"></p>
   </section>
 
-  <div class="d-flex flex-wrap gap-2 mb-3" id="addBar">
-    <button class="btn btn-action-filled" data-add="income">+ Income</button>
-    <button class="btn btn-action-filled" data-add="expense">+ Expense</button>
-    <button class="btn btn-action-filled" data-add="account">+ Account</button>
-    <button class="btn btn-action-filled" type="button" id="lifeBtn">+ Life event</button>
-    <button class="btn btn-action-empty" type="button" id="nlBtn"><i class="bi bi-stars" aria-hidden="true"></i> Plan in Words</button>
+  <div id="actionWorkspace">
+  <section id="allocCard" class="card card-body mb-3" aria-labelledby="allocTitle" style="display:none">
+    <div class="d-flex align-items-center justify-content-between gap-2">
+      <h2 class="h5 mb-0"       id="allocTitle">Savings preferences</h2>
+            <button class="panel-dismiss" type="button" aria-label="Close savings preferences"><i class="bi bi-x" aria-hidden="true"></i>Close</button>
+    </div>
+    <p class="small text-muted my-2" id="allocHint"></p>
+    <div id="allocBody">
+      <div id="allocAdv" class="mb-3">
+        <strong class="small">1. Tax-advantaged accounts</strong>
+        <p class="small text-muted mb-1">Priority 1. Drag accounts to reorder: savings fill the top account first (up to its contribution limit), then flow to the next one.</p>
+        <div id="advList"></div>
+      </div>
+      <div id="allocTax" class="mb-3">
+        <strong class="small">2. Taxable accounts</strong>
+        <p class="small text-muted mb-1">Priority 2. Whatever is left after the tax-advantaged accounts is split across these accounts. Adjusting one share keeps the total at 100%.</p>
+        <div id="taxList"></div>
+      </div>
+      <div id="allocDorm">
+        <strong class="small">3. Dormant accounts</strong>
+        <p class="small text-muted mb-1">Not prioritized. These grow with market returns but receive no new savings.</p>
+        <div id="dormList" class="small"></div>
+      </div>
+    </div>
+  </section>
+  <div id="settings" class="card card-body mb-3" style="display:none">
+    <div class="d-flex align-items-center justify-content-between gap-2 mb-2">
+      <h2 class="h5 mb-0">Plan settings</h2>
+      <button class="panel-dismiss" type="button" aria-label="Close plan settings"><i class="bi bi-x" aria-hidden="true"></i>Close</button>
+    </div>
+    <div class="row g-2 align-items-end">
+      {% if mine %}<div class="col-12 col-md-4"><label for="s_name" class="form-label small">Plan name</label><input id="s_name" maxlength="60" class="form-control" value="{{ sc.name }}"></div>{% endif %}
+      <div class="col-6 col-md-2"><label for="s_age" class="form-label small">Your age</label><input id="s_age" type="number" class="form-control" value="{{ sc.age }}"></div>
+      <div class="col-6 col-md-2"><label for="s_plan" class="form-label small">Plan to age</label><input id="s_plan" type="number" class="form-control" value="{{ sc.plan_to_age }}"></div>
+    </div>
+    <button id="s_save" class="btn btn-action-filled mt-2">Update</button>
+    <div id="s_err" class="text-danger small mt-1"></div>
   </div>
+  <section id="taxCard" class="card card-body mb-3" aria-labelledby="taxTitle" style="display:none">
+    <div class="d-flex align-items-center justify-content-between gap-2 mb-1">
+      <h2 class="h5 mb-0" id="taxTitle">Tax preferences</h2>
+      <button class="panel-dismiss" type="button" aria-label="Close tax preferences"><i class="bi bi-x" aria-hidden="true"></i>Close</button>
+    </div>
+    <p class="small text-muted mb-3">Your filing status and state shape the income tax estimated in every year of your plan.</p>
+    <div class="row g-3">
+      <div class="col-12 col-md-6"><label for="s_status" class="form-label small fw-semibold">Filing status</label>
+        <select id="s_status" class="form-select"><option value="single">Single</option><option value="married">Married filing jointly</option></select></div>
+      <div class="col-12 col-md-6"><label for="s_state" class="form-label small fw-semibold">State</label>
+        <select id="s_state" class="form-select" aria-describedby="stateTax">{% for code, name in states %}<option value="{{ code }}">{% if code == 'NONE' %}Select a state{% else %}{{ name }}{% endif %}</option>{% endfor %}</select></div>
+    </div>
+    <div id="stateTax" class="tax-note mt-3" role="status" aria-live="polite"></div>
+    <div class="d-flex flex-wrap align-items-center gap-2 mt-3">
+      <button id="t_save" class="btn btn-action-filled" type="button">Update</button>
+      <span id="t_err" class="text-danger small"></span>
+    </div>
+  </section>
   <div id="capMsg" class="alert alert-warning py-2 small" role="alert" style="display:none"></div>
 
-  <div class="modal fade plan-modal" id="nlModal" tabindex="-1" aria-labelledby="nlTitle" aria-hidden="true">
-    <div class="modal-dialog modal-lg modal-dialog-scrollable"><div class="modal-content">
-      <div class="modal-header"><h5 class="modal-title" id="nlTitle"><i class="bi bi-stars" aria-hidden="true"></i> Plan in Words</h5><button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button></div>
-      <div class="modal-body">
+  <section class="card card-body mb-3" id="wordsPanel" aria-labelledby="nlTitle" style="display:none">
+      <h2 class="h5" id="nlTitle"><i class="bi bi-stars" aria-hidden="true"></i> Plan in Words</h2>
         <p class="small text-muted mb-2">Describe what comes in, what goes out, or what an account holds today. For a one-time event, include your age when it happens. You'll review the items before adding them.</p>
         <p class="entry-example small mb-3"><strong>Try a description like this:</strong><br>I earn $75k a year with an 8% bonus. Rent is $1,800 a month. My 401(k) balance is $85k. At age 45, I'll spend $30k on a wedding.</p>
         {% if not premium %}<p class="small mb-2"><span class="badge text-bg-warning">Free</span> <span id="nlLeft"></span> <a href="{% url 'myaccount' %}#premium">Premium is unlimited.</a></p>{% endif %}
@@ -155,24 +196,12 @@
         <textarea id="nlText" class="form-control" rows="4" maxlength="2000" placeholder="I earn $75k a year and pay $1,800 a month in rent..."></textarea>
         <div id="nlMsg" class="small mt-2" role="status"></div>
         <div id="nlPreview" class="mt-3"></div>
-      </div>
-      <div class="modal-footer">
-        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+      <div class="d-flex flex-wrap gap-2 mt-3">
+        <button type="button" class="panel-dismiss" id="nlCancel">Cancel</button>
         <button type="button" class="btn btn-action-empty" id="nlParse">Review items</button>
         <button type="button" class="btn btn-action-filled" id="nlAdd" style="display:none">Add to my plan</button>
       </div>
-    </div></div>
-  </div>
-
-  <div class="d-flex justify-content-between align-items-center mb-2">
-    <h6 class="text-muted mb-0">Your plan</h6>
-    <button type="button" class="btn btn-sm btn-outline-secondary" id="planToggle" aria-controls="planCol" aria-expanded="true">&laquo; Hide plan items</button>
-  </div>
-  <div class="row g-3">
-    <div class="col-lg-3 order-lg-1" id="planCol">
-      <div id="sidebar"><p class="small text-muted">Nothing yet.</p></div>
-    </div>
-    <div class="col-lg-9 order-lg-2" id="chartCol">
+  </section>
       <form id="lifeForm" class="card card-body mb-3" style="display:none" novalidate>
         <h5 id="lifeTitle">Add a life event</h5>
         <p class="small text-muted mb-2">A big one-time income or expense in a single year, such as buying a home, paying for college or receiving an inheritance.</p>
@@ -188,7 +217,7 @@
         <div id="lifeErr" class="text-danger small mt-2"></div>
         <div class="d-flex gap-2 mt-3">
           <button type="submit" class="btn btn-action-filled">Save</button>
-          <button type="button" id="lifeDiscard" class="btn btn-action-empty">Discard</button>
+          <button type="button" id="lifeDiscard" class="panel-dismiss">Discard</button>
           <button type="button" id="lifeDel" class="btn btn-outline-danger ms-auto" style="display:none">Delete</button>
         </div>
       </form>      <form id="itemForm" class="card card-body mb-3" style="display:none" novalidate>
@@ -232,7 +261,7 @@
         <div id="formErr" class="text-danger small mt-2"></div>
         <div class="d-flex gap-2 mt-3">
           <button type="submit" class="btn btn-action-filled">Save</button>
-          <button type="button" id="discard" class="btn btn-action-empty">Discard</button>
+          <button type="button" id="discard" class="panel-dismiss">Discard</button>
           <button type="button" id="del" class="btn btn-outline-danger ms-auto" style="display:none">Delete</button>
         </div>
       </form>
@@ -240,37 +269,14 @@
       <div id="viewCard" class="card card-body mb-3" style="display:none">
         <div class="d-flex justify-content-between align-items-center mb-2">
           <h6 class="mb-0" id="viewTitle"></h6>
-          <button type="button" class="btn-close" id="viewClose" aria-label="Close"></button>
+          <button type="button" class="panel-dismiss" id="viewClose" aria-label="Close item chart"><i class="bi bi-x" aria-hidden="true"></i>Close</button>
         </div>
         <div id="viewLock" class="lock-note" style="display:none"></div>
         <div class="chart-box" style="height:260px"><canvas id="itemChart"></canvas></div>
         <p class="small text-muted mb-0 mt-2">Yearly amount by age, from now until the end of your plan.</p>
       </div>
 
-      <div id="allocCard" class="card card-body mb-3" style="display:none">
-        <div class="d-flex justify-content-between align-items-center">
-          <h6 class="mb-0">Savings allocation preferences</h6>
-          <button type="button" class="alloc-toggle" id="allocToggle" aria-expanded="true" aria-controls="allocBody"><span id="allocToggleText">Hide</span><svg width="12" height="12" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 10l5-5 5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-        </div>
-        <div id="allocBody" class="mt-2">
-        <p class="small text-muted mb-2" id="allocHint"></p>
-        <div id="allocAdv" class="mb-3">
-          <div class="fw-semibold small">1. Tax-advantaged accounts</div>
-          <div class="small text-muted mb-1">Drag to set priority. Savings fill the top account first, then the next.</div>
-          <div id="advList"></div>
-        </div>
-        <div id="allocTax" class="mb-3">
-          <div class="fw-semibold small">2. Taxable accounts</div>
-          <div class="small text-muted mb-1">Everything left after the accounts above is split across these accounts. The total is always 100%, so moving one slider adjusts the others. To hold cash, add a savings account.</div>
-          <div id="taxList"></div>
-        </div>
-        <div id="allocDorm">
-          <div class="fw-semibold small">3. Dormant accounts</div>
-          <div class="small text-muted mb-1">No savings go to these accounts. They only grow.</div>
-          <div id="dormList" class="small"></div>
-        </div>
-        </div>
-      </div>
+  </div>
 
       <div id="charts" style="display:none">
         <div id="chartTabs" class="nav nav-pills flex-wrap mb-3" role="tablist" aria-label="Plan charts">
@@ -283,7 +289,7 @@
         <div class="tab-pane active" id="overview-panel" role="tabpanel" aria-labelledby="overview-tab" tabindex="0">
         <div class="card card-body mb-3">
           <div class="d-flex justify-content-between align-items-center mb-2">
-            <h6 class="mb-0">Your financial timeline</h6>
+            <h6 class="mb-0"><i class="bi bi-graph-up card-title-ico" aria-hidden="true"></i>Your financial timeline</h6>
             <div class="form-check form-switch small"><input class="form-check-input" type="checkbox" id="real"><label class="form-check-label" for="real">Today's dollars</label></div>
           </div>
           <div class="chart-box"><canvas id="timeline"></canvas></div>
@@ -291,7 +297,7 @@
         </div>
         <div class="card card-body mb-3" id="whatIf">
           <div class="d-flex justify-content-between align-items-center mb-2">
-            <h6 class="mb-0">What if&hellip;?</h6>
+            <h6 class="mb-0"><i class="bi bi-sliders card-title-ico" aria-hidden="true"></i>What if&hellip;?</h6>
             <button type="button" class="btn btn-sm btn-link p-0" id="wiReset">Reset</button>
           </div>
           <div class="row g-3">
@@ -303,13 +309,13 @@
           <p class="small text-muted mb-0 mt-1">Move a slider to test a change without touching your plan. Results use 300 simulated markets and take a moment to update.</p>
         </div>
         <div class="card card-body mb-3">
-          <h6><label for="yearSlider">Cash flow at age <span id="sankeyAge"></span></label></h6>
+          <h6><label for="yearSlider"><i class="bi bi-diagram-3 card-title-ico" aria-hidden="true"></i>Cash flow at age <span id="sankeyAge"></span></label></h6>
           <input type="range" class="form-range" id="yearSlider" value="0" min="0" max="0" aria-describedby="sankeyNote">
           <div class="chart-box"><canvas id="sankey"></canvas></div>
           <p id="sankeyNote" class="small text-muted mb-0 mt-2">Flows show average dollar amounts for the selected year across simulations that funded the entire plan. If none did, all simulations are included. This is an average, not a percentile; the percentile buttons on the Accounts tab do not change this chart.</p>
         </div>
         <div class="card card-body mb-3">
-          <h6 class="mb-2">Income, spending, savings rate and tax rate</h6>
+          <h6 class="mb-2"><i class="bi bi-bar-chart-line card-title-ico" aria-hidden="true"></i>Income, spending, savings rate and tax rate</h6>
           <div class="chart-box"><canvas id="cashLines"></canvas></div>
           <p class="small text-muted mb-0 mt-2">Spending excludes taxes, which are shown separately. Savings rate is the share of income contributed to accounts. Tax rate is total modeled taxes (including payroll and withdrawal taxes) as a share of gross income plus account withdrawals, not your marginal tax bracket.</p>
         </div>
@@ -317,7 +323,7 @@
         {% for kind, label in detail_tabs %}
         <div class="tab-pane" id="{{ kind }}-panel" role="tabpanel" aria-labelledby="{{ kind }}-tab" tabindex="0">
           <div class="card card-body mb-3">
-            <h6>{% if kind == 'account' %}Your account balances over time{% else %}{{ label }} by year{% endif %}</h6>
+            <h6><i class="bi {% if kind == 'account' %}bi-bank{% elif kind == 'income' %}bi-cash-coin{% else %}bi-receipt{% endif %} card-title-ico" aria-hidden="true"></i>{% if kind == 'account' %}Your account balances over time{% else %}{{ label }} by year{% endif %}</h6>
             {% if premium %}
             {% if kind == 'account' %}
             <fieldset id="accountPercentile" class="mb-2">
@@ -363,6 +369,7 @@
   </div>
 </div>
 {{ state|json_script:"lab-state" }}
+{{ state_rates|json_script:"lab-state-rates" }}
 <div class="modal fade" id="delModal" data-bs-backdrop="delete" data-bs-keyboard="false" tabindex="-1" aria-label="Delete item?" aria-hidden="true">
   <div class="modal-dialog modal-dialog-centered">
     <div class="modal-content back-modal">
@@ -382,14 +389,20 @@
   const urls = {
     add: "{% url 'lab_item_add' sc.pk %}", edit: id => "{% url 'lab_item_add' sc.pk %}" + id + "/",
     del: id => "{% url 'lab_item_add' sc.pk %}" + id + "/delete/",
-    settings: "{% url 'lab_settings' sc.pk %}", allocate: "{% url 'lab_allocate' sc.pk %}", sample: "{% url 'lab_sample' sc.pk %}"};
+    settings: "{% url 'lab_settings' sc.pk %}", allocate: "{% url 'lab_allocate' sc.pk %}"};
   const csrf = "{{ csrf_token }}";
-  const PREMIUM = {{ premium|yesno:"true,false" }}, SHOW_TOUR = {{ show_tour|yesno:"true,false" }};
+  const PREMIUM = {{ premium|yesno:"true,false" }};
   const UPGRADE_URL = "{% if user.is_authenticated %}{% url 'myaccount' %}#premium{% else %}{% url 'signupuser' %}{% endif %}";
   document.querySelectorAll('.lock-note').forEach(n => n.innerHTML = `<div class="p-3 text-center rounded" style="background:#f4f1ec">&#128274; This is a Premium feature. <a href="${UPGRADE_URL}">${"{% if user.is_authenticated %}Upgrade to Premium{% else %}Sign up to upgrade{% endif %}"}</a> to unlock it.</div>`);
   const $ = s => document.querySelector(s);
   const money = n => (n < 0 ? '-$' : '$') + Math.abs(Math.round(n)).toLocaleString();
   const COLORS = {income:'#285C53', expense:'#EC652B', account:'#4F378A'};
+  const ICONS = {income:'bi-cash-coin', expense:'bi-receipt', account:'bi-bank'};
+  Chart.defaults.font.family = 'Inter, system-ui, sans-serif';
+  Chart.defaults.color = '#5d6b66';
+  Chart.defaults.scale.grid.color = '#eceeea';
+  Chart.defaults.scale.border.color = '#d9ded9';
+  Chart.defaults.elements.line.tension = 0;
   let S = JSON.parse($('#lab-state').textContent), editing = null, kind = null, tl = null, sk = null, cl = null;
 
   let pending = 0, savedTimer = null;
@@ -423,22 +436,34 @@
     return `${money(i.amount)} ${i.frequency}${when}`;
   }
   function renderSidebar(){
-    const el = $('#sidebar');
-    if (!S.items.length){ el.innerHTML = '<p class="small text-muted">Nothing yet.</p>'; return; }
-    el.innerHTML = '';
-    ['income','expense','account'].forEach(k => S.items.filter(i=>i.kind===k).forEach(i=>{
+    for (const k of Object.keys(ICONS)){
+      const el = $('#items-'+k);
+      el.replaceChildren();
+      if (!S.items.some(i=>i.kind===k)){
+        const note = document.createElement('p'); note.className = 'text-muted small mb-1';
+        note.textContent = 'No '+k+' items yet.'; el.appendChild(note);
+      }
+    }
+    S.items.forEach(i=>{
+      const k = i.kind;
       const d = document.createElement('div'); d.className = 'lab-item '+k; d.tabIndex = 0;
-      d.innerHTML = `<div class="d-flex justify-content-between"><strong></strong><span class="text-nowrap"><button class="btn btn-sm btn-link p-0 me-2 v" style="display:none" title="View" aria-label="View"><svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M16 8s-3-5.5-8-5.5S0 8 0 8s3 5.5 8 5.5S16 8 16 8M1.17 8a13 13 0 0 1 1.66-2.04C4.12 4.67 5.88 3.5 8 3.5s3.88 1.17 5.17 2.46A13 13 0 0 1 14.83 8a13 13 0 0 1-1.66 2.04C11.88 11.33 10.12 12.5 8 12.5s-3.88-1.17-5.17-2.46A13 13 0 0 1 1.17 8"/><path d="M8 5.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5M4.5 8a3.5 3.5 0 1 1 7 0 3.5 3.5 0 0 1-7 0"/></svg></button><button class="btn btn-sm btn-link p-0 e" title="Edit" aria-label="Edit"><svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M12.146.146a.5.5 0 0 1 .708 0l3 3a.5.5 0 0 1 0 .708l-10 10a.5.5 0 0 1-.168.11l-5 2a.5.5 0 0 1-.65-.65l2-5a.5.5 0 0 1 .11-.168zM11.207 2.5 13.5 4.793 14.793 3.5 12.5 1.207zm1.586 3L10.5 3.207 4 9.707V10h.5a.5.5 0 0 1 .5.5v.5h.5a.5.5 0 0 1 .5.5v.5h.293zm-9.761 5.175-.106.106-1.528 3.821 3.821-1.528.106-.106A.5.5 0 0 1 5 12.5V12h-.5a.5.5 0 0 1-.5-.5V11h-.5a.5.5 0 0 1-.468-.325"/></svg></button></span></div><div class="detail">${describe(i)}</div>`;
+      d.innerHTML = `<div class="d-flex align-items-center justify-content-between gap-1"><strong></strong>
+        <span class="d-inline-flex"><button type="button" class="item-action v" title="View chart"><i class="bi bi-eye" aria-hidden="true"></i></button>
+        <button type="button" class="item-action e" title="Edit item"><i class="bi bi-pencil" aria-hidden="true"></i></button></span></div>
+        <div class="detail">${describe(i)}</div>`;
       d.querySelector('strong').textContent = i.name;
+      d.querySelector('strong').insertAdjacentHTML('afterbegin', `<i class="bi ${ICONS[k]} me-1" style="color:${COLORS[k]}" aria-hidden="true"></i>`);
       d.querySelector('.e').onclick = () => openForm(k, i);
-      const v = d.querySelector('.v'); v.style.display = 'inline'; v.onclick = () => viewItem(i);
-      el.appendChild(d);
-    }));
+      d.querySelector('.e').setAttribute('aria-label', 'Edit '+i.name);
+      const v = d.querySelector('.v'); v.onclick = () => viewItem(i);
+      v.setAttribute('aria-label', 'View '+i.name);
+      $('#items-'+k).appendChild(d);
+    });
   }
 
   function openForm(k, item){
     if (item && item.frequency==='once'){ openLife(item); return; }
-    $('#lifeForm').style.display = 'none';
+    closeWorkspace();
     kind = k; editing = item || null;
     const f = $('#itemForm'); f.reset(); $('#formErr').textContent = '';
     f.style.display = 'block';
@@ -512,8 +537,9 @@
     $('#viewCard').scrollIntoView({behavior:'smooth', block:'nearest'});
   }
   function viewItem(i){
+    closeWorkspace();
     const R = S.results, s = S.scenario, ages = [];
-    if (i.kind==='account'){ viewAccount(i); return; }
+    if (i.kind==='account'){ viewAccount(i); $('#viewClose').focus(); return; }
     $('#viewCard').querySelector('.chart-box').style.display=''; $('#viewLock').style.display='none';
     for (let a = s.age; a <= s.plan_to_age; a++) ages.push(a);
     const start = i.start_at_fi ? (R.fi_age ?? s.plan_to_age + 1) : Math.max(i.start_age ?? s.age, s.age);
@@ -530,12 +556,21 @@
       options:{responsive:true, maintainAspectRatio:false, plugins:{fiMarker:{age:R.fi_age}, legend:{display:false}, tooltip:{callbacks:{label:c=>money(c.parsed.y)+' / year'}}},
         scales:{y:{ticks:{callback:v=>money(v)}}, x:{ticks:{maxTicksLimit:14}}}}, plugins:[fiMarker]});
     $('#viewCard').scrollIntoView({behavior:'smooth', block:'nearest'});
+    $('#viewClose').focus({preventScroll:true});
   }
-  $('#viewClose').onclick = () => { $('#viewCard').style.display='none'; if (ic){ ic.destroy(); ic=null; } };
-  function closeForm(){ $('#itemForm').style.display='none'; $('#lifeForm').style.display='none'; editing=null; lifeEditing=null; }
+  function closeWorkspace(){
+    for (const panel of $('#actionWorkspace').children) panel.style.display='none';
+    if (ic){ ic.destroy(); ic=null; }
+    editing=null; lifeEditing=null;
+    $('#settingsBtn').setAttribute('aria-expanded','false');
+    $('#allocBtn').setAttribute('aria-expanded','false');
+    $('#taxBtn').setAttribute('aria-expanded','false');
+  }
+  $('#viewClose').onclick = closeWorkspace;
 
   function capReached(){ return S.item_cap != null && S.items.length >= S.item_cap; }
   function showCap(msg){
+    closeWorkspace();
     const m = $('#capMsg');
     m.textContent = msg + ' ';
     const a = document.createElement('a'); a.href = UPGRADE_URL; a.textContent = 'Upgrade to Premium'; m.appendChild(a);
@@ -562,6 +597,7 @@
     presetBox.appendChild(b);
   });
   function openLife(item){
+    closeWorkspace();
     lifeEditing = item || null;
     $('#capMsg').style.display = 'none';
     if (!item && capReached()){ showCap(itemCapMsg()); return; }
@@ -575,7 +611,6 @@
     $('#lifePresets').style.display = item ? 'none' : '';
     $('#lifeDel').style.display = item ? '' : 'none';
     syncLife();
-    $('#itemForm').style.display = 'none'; editing = null;
     const lf = $('#lifeForm'); lf.style.display = 'block'; lf.scrollIntoView({behavior:'smooth', block:'nearest'}); $('#le_name').focus();
   }
   $('#lifeBtn').onclick = () => openLife(null);
@@ -590,10 +625,10 @@
       taxed:k==='income' && $('#le_taxed').value==='1', payroll_taxed:false, tax_deferred:false};
     const r = await post(lifeEditing ? urls.edit(lifeEditing.id) : urls.add, body);
     if (!r.ok){ $('#lifeErr').textContent = r.data.error || Object.values(r.data.errors||{}).flat().join(' '); return; }
-    S = r.data; closeForm(); render();
+    S = r.data; closeWorkspace(); render();
     } finally { itemSaving = false; }
   };
-  $('#lifeDiscard').onclick = closeForm;
+  $('#lifeDiscard').onclick = closeWorkspace;
   $('#lifeDel').onclick = async () => {
     if (!lifeEditing) return;
     editing = lifeEditing; $('#delName').textContent = editing.name;
@@ -603,8 +638,9 @@
     $('#capMsg').style.display = 'none';
     if (S.nl_left === 0){ showCap('Free accounts can use plain English 2 times per life plan.'); return; }
     if (capReached()){ showCap(itemCapMsg()); return; }
-    bootstrap.Modal.getOrCreateInstance($('#nlModal')).show();
+    closeWorkspace(); $('#wordsPanel').style.display = 'block'; $('#nlText').focus();
   };
+  $('#nlCancel').onclick = () => { closeWorkspace(); $('#nlBtn').focus(); };
 
   let wiSeq = 0, wiTimer = null;
   const wiDefault = () => { const R = S.results; return R.fi_age != null ? R.fi_age : S.scenario.plan_to_age - 1; };
@@ -726,25 +762,30 @@
       const msg = $('#capMsg'); msg.style.display = 'block';
       msg.textContent = `Added ${r.data.added}. Not added: ${r.data.skipped.join(' ')}`;
     }
-    bootstrap.Modal.getOrCreateInstance($('#nlModal')).hide();
+    $('#wordsPanel').style.display = 'none'; $('#nlBtn').focus();
     $('#nlText').value = ''; $('#nlPreview').innerHTML = ''; $('#nlAdd').style.display = 'none'; $('#nlMsg').textContent = '';
     nlDrafts = [];
   };
-  $('#discard').onclick = closeForm;
+  $('#discard').onclick = closeWorkspace;
   ['end_mode','fixed_growth','account_type'].forEach(n => $('#itemForm')[n].addEventListener('change', syncToggles));
   $('#startMode').addEventListener('change', syncToggles);
   function setPlanCollapsed(c){
-    $('#planCol').classList.toggle('d-none', c);
-    $('#chartCol').classList.toggle('col-lg-9', !c);
-    $('#chartCol').classList.toggle('col-lg-12', c);
+    $('#planActions').hidden = c;
+    $('#dashboardLayout').classList.toggle('rail-closed', c);
     const b = $('#planToggle');
     b.setAttribute('aria-expanded', String(!c));
-    b.innerHTML = c ? 'Show plan items &raquo;' : '&laquo; Hide plan items';
-    try { localStorage.setItem('planCollapsed', c ? '1' : '0'); } catch (e) {}
-    setTimeout(() => window.dispatchEvent(new Event('resize')), 50);
+    b.title = c ? 'Show plan actions' : 'Hide plan actions';
+    b.setAttribute('aria-label', b.title);
+    $('#toggleText').textContent = c ? 'Show actions' : 'Hide actions';
   }
-  $('#planToggle').onclick = () => setPlanCollapsed(!$('#planCol').classList.contains('d-none'));
-  try { if (localStorage.getItem('planCollapsed') === '1') setPlanCollapsed(true); } catch (e) {}
+  $('#planToggle').onclick = e => {
+    setPlanCollapsed(!$('#planActions').hidden);
+    if (e.isTrusted){
+      try { localStorage.setItem('planCollapsed', $('#planActions').hidden ? '1' : '0'); } catch (e) {}
+    }
+  };
+  try { setPlanCollapsed(localStorage.getItem('planCollapsed') === '1' ||
+    (localStorage.getItem('planCollapsed') === null && matchMedia('(max-width:991px)').matches)); } catch (e) {}
   $('#itemForm').start_age.addEventListener('input', syncToggles);
   ['start_age','end_age'].forEach(n => $('#itemForm')[n].addEventListener('change', () => { syncToggles(); clampAge($('#itemForm')[n]); syncToggles();
     const f = $('#itemForm'); if (f.end_age.value!=='' && f.start_age.value!=='' && +f.end_age.value < +f.start_age.value) f.end_age.value = f.start_age.value; }));
@@ -770,9 +811,10 @@
       $('#formErr').textContent = r.data.error || Object.values(r.data.errors||{}).flat().join(' ');
       return;
     }
-    S = r.data; closeForm(); render();
+    S = r.data; const savedKind = kind, wasNew = !editing; closeWorkspace(); render();
+    if (wasNew) document.dispatchEvent(new CustomEvent('lab-item-saved', {detail: {kind: savedKind}}));
   }
-  $('#del').onclick = () => {
+      $('#del').onclick = () => {
     if (!editing) return;
     $('#delName').textContent = editing.name;
     bootstrap.Modal.getOrCreateInstance($('#delModal')).show();
@@ -780,29 +822,67 @@
   $('#delConfirm').onclick = async () => {
     bootstrap.Modal.getOrCreateInstance($('#delModal')).hide();
     if (!editing) return;
-    S = (await post(urls.del(editing.id))).data; closeForm(); render();
+    S = (await post(urls.del(editing.id))).data; closeWorkspace(); render();
   };
 
   function fillSettings(){
     const s = S.scenario;
     $('#s_age').value = s.age; $('#s_plan').value = s.plan_to_age;
-    $('#s_status').value = s.filing_status; $('#s_state').value = s.state;
+    $('#s_status').value = s.filing_status; $('#s_state').value = s.state; showStateTax();
     if ($('#s_name')) $('#s_name').value = s.name;
     $('#scName').textContent = s.name;
   }
+  const STATE_RATES = JSON.parse($('#lab-state-rates').textContent);
+  function showStateTax(){
+    const info = STATE_RATES[$('#s_state').value], box = $('#stateTax');
+    if (!info){ box.textContent = 'Select a state to see its income tax estimate.'; return; }
+    const strong = document.createElement('strong'), rows = [];
+    if (info.structure === 'none'){
+      strong.textContent = 'No income tax';
+      rows.push(info.name + ' does not tax wages or salaries.');
+    } else if (info.structure === 'flat'){
+      strong.textContent = info.rate + '% income tax';
+      rows.push(info.name + ' has a flat income tax rate: one rate applies to all taxable income.');
+    } else {
+      strong.textContent = '~' + info.rate + '% income tax';
+      rows.push(info.name + ' has a graduated-rate income tax: rates rise with income across brackets.');
+      rows.push('This is an estimated effective rate, roughly what most taxpayers pay on average given the state\u2019s tax brackets and standard deduction, not the top bracket rate.');
+    }
+    const body = document.createElement('div');
+    rows.forEach((t, i) => { const p = document.createElement('div'); p.className = i ? 'small text-muted mt-1' : 'small'; p.textContent = t; body.append(p); });
+    box.replaceChildren(strong, body);
+  }
+  $('#s_state').addEventListener('change', showStateTax);
+  for (const trigger of [$('#settingsBtn'), $('#allocBtn'), $('#taxBtn')]){
+    const panel = document.getElementById(trigger.getAttribute('aria-controls'));
+    const dismiss = panel.querySelector('.panel-dismiss');
+    trigger.onclick = () => {
+      const opening = trigger.getAttribute('aria-expanded') === 'false';
+      closeWorkspace();
+      if (!opening) return;
+      trigger.setAttribute('aria-expanded','true');
+      panel.style.display = 'block';
+      panel.scrollIntoView({block:'start'});
+      (trigger.id === 'settingsBtn' ? panel.querySelector('input') : dismiss).focus({preventScroll:true});
+    };
+    dismiss.onclick = () => {
+      closeWorkspace();
+      ($('#planActions').hidden ? $('#planToggle') : trigger).focus();
+    };
+  }
   $('#s_save').onclick = async () => {
-    const r = await post(urls.settings, {name: $('#s_name') ? $('#s_name').value : '', age:$('#s_age').value, plan_to_age:$('#s_plan').value, filing_status:$('#s_status').value, state:$('#s_state').value});
+    const r = await post(urls.settings, {name: $('#s_name') ? $('#s_name').value : '', age:$('#s_age').value,     plan_to_age:$('#s_plan').value});
     $('#s_err').textContent = r.ok ? '' : (r.data.error || 'Invalid settings.');
     if (r.ok){ S = r.data; render(); }
   };
+      $('#t_save').onclick = async () => {
+        const r = await post(urls.settings, {filing_status:$('#s_status').value, state:$('#s_state').value});
+        $('#t_err').textContent = r.ok ? '' : (r.data.error || 'Invalid tax preferences.');
+        if (r.ok){ S = r.data; render(); }
+      };
 
   function renderStats(){
     const R = S.results, s = S.scenario;
-    $('#k_nw').textContent = money(R.net_worth_now);
-    $('#k_plan').textContent = s.plan_to_age;
-    $('#k_fi').textContent = R.status==='empty' ? 'Never' : R.fi_age===null ? 'Never' : R.fi_age;
-    $('#k_coast').textContent = R.rule_age ?? '\u2014';
-    $('#k_succ').textContent = R.success_pct===null ? '\u2014' : R.success_pct + '%';
     renderLifeTimeline(s, R, S.items);
   }
 
@@ -855,12 +935,14 @@
 
   function renderAlloc(){
     const accts = S.items.filter(i => i.kind==='account');
-    const card = $('#allocCard');
-    if (!accts.length || !S.items.some(i=>i.kind==='income')){ card.style.display='none'; return; }
-    card.style.display='block';
+    $('#allocBody').hidden = !accts.length || !S.items.some(i=>i.kind==='income');
+    if ($('#allocBody').hidden){
+      $('#allocHint').textContent = 'Add an income and an account to allocate your savings.';
+      return;
+    }
     const R = S.results;
     $('#allocHint').textContent = R.surplus_now>0
-      ? `You have about ${money(R.surplus_now)} a year left after expenses and taxes; about ${money(R.unallocated_now)} of it is still unallocated.`
+      ? 'Each year, the money left after expenses and taxes is saved in this order: first into your tax-advantaged accounts (top to bottom, up to each account\u2019s limit), then the rest is split across your taxable accounts by the percentages below. Dormant accounts receive nothing.'
       : 'Right now your expenses and taxes use all your income, so there is nothing to allocate.';
     const adv = accts.filter(a=>a.section==='adv').sort((a,b)=>a.priority-b.priority||a.id-b.id);
     const tax = accts.filter(a=>a.section==='taxable'), dorm = accts.filter(a=>a.section==='dormant');
@@ -942,8 +1024,8 @@
       {type:'line', label:'10th percentile', data:m(R.p10), borderColor:'#285C5366', pointRadius:0, borderWidth:1, yAxisID:'y', order:2},
       {type:'line', label:'90th percentile', data:m(R.p90), borderColor:'#285C5366', pointRadius:0, borderWidth:1, fill:'-2', backgroundColor:'#285C5314', yAxisID:'y', order:2},
       {type:'line', label:'Magic number (4% rule)', data:m(R.magic), borderColor:'#4F378A', borderDash:[6,4], pointRadius:0, borderWidth:2, yAxisID:'y', order:1},
-      {type:'bar', label:'Saved', data:m(R.saved), backgroundColor:'#28A06E99', yAxisID:'y1', order:3},
-      {type:'bar', label:'Withdrawn', data:m(R.withdrawn), backgroundColor:'#EC652B99', yAxisID:'y1', order:3}]};
+      {type:'bar', label:'Saved', data:m(R.saved),       backgroundColor:'#28A06E', yAxisID:'y1', order:3},
+            {type:'bar', label:'Withdrawn', data:m(R.withdrawn), backgroundColor:'#EC652B', yAxisID:'y1', order:3}]};
     const opts = {responsive:true, maintainAspectRatio:false, interaction:{mode:'index', intersect:false},
       plugins:{fiMarker:{age:R.fi_age}, tooltip:{callbacks:{label:c=>c.dataset.label+': '+money(c.parsed.y)}}},
       scales:{y:{ticks:{callback:v=>money(v)}}, y1:{position:'right', grid:{drawOnChartArea:false}, ticks:{callback:v=>money(v)}},
@@ -1011,7 +1093,7 @@
     const pal = ['#4F378A','#285C53','#EC652B','#28A06E','#8E6BD1','#D4A017','#3C7DD9','#B5446E'];
     const data = {labels:R.ages.map(String), datasets:rows.map((row,n) => ({
       label:row.label, data:accounts ? row.runs[accountPercentile()].balances.slice(1).map((v,t)=>Math.round(v*($('#real').checked ? R.defl[t] : 1))) : row.values,
-      backgroundColor:pal[n%pal.length]+'CC', borderColor:pal[n%pal.length], borderWidth:1, pointRadius:0, fill:accounts}))};
+      backgroundColor:pal[n%pal.length], borderColor:'#fff', borderWidth:1, pointRadius:0, fill:accounts}))};
     const opts = {responsive:true, maintainAspectRatio:false, interaction:{mode:'index', intersect:false},
       plugins:{fiMarker:{age:R.fi_age}, legend:{position:'bottom'}, tooltip:{callbacks:{label:c=>c.dataset.label+': '+money(c.parsed.y)}}},
       scales:{y:{stacked:true, ticks:{callback:v=>money(v)}}, x:{stacked:true, title:{display:true,text:'Age'},ticks:{maxTicksLimit:12}}}};
@@ -1049,20 +1131,10 @@
   }
   $('#real').onchange = () => { if (S.results.status==='ok') renderTimeline(); };
   $('#yearSlider').oninput = () => renderSankey();
-  $('#allocToggle').onclick = () => {
-    const b = $('#allocBody'), hide = b.style.display !== 'none';
-    b.style.display = hide ? 'none' : 'block';
-    $('#allocToggleText').textContent = hide ? 'Show' : 'Hide';
-    $('#allocToggle').classList.toggle('collapsed', hide);
-    $('#allocToggle').setAttribute('aria-expanded', String(!hide));
-  };
   document.querySelectorAll('[data-bs-toggle="tooltip"]').forEach(el => new bootstrap.Tooltip(el, {container:'body'}));
-  document.addEventListener('lab-sample', async e => {
-    const r = await post(urls.sample, {action: e.detail});
-    if (r.ok){ S = r.data; closeForm(); render(); }
-  });
   render();
 })();
 </script>
 {% include "lab/_tour.html" %}
+{% if guide %}{% include "lab/_guide.html" %}{% endif %}
 {% endblock %}
