@@ -119,9 +119,14 @@
   .tr-row.total{font-weight:700;border-top:1px solid #d9d2c2;margin-top:.2rem;padding-top:.25rem}
   .tr-none{margin:0 0 .25rem 1rem;color:#8a948f;font-style:italic}
   #chartTabs{gap:.25rem;border-bottom:1px solid #d9ded9;padding-left:.25rem}
-  #chartTabs .nav-link{color:#5d6b66;background:#eef1ee;border:1px solid #d9ded9;border-bottom:0;border-radius:10px 10px 0 0;margin-bottom:-1px;padding:.45rem 1rem}
-  #chartTabs .nav-link:hover{background:#e4e9e5;color:#285C53}
-  #chartTabs .nav-link.active{background:#fff;color:#285C53;font-weight:600;border-color:#d9ded9;box-shadow:inset 0 3px 0 #285C53}
+  #chartTabs{position:relative;gap:6px;padding-bottom:8px;border-bottom:1px solid #e4e8e4}
+  #chartTabs .nav-link{position:relative;z-index:1;color:#5d6b66;background:transparent;border:0;border-radius:6px;padding:.4rem .75rem;font-size:.9rem;font-weight:500;white-space:nowrap;transition:color .3s}
+  #chartTabs .nav-link:hover,#chartTabs .nav-link:focus-visible{color:#1f2d29}
+  #chartTabs .nav-link.active{background:transparent;color:#285C53;font-weight:600}
+  #chartTabs .tab-hover,#chartTabs .tab-line{position:absolute;pointer-events:none;transition:all .3s ease-out}
+  #chartTabs .tab-hover{background:rgba(40,92,83,.09);border-radius:6px;opacity:0;z-index:0}
+  #chartTabs .tab-line{height:2px;background:#285C53;z-index:1}
+  @media (prefers-reduced-motion:reduce){#chartTabs .tab-hover,#chartTabs .tab-line{transition:none}}
   .grp{display:none}
   #itemForm .form-sec{font-size:.72rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--kc,#315773);border-bottom:1px solid color-mix(in srgb,var(--kc,#315773) 30%,transparent);padding-bottom:.2rem;margin-top:1rem}
   #itemForm .form-sec.first{margin-top:.25rem}
@@ -176,15 +181,23 @@
         <h6>What does the Today's dollars switch do?</h6>
         <p>By default the timeline shows future (nominal) dollars, so balances grow with inflation and later years look bigger. Turn on Today's dollars to divide each year by cumulative inflation, so every amount is in the buying power of today's money. It changes how values are displayed, not the simulation, and your FI age is unchanged. Use it to judge whether a future balance will actually feel like enough.</p>
         <h6>What do the chart band and line show?</h6>
-        <p>The solid line is your plan at average returns: the same path the Cash Flow and Accounts tabs use. The shaded band runs from the 10th to the 90th percentile of 1,000 simulated markets, so 1 in 10 runs is worse than the bottom edge and 1 in 10 is better than the top edge. Average returns sit above the typical (median) simulated market because bad years hurt more than good years help; turn on Median market in the key to see it.</p>
+        <p>The solid line is your plan at average returns: the same path the Cash Flow and Accounts tabs use. The shaded band runs from the 10th to the 90th percentile of 1,000 simulated markets, so 1 in 10 runs is worse than the bottom edge and 1 in 10 is better than the top edge. Average returns sit above the typical (median) simulated market because bad years hurt more than good years help; turn on Monte Carlo median in the key to see it.</p>
         <h6>How are taxes calculated?</h6>
         <p>Taxes are estimated each year from your income: federal income tax with your filing status, FICA payroll tax, and a flat state estimate. Pre-tax contributions (401k, traditional IRA, HSA) lower taxable income and any refund is counted as extra savings. Tax brackets and limits grow with inflation.</p>
         <h6>How are savings allocated?</h6>
         <p>What is left after expenses and taxes goes to your accounts in priority order. Each account can take a share, contribute enough to get the employer match, or max out its yearly limit. An employer match is added on top and shown as its own source in the cash flow chart. If you have income but no taxable account, an automatic taxable brokerage account holds the rest.</p>
         <h6>How are withdrawals taken after you stop working?</h6>
-        <p>Spending not covered by other income comes from cash first, then taxable accounts, alternative assets, post-tax retirement (Roth), pre-tax retirement (401k, IRA) and finally the HSA. Taxable withdrawals assume a flat 7.5% effective capital gains rate. Pre-tax withdrawals are increased so that, after income tax, you still receive the amount needed.</p>
+        <p>Spending not covered by other income is drawn from accounts in the order you choose under Withdrawal preferences. The standard order is cash, taxable accounts, alternative assets, pre-tax retirement (401k, IRA), post-tax retirement (Roth) and finally the HSA. "Tax-deferred first" draws pre-tax accounts right after cash. Taxable withdrawals assume a flat 7.5% effective capital gains rate. Pre-tax withdrawals are taxed as ordinary income and increased so that, after tax, you still receive the amount needed. The Tax Analysis tab lists these withdrawals as taxable income.</p>
+        <h6>What are shortfall withdrawals before FI?</h6>
+        <p>If you are still working but your income does not cover your spending, the gap is drawn from your accounts. Withdrawal preferences has a separate order for those years (before your FI age) so you can protect retirement accounts early if you like.</p>
+        <h6>What are required minimum distributions (RMDs)?</h6>
+        <p>From age 73 or 75 (your choice in Withdrawal preferences), the IRS requires withdrawals from tax-deferred accounts, using its Uniform Lifetime Table. The planner takes them as ordinary taxable income. What you do not need for spending is reinvested in your first taxable account, shown as a contribution on the Accounts tab. You can turn RMDs off.</p>
+        <h6>How are returns and compounding applied?</h6>
+        <p>Every account has its own assumed yearly return, shown in the Yearly account activity table on the Accounts tab. Growth compounds once a year: contributions and withdrawals happen at the start of the year and growth is applied at the end. The solid plan line uses these average returns every year with no randomness, so the Overview, Cash Flow, Tax Analysis and Accounts tabs all match.</p>
+        <h6>What does the Lifetime breakdown show?</h6>
+        <p>On the Incomes and Expenses tabs, the lifetime card adds up each item across every year of your plan (in nominal dollars) and shows its share of the total.</p>
         <h6>Why does the cash flow chart show an age?</h6>
-        <p>It shows the year you pick, averaged across the simulations that kept funding your plan.</p>
+        <p>It shows the year you pick, using your plan's expected returns, so it matches the Accounts and Tax tabs. It is not a market-simulation average.</p>
         <h6>What is not modeled?</h6>
         <p>Random inflation, changing tax law, sequence-dependent spending changes, long-term care or other surprises, and detailed Social Security rules. Treat results as estimates, not financial advice.</p>
       </div>
@@ -210,8 +223,10 @@
         <p>Travel often costs more early in retirement, while other spending slows later. Split expenses into separate items with their own start and end ages. Use the growth rate to keep up with inflation.</p>
         <h6>Taxes and account types</h6>
         <p>Choose your filing status and state under Tax preferences, and mark each account's type (401k, Roth, HSA, taxable) correctly, since the types are taxed differently when you withdraw.</p>
+        <h6>Withdrawal preferences and RMDs</h6>
+        <p>Open Withdrawal preferences under Plan settings to choose which accounts fund spending before and after FI, and whether required minimum distributions are taken. Tax-deferred-first can lower later RMDs, while the standard order lets pre-tax accounts grow longer.</p>
         <h6>Test your assumptions</h6>
-        <p>Use the What if sliders on Overview to see how a different retirement age, lower returns or higher spending changes your outcome.</p>
+        <p>Use the What if sliders on Overview, or the Scenario Planning tab, to see how a different retirement age, lower returns or higher spending changes your outcome. Premium accounts can also set their own average return and volatility.</p>
       </div>
       <div class="modal-footer"><button type="button" class="btn btn-action-empty" data-bs-dismiss="modal">Close</button></div>
     </div></div>
@@ -432,7 +447,7 @@
           <h6><label for="yearSlider"><i class="bi bi-diagram-3 card-title-ico" aria-hidden="true"></i>Cash flow at age <span id="sankeyAge"></span></label></h6>
           <input type="range" class="form-range" id="yearSlider" value="0" min="0" max="0" aria-describedby="sankeyNote">
           <div class="chart-box"><canvas id="sankey"></canvas></div>
-          <p id="sankeyNote" class="small text-muted mb-0 mt-2">Flows show average dollar amounts for the selected year across the simulations that kept funding your plan.</p>
+          <p id="sankeyNote" class="small text-muted mb-0 mt-2">Flows show your plan's dollar amounts for the selected year, using each account's expected return. They match the Accounts and Tax tabs and are not a market-simulation average.</p>
         </div>
         <div class="card card-body mb-3" id="catCard">
           <h6><label for="catSlider"><i class="bi bi-distribute-horizontal card-title-ico" aria-hidden="true"></i>Where your money goes at age <span id="catAge"></span></label></h6>
@@ -477,6 +492,7 @@
             <p id="{{ kind }}-empty" hidden>No {{ label|lower }} to show yet.</p>
             <div class="chart-box"><canvas id="{{ kind }}-chart" role="img" aria-label="{{ label }} by item and age"></canvas></div>
             {% if kind != 'account' %}<div class="age-table-wrap mt-3" id="{{ kind }}-tablewrap" tabindex="0" role="region" aria-label="{{ label }} by age and item"><table class="age-table" id="{{ kind }}-table"></table></div>{% endif %}
+            {% if kind != 'account' %}<div class="mt-4" id="{{ kind }}-lifetimecard"><h6><i class="bi bi-distribute-horizontal card-title-ico" aria-hidden="true"></i>Lifetime {{ label|lower }} breakdown</h6><div id="{{ kind }}-lifetime"></div><p class="small text-muted mb-0 mt-3">Totals across every year of your plan, in nominal dollars. Hover or tab through a segment for details.</p></div>{% endif %}
             {% if kind == 'account' %}
             <section id="accountActivity" class="mt-4" aria-labelledby="activityTitle" hidden>
               <div class="d-flex align-items-center gap-2 flex-wrap mb-2">
@@ -487,12 +503,12 @@
               <div class="table-responsive">
                 <table class="table table-sm table-striped align-middle text-end">
                   <caption class="visually-hidden">Projected account activity for the selected age</caption>
-                  <thead><tr><th scope="col" class="text-start">Account</th><th scope="col">Starting balance</th><th scope="col">Contributions</th><th scope="col">Withdrawals</th><th scope="col">Ending balance</th></tr></thead>
+                  <thead><tr><th scope="col" class="text-start">Account</th><th scope="col">Starting balance</th><th scope="col">Contributions</th><th scope="col">Withdrawals</th><th scope="col">Assumed return</th><th scope="col">Ending balance</th></tr></thead>
                   <tbody id="activityRows"></tbody>
                   <tfoot id="activityTotal" class="fw-bold border-top border-2"></tfoot>
                 </table>
               </div>
-              <p class="small text-muted mb-0"><span id="activityUnits"></span> Contributions include employer matches, and ending balances include investment gains or losses.</p>
+              <p class="small text-muted mb-0"><span id="activityUnits"></span> Contributions include employer matches, ending balances include investment gains or losses, and the assumed return is each account's yearly return from your account settings (plus any scenario adjustment).</p>
             </section>
             {% endif %}
             {% else %}<div class="lock-note"></div>{% endif %}
@@ -1294,9 +1310,9 @@
     const m = a => a.map((v,i) => Math.round(v*k[i]));
     const data = {labels:R.ages.map(String), datasets:[
       {type:'line', label:'Net worth (plan)', data:m(R.plan), borderColor:'#285C53', backgroundColor:'#285C53', pointRadius:0, borderWidth:3, yAxisID:'y', order:1},
-      {type:'line', label:'10th percentile', data:m(R.p10), borderColor:'#285C5366', pointRadius:0, borderWidth:1, yAxisID:'y', order:2},
-      {type:'line', label:'90th percentile', data:m(R.p90), borderColor:'#285C5366', pointRadius:0, borderWidth:1, fill:'-1', backgroundColor:'#285C5314', yAxisID:'y', order:2},
-      {type:'line', label:'Median market', data:m(R.p50), borderColor:'#315773', borderDash:[2,3], pointRadius:0, borderWidth:2, hidden:true, yAxisID:'y', order:2},
+      {type:'line', label:'Monte Carlo low (10th percentile)', data:m(R.p10), borderColor:'#285C5366', pointRadius:0, borderWidth:1, yAxisID:'y', order:2},
+      {type:'line', label:'Monte Carlo high (90th percentile)', data:m(R.p90), borderColor:'#285C5366', pointRadius:0, borderWidth:1, fill:'-1', backgroundColor:'#285C5314', yAxisID:'y', order:2},
+      {type:'line', label:'Monte Carlo median', data:m(R.p50), borderColor:'#315773', borderDash:[2,3], pointRadius:0, borderWidth:2, hidden:true, yAxisID:'y', order:2},
       {type:'line', label:'Magic number (4% rule)', data:m(R.magic), borderColor:'#4F378A', borderDash:[6,4], pointRadius:0, borderWidth:2, yAxisID:'y', order:1},
       {type:'bar', label:'Saved', data:m(R.saved),       backgroundColor:'#28A06E', yAxisID:'y1', order:3},
             {type:'bar', label:'Withdrawn', data:m(R.withdrawn), backgroundColor:'#EC652B', yAxisID:'y1', order:3}]};
@@ -1329,7 +1345,9 @@
     if (tax > 0) outs.push({label:'Taxes', value:tax, type:'tax'});
     const host = $('#catBody'); host.textContent = '';
     if (!ins.length && !outs.length){ host.innerHTML = '<p class="bs-empty">Nothing to show for this age yet.</p>'; return; }
-    [['Money in', ins], ['Money out', outs]].forEach(([title, segs]) => {
+    [['Money in', ins], ['Money out', outs]].forEach(([title, segs]) => host.appendChild(catBlock(title, segs)));
+  }
+  function catBlock(title, segs){
       segs.sort((a, b) => b.value - a.value);
       const seen = {}, total = segs.reduce((a, g) => a + g.value, 0), pct = shares(segs.map(g => g.value));
       const block = document.createElement('div'); block.className = 'cat-block';
@@ -1345,7 +1363,7 @@
       if (!segs.length){ list.outerHTML = '<p class="bs-empty">Nothing this year.</p>'; }
       segs.forEach((g, n) => {
         const k = seen[g.type] = (seen[g.type] ?? -1) + 1;
-        const color = CAT_COLORS[g.type], op = Math.max(.45, 1 - k * .18);
+        const color = g.color || CAT_COLORS[g.type], op = g.color ? 1 : Math.max(.45, 1 - k * .18);
         const sp = document.createElement('span');
         sp.style.cssText = `flex:${g.value} 1 0;min-width:4px;background:${color};opacity:${op};--i:${n}`;
         sp.addEventListener('pointerenter', () => hl(n)); bar.appendChild(sp);
@@ -1357,8 +1375,7 @@
         li.appendChild(row); list.appendChild(li); marks.push([sp, row]);
       });
       bar.addEventListener('pointerleave', () => hl(null)); list.addEventListener('pointerleave', () => hl(null)); list.addEventListener('focusout', () => hl(null));
-      host.appendChild(block);
-    });
+      return block;
   }
 
   function renderSankey(){
@@ -1388,12 +1405,13 @@
       [balances[t], a.contributions[t], withdrawals[t], balances[t+1]].forEach((v, k) => {
         totals[k] += v * factor;
         row.insertCell().textContent = money(v * factor);
+        if (k === 2) row.insertCell().textContent = (a.returns[t] == null ? '\u2013' : a.returns[t].toFixed(2).replace(/\.?0+$/, '') + '%');
       });
     }
     const foot = $('#activityTotal'); foot.replaceChildren();
     const trow = foot.insertRow(), tl = document.createElement('th');
     tl.scope = 'row'; tl.className = 'text-start'; tl.textContent = 'Total'; trow.appendChild(tl);
-    totals.forEach(v => trow.insertCell().textContent = money(v));
+    totals.forEach((v, k) => { trow.insertCell().textContent = money(v); if (k === 2) trow.insertCell().textContent = '\u2013'; });
   }
   function renderActivity(){
     const R = S.results, slider = $('#activityAge'), age = slider.valueAsNumber;
@@ -1419,10 +1437,17 @@
     });
     t.innerHTML = h + '</tbody>';
   }
+  function renderLifetime(kind, rows){
+    const host = $('#'+kind+'-lifetime'), pal = ['#4F378A','#285C53','#EC652B','#28A06E','#8E6BD1','#D4A017','#3C7DD9','#B5446E'];
+    host.textContent = '';
+    const segs = rows.map((r, n) => ({label:r.label, value:r.values.reduce((a, v) => a + (v || 0), 0), color:pal[n % pal.length]})).filter(g => g.value > 0);
+    $('#'+kind+'-lifetimecard').hidden = !segs.length; if (!segs.length) return;
+    host.appendChild(catBlock('Lifetime total', segs));
+  }
   function renderBreakdown(kind){
     const R = S.results, accounts = kind === 'account', rows = R.breakdown[kind];
     const canvas = $('#'+kind+'-chart'), chart = Chart.getChart(canvas);
-    if (accounts) renderActivity();
+    if (accounts) renderActivity(); else renderLifetime(kind, rows);
     $('#'+kind+'-empty').hidden = rows.length > 0;
     canvas.parentElement.hidden = !rows.length;
     if (!accounts){ const w = $('#'+kind+'-tablewrap'); w.hidden = !rows.length; if (rows.length) renderAgeTable(kind, rows); }
@@ -1499,7 +1524,24 @@
   $('#taxSlider').oninput = renderTax;
   $('#catSlider').oninput = () => { $('#yearSlider').value = $('#catSlider').value; renderSankey(); renderCategories(); };
   document.querySelectorAll('[data-bs-toggle="tooltip"]').forEach(el => new bootstrap.Tooltip(el, {container:'body'}));
-  render();
+  const tabBar = $('#chartTabs'), tabHover = document.createElement('span'), tabLine = document.createElement('span');
+  tabHover.className = 'tab-hover'; tabLine.className = 'tab-line'; tabBar.append(tabHover, tabLine);
+  function placeTabLine(){
+    const a = tabBar.querySelector('.nav-link.active'); if (!a || !a.offsetWidth) return;
+    Object.assign(tabLine.style, {left:a.offsetLeft+'px', top:(a.offsetTop+a.offsetHeight+5)+'px', width:a.offsetWidth+'px'});
+  }
+  function placeTabHover(b){
+    if (!b){ tabHover.style.opacity = 0; return; }
+    Object.assign(tabHover.style, {left:b.offsetLeft+'px', top:b.offsetTop+'px', width:b.offsetWidth+'px', height:b.offsetHeight+'px', opacity:1});
+  }
+  tabBar.querySelectorAll('.nav-link').forEach(b => {
+    b.addEventListener('pointerenter', () => placeTabHover(b)); b.addEventListener('focus', () => placeTabHover(b));
+    b.addEventListener('blur', () => placeTabHover(null));
+  });
+  tabBar.addEventListener('pointerleave', () => placeTabHover(null));
+  tabBar.addEventListener('shown.bs.tab', placeTabLine);
+  if (window.ResizeObserver) new ResizeObserver(placeTabLine).observe(tabBar); else window.addEventListener('resize', placeTabLine);
+  render(); placeTabLine();
 })();
 </script>
 {% if not readonly %}{% include "lab/_tour.html" %}{% endif %}

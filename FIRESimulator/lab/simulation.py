@@ -439,6 +439,7 @@ def simulate(sc, items, fi_age, n, seed, detail=False, account_activity=False, d
                     'contributions': (deposits + (spill_paid[:, 0] if aid == sink else 0)).round(2).tolist(),
                     'withdrawals': wd[aid][:, 0].round(2).tolist(),
                     'balances': [float(a['amount']), *closing[aid][:, 0].round(2).tolist()],
+                    'returns': (growth[aid][:, 0] * 100).round(2).tolist(),
                 }
     return out
 
