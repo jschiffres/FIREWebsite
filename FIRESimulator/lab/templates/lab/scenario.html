@@ -42,10 +42,46 @@
   .form-range:focus::-moz-range-thumb{box-shadow:0 0 0 .2rem rgba(40,92,83,.25)}
   .form-range:disabled::-webkit-slider-thumb{background-color:#a9b8b4}
   .form-range:disabled::-moz-range-thumb{background-color:#a9b8b4}
-  .stat-card{border:1px solid #e2e7e3;border-radius:12px;padding:.6rem .9rem;background:#fff;height:100%}
-  .stat-card .lbl{display:flex;align-items:center;gap:.4rem;font-size:.78rem;font-weight:600;color:#5d6b66}
+  .stat-card{border:1px solid #e2e7e3;border-radius:14px;padding:.75rem 1rem;background:#fff;transition:box-shadow .2s}
+  .stat-card:hover{box-shadow:0 .25rem .9rem rgba(40,92,83,.12)}
+  .stat-card .bs-toggle{display:flex;width:100%;justify-content:space-between;align-items:flex-start;gap:.5rem;background:none;border:0;padding:0;text-align:left;cursor:pointer;border-radius:6px}
+  .stat-card .bs-toggle:focus-visible{outline:2px solid #285C53;outline-offset:2px}
+  .stat-card .lbl{display:flex;align-items:center;gap:.4rem;font-size:.8rem;font-weight:600;color:#5d6b66}
   .stat-card .lbl .bi{color:#285C53}
-  .stat-card .v{color:#285C53;font-size:1.35rem;font-weight:700;line-height:1.2}
+  .stat-card .chev{color:#5d6b66;transition:transform .3s ease}
+  .stat-card.open .chev{transform:rotate(180deg)}
+  .stat-card .v{color:#285C53;font-size:1.6rem;font-weight:700;line-height:1.2;font-variant-numeric:tabular-nums;margin-top:.15rem}
+  .bs-drawer{display:grid;grid-template-rows:0fr;visibility:hidden;transition:grid-template-rows .24s cubic-bezier(.22,1,.36,1),visibility 0s .24s}
+  .stat-card.open .bs-drawer{grid-template-rows:1fr;visibility:visible;transition:grid-template-rows .24s cubic-bezier(.22,1,.36,1)}
+  .bs-drawer > div{overflow:hidden;min-height:0}
+  .bs-bar{display:flex;gap:2px;height:10px;margin-top:.75rem}
+  .bs-bar span{height:100%;border-radius:99px;transform-origin:left;transition:opacity .2s,transform .2s,filter .2s;cursor:pointer}
+  .stat-card.open .bs-bar span{animation:bs-grow .32s cubic-bezier(.22,1,.36,1) backwards;animation-delay:calc(var(--i)*60ms)}
+  .stat-card.fresh:not(.animating) .bs-bar span{animation:none}
+  @keyframes bs-grow{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+  .bs-rows{list-style:none;margin:.5rem -.4rem 0;padding:0}
+  .cat-block + .cat-block{margin-top:1.1rem}
+  .cat-head{display:flex;justify-content:space-between;align-items:baseline;gap:.5rem;flex-wrap:wrap}
+  .cat-head .t{font-size:.85rem;font-weight:600;color:#5d6b66}
+  .cat-head .tot{font-size:1.5rem;font-weight:700;color:#285C53;font-variant-numeric:tabular-nums}
+  .cat-read{font-size:.8rem;color:#5d6b66;min-height:1.2rem}
+  .cat-block .bs-bar{height:42px;gap:4px;margin-top:.3rem}
+  .cat-block .bs-bar span{border-radius:6px;animation:bs-grow .4s cubic-bezier(.22,1,.36,1) backwards;animation-delay:calc(var(--i)*50ms)}
+  .cat-block.hl .bs-bar span:not(.on),.cat-block.hl .bs-row:not(.on){opacity:.5}
+  @media (prefers-reduced-motion:reduce){.cat-block .bs-bar span{animation:none}}
+  .bs-row{display:flex;align-items:center;gap:.5rem;width:100%;background:none;border:0;border-radius:8px;padding:.3rem .4rem;font-size:.85rem;text-align:left;transition:opacity .2s,background-color .2s;cursor:pointer}
+  .bs-row .dot{width:8px;height:8px;border-radius:50%;flex:none;transition:transform .2s}
+  .bs-row .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+  .bs-row .pc{width:2.6rem;text-align:right;color:#5d6b66;font-variant-numeric:tabular-nums}
+  .bs-row .am{width:5.5rem;text-align:right;font-variant-numeric:tabular-nums}
+  .bs-empty{font-size:.85rem;color:#5d6b66;margin:.6rem 0 0}
+  .stat-card.open .bs-rows li{animation:bs-in .3s cubic-bezier(.22,1,.36,1) backwards;animation-delay:calc(60ms + var(--i)*50ms)}
+  @keyframes bs-in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+  .stat-card.fresh:not(.animating) .bs-rows li{animation:none}
+  .stat-card.hl .bs-bar span:not(.on),.stat-card.hl .bs-row:not(.on){opacity:.55}
+  .bs-bar span.on{transform:translateY(-2px);filter:brightness(1.1)}
+  .bs-row.on{background:#f1f5f3}.bs-row.on .dot{transform:scale(1.25)}
+  @media (prefers-reduced-motion:reduce){.bs-drawer,.stat-card .chev,.bs-bar span,.bs-row{transition:none}.stat-card .bs-bar span,.stat-card .bs-rows li{animation:none!important}}
   #headline .card-title-ico{color:#fff}
   #headline .hint{color:#c3d8d3}  #headline .age-gap{border-top-color:#7fa8a0}
   #headline .life-stop{color:#fff}
@@ -63,6 +99,25 @@
   .plan-dashboard .card-body h6{color:var(--surface-accent);font-weight:650}
   .plan-dashboard .chart-box{border:1px solid #e1e7e7;border-radius:.65rem;background:#fff}
   #itemForm{--surface-accent:var(--kc,#315773)}
+  .age-table-wrap{max-height:420px;overflow:auto;border:1px solid #d9ded9;border-radius:10px}
+  .age-table{border-collapse:separate;border-spacing:0;width:max-content;min-width:100%;font-size:.85rem;font-variant-numeric:tabular-nums}
+  .age-table th,.age-table td{padding:.35rem .75rem;text-align:right;white-space:nowrap;border-bottom:1px solid #eef1ee;background:#fff}
+  .age-table thead th{position:sticky;top:0;z-index:2;background:#285C53;color:#fff;font-weight:600}
+  .age-table tbody th{position:sticky;left:0;z-index:1;background:#f4f1ec;text-align:center;font-weight:600;border-right:1px solid #d9ded9}
+  .age-table thead th:first-child{left:0;z-index:3}
+  .age-table .fi-row td{background:#fdf3dc}
+  .age-table .fi-row th{background:#f6e2b0}
+  .stat-link{display:block;margin:.15rem 0 0;padding:0;border:0;background:none;color:#285C53;font-size:.78rem;font-weight:600;text-align:left}
+  .stat-link:hover{text-decoration:underline}
+  .tax-receipt{max-width:560px;margin:0 auto;padding:1rem 1.25rem;background:#fffdf8;border:1px dashed #b9b2a3;border-radius:6px;font-family:ui-monospace,Consolas,monospace;font-size:.88rem}
+  .tax-receipt .tr-sec{padding:.5rem 0;border-bottom:1px dashed #cfc8b8}
+  .tax-receipt .tr-sec:last-child{border-bottom:0}
+  .tax-receipt h6{font-family:Inter,system-ui,sans-serif;font-size:.8rem;text-transform:uppercase;letter-spacing:.04em;color:#285C53;margin-bottom:.35rem}
+  .tr-row{display:grid;grid-template-columns:1fr 3.5rem 7rem;gap:.5rem;padding:.1rem 0}
+  .tr-row .pc{text-align:right;color:#7a857f}.tr-row .am{text-align:right;font-variant-numeric:tabular-nums}
+  .tr-row.sub .nm{padding-left:1rem;color:#4a5753}
+  .tr-row.total{font-weight:700;border-top:1px solid #d9d2c2;margin-top:.2rem;padding-top:.25rem}
+  .tr-none{margin:0 0 .25rem 1rem;color:#8a948f;font-style:italic}
   #chartTabs{gap:.25rem;border-bottom:1px solid #d9ded9;padding-left:.25rem}
   #chartTabs .nav-link{color:#5d6b66;background:#eef1ee;border:1px solid #d9ded9;border-bottom:0;border-radius:10px 10px 0 0;margin-bottom:-1px;padding:.45rem 1rem}
   #chartTabs .nav-link:hover{background:#e4e9e5;color:#285C53}
@@ -317,17 +372,16 @@
       <div id="charts" style="display:none">
         <div id="chartTabs" class="nav nav-pills flex-wrap mb-3" role="tablist" aria-label="Plan charts">
           <button class="nav-link active" id="overview-tab" data-bs-toggle="pill" data-bs-target="#overview-panel" type="button" role="tab" aria-controls="overview-panel" aria-selected="true">Overview</button>
+          <button class="nav-link" id="cashflow-tab" data-bs-toggle="pill" data-bs-target="#cashflow-panel" type="button" role="tab" aria-controls="cashflow-panel" aria-selected="false">Cash Flow</button>
+          <button class="nav-link" id="tax-tab" data-bs-toggle="pill" data-bs-target="#tax-panel" type="button" role="tab" aria-controls="tax-panel" aria-selected="false">Tax Analysis</button>
+          <button class="nav-link" id="scenario-tab" data-bs-toggle="pill" data-bs-target="#scenario-panel" type="button" role="tab" aria-controls="scenario-panel" aria-selected="false">Scenario Planning</button>
           {% for kind, label in detail_tabs %}
           <button class="nav-link" id="{{ kind }}-tab" data-bs-toggle="pill" data-bs-target="#{{ kind }}-panel" type="button" role="tab" aria-controls="{{ kind }}-panel" aria-selected="false">{{ label }}</button>
           {% endfor %}
         </div>
         <div class="tab-content">
         <div class="tab-pane active" id="overview-panel" role="tabpanel" aria-labelledby="overview-tab" tabindex="0">
-        <div class="row g-3 mb-3" id="overviewStats">
-          <div class="col-12 col-sm-4"><div class="stat-card"><div class="lbl"><i class="bi bi-wallet2" aria-hidden="true"></i>Current net worth</div><div class="v" id="k_nw">$0</div></div></div>
-          <div class="col-12 col-sm-4"><div class="stat-card"><div class="lbl"><i class="bi bi-cash-coin" aria-hidden="true"></i>Current yearly income</div><div class="v" id="k_inc">$0</div></div></div>
-          <div class="col-12 col-sm-4"><div class="stat-card"><div class="lbl"><i class="bi bi-receipt" aria-hidden="true"></i>Current yearly expenses</div><div class="v" id="k_exp">$0</div></div></div>
-        </div>
+        <div class="row g-3 mb-3 align-items-start" id="overviewStats"></div>
         <div class="card card-body mb-3">
           <div class="d-flex justify-content-between align-items-center mb-2">
             <h6 class="mb-0"><i class="bi bi-graph-up card-title-ico" aria-hidden="true"></i>Your financial timeline</h6>
@@ -336,6 +390,35 @@
           <div class="chart-box"><canvas id="timeline"></canvas></div>
           <p class="small text-muted mb-0 mt-2">Lines show the 10th, 50th and 90th percentile of 1,000 Monte Carlo simulations. Bars show yearly savings (up) and withdrawals (down).</p>
         </div>
+        <div class="card card-body mb-3">
+          <h6 class="mb-2"><i class="bi bi-bar-chart-line card-title-ico" aria-hidden="true"></i>Income, spending, savings rate and tax rate</h6>
+          <div class="chart-box"><canvas id="cashLines"></canvas></div>
+          <p class="small text-muted mb-0 mt-2">Spending excludes taxes, which are shown separately. Savings rate is the share of income contributed to accounts. Tax rate is total modeled taxes (including payroll and withdrawal taxes) as a share of gross income plus account withdrawals, not your marginal tax bracket.</p>
+        </div>
+        </div>
+        <div class="tab-pane" id="cashflow-panel" role="tabpanel" aria-labelledby="cashflow-tab" tabindex="0">
+        <div class="card card-body mb-3">
+          <h6><label for="yearSlider"><i class="bi bi-diagram-3 card-title-ico" aria-hidden="true"></i>Cash flow at age <span id="sankeyAge"></span></label></h6>
+          <input type="range" class="form-range" id="yearSlider" value="0" min="0" max="0" aria-describedby="sankeyNote">
+          <div class="chart-box"><canvas id="sankey"></canvas></div>
+          <p id="sankeyNote" class="small text-muted mb-0 mt-2">Flows show average dollar amounts for the selected year across the simulations that kept funding your plan.</p>
+        </div>
+        <div class="card card-body mb-3" id="catCard">
+          <h6><label for="catSlider"><i class="bi bi-distribute-horizontal card-title-ico" aria-hidden="true"></i>Where your money goes at age <span id="catAge"></span></label></h6>
+          <input type="range" class="form-range" id="catSlider" value="0" min="0" max="0" aria-describedby="catNote">
+          <div id="catBody"></div>
+          <p id="catNote" class="small text-muted mb-0 mt-3">Same year and amounts as the cash flow chart above. Each bar is split by share of its total; hover or tab through a segment for details. Taxes are grouped together.</p>
+        </div>
+        </div>
+        <div class="tab-pane" id="tax-panel" role="tabpanel" aria-labelledby="tax-tab" tabindex="0">
+        <div class="card card-body mb-3" id="taxCard">
+          <h6><label for="taxSlider"><i class="bi bi-receipt-cutoff card-title-ico" aria-hidden="true"></i>Tax receipt at age <span id="taxAge"></span></label></h6>
+          <input type="range" class="form-range" id="taxSlider" value="0" min="0" max="0" aria-describedby="taxNote">
+          <div id="taxBody" class="tax-receipt"></div>
+          <p id="taxNote" class="small text-muted mb-0 mt-3">Yearly amounts in nominal dollars. Percentages are shares of taxable income before deferrals. Tax-deferred contributions are pre-tax savings into accounts such as a 401(k); tax-deferred expenses are items you flagged as deductible.</p>
+        </div>
+        </div>
+        <div class="tab-pane" id="scenario-panel" role="tabpanel" aria-labelledby="scenario-tab" tabindex="0">
         <div class="card card-body mb-3" id="whatIf">
           <div class="d-flex justify-content-between align-items-center mb-2">
             <h6 class="mb-0"><i class="bi bi-sliders card-title-ico" aria-hidden="true"></i>What if&hellip;?</h6>
@@ -348,17 +431,6 @@
           </div>
           <div id="wiOut" class="mt-2" role="status" aria-live="polite"></div>
           <p class="small text-muted mb-0 mt-1">Move a slider to test a change without touching your plan. Results use 300 simulated markets and take a moment to update.</p>
-        </div>
-        <div class="card card-body mb-3">
-          <h6><label for="yearSlider"><i class="bi bi-diagram-3 card-title-ico" aria-hidden="true"></i>Cash flow at age <span id="sankeyAge"></span></label></h6>
-          <input type="range" class="form-range" id="yearSlider" value="0" min="0" max="0" aria-describedby="sankeyNote">
-          <div class="chart-box"><canvas id="sankey"></canvas></div>
-          <p id="sankeyNote" class="small text-muted mb-0 mt-2">Flows show average dollar amounts for the selected year across the simulations that kept funding your plan.</p>
-        </div>
-        <div class="card card-body mb-3">
-          <h6 class="mb-2"><i class="bi bi-bar-chart-line card-title-ico" aria-hidden="true"></i>Income, spending, savings rate and tax rate</h6>
-          <div class="chart-box"><canvas id="cashLines"></canvas></div>
-          <p class="small text-muted mb-0 mt-2">Spending excludes taxes, which are shown separately. Savings rate is the share of income contributed to accounts. Tax rate is total modeled taxes (including payroll and withdrawal taxes) as a share of gross income plus account withdrawals, not your marginal tax bracket.</p>
         </div>
         </div>
         {% for kind, label in detail_tabs %}
@@ -382,6 +454,7 @@
             {% endif %}
             <p id="{{ kind }}-empty" hidden>No {{ label|lower }} to show yet.</p>
             <div class="chart-box"><canvas id="{{ kind }}-chart" role="img" aria-label="{{ label }} by item and age"></canvas></div>
+            {% if kind != 'account' %}<div class="age-table-wrap mt-3" id="{{ kind }}-tablewrap" tabindex="0" role="region" aria-label="{{ label }} by age and item"><table class="age-table" id="{{ kind }}-table"></table></div>{% endif %}
             {% if kind == 'account' %}
             <section id="accountActivity" class="mt-4" aria-labelledby="activityTitle" hidden>
               <div class="d-flex align-items-center gap-2 flex-wrap mb-2">
@@ -924,11 +997,94 @@
       $('#s_status').addEventListener('change', saveTax);
       $('#s_state').addEventListener('change', saveTax);
 
+  const statOpen = new Set();
+  const STAT_PAL = ['#285C53','#315773','#E0A526','#EC652B','#4F378A','#28A06E','#3C7DD9','#B5446E'];
+  function statSegments(kind, s, R){
+    const rows = [];
+    S.items.forEach(i => {
+      if (kind === 'nw'){ if (i.kind === 'account' && i.amount > 0) rows.push({label:i.name, value:i.amount}); return; }
+      if (i.kind !== kind || i.start_at_fi) return;
+      const start = i.start_age ?? s.age;
+      const end = i.end_mode === 'age' && i.end_age != null ? i.end_age : Infinity;
+      const live = i.frequency === 'once' ? start === s.age : (start <= s.age && end >= s.age);
+      if (!live) return;
+      const v = i.amount * FREQ[i.frequency] * (kind === 'income' ? 1 + (i.bonus_pct||0)/100 : 1);
+      if (v > 0) rows.push({label:i.name, value:v});
+    });
+    return rows.sort((a, b) => b.value - a.value);
+  }
+  function shares(vals){
+    const tot = vals.reduce((a, b) => a + b, 0);
+    if (tot <= 0) return vals.map(() => 0);
+    const ex = vals.map(v => v / tot * 100), out = ex.map(Math.floor);
+    let left = 100 - out.reduce((a, b) => a + b, 0);
+    ex.map((v, n) => [n, v - Math.floor(v)]).sort((a, b) => b[1] - a[1] || a[0] - b[0]).forEach(([n]) => { if (left > 0){ out[n]++; left--; } });
+    return out;
+  }
+  function renderOverviewStats(R, s){
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const defs = [
+      {key:'nw', icon:'bi-wallet2', label:'Current net worth', value:R.net_worth_now},
+      {key:'income', icon:'bi-cash-coin', label:'Current yearly income', value:R.income ? R.income[0] : 0},
+      {key:'expense', icon:'bi-receipt', label:'Current yearly expenses', value:R.expenses ? R.expenses[0] : 0}];
+    const host = $('#overviewStats'); host.textContent = '';
+    defs.forEach(d => {
+      const segs = statSegments(d.key, s, R), pct = shares(segs.map(x => x.value)), tot = segs.reduce((a, x) => a + x.value, 0);
+      const col = document.createElement('div'); col.className = 'col-12 col-md-4';
+      const card = document.createElement('div'); card.className = 'stat-card fresh' + (statOpen.has(d.key) ? ' open' : '');
+      const id = 'bs-' + d.key;
+      card.innerHTML = `<button type="button" class="bs-toggle" aria-expanded="${statOpen.has(d.key)}" aria-controls="${id}"><span class="lbl"><i class="bi ${d.icon}" aria-hidden="true"></i><span class="lt"></span></span><i class="bi bi-chevron-down chev" aria-hidden="true"></i></button>
+        <div class="v"></div><button type="button" class="stat-link">See full timeline <span aria-hidden="true">&rarr;</span></button><div class="bs-drawer" id="${id}" role="region"><div><div class="bs-bar" aria-hidden="true"></div><ul class="bs-rows"></ul></div></div>`;
+      const lt = card.querySelector('.lt'), v = card.querySelector('.v'), bar = card.querySelector('.bs-bar'), list = card.querySelector('.bs-rows');
+      const drawer = card.querySelector('.bs-drawer'), btn = card.querySelector('.bs-toggle');
+      lt.textContent = d.label; v.textContent = money(d.value);
+      drawer.inert = !statOpen.has(d.key);
+      const amounts = [], marks = [];
+      const hl = n => {
+        card.classList.toggle('hl', n != null);
+        marks.forEach((m, k) => m.forEach(e => e.classList.toggle('on', k === n)));
+        lt.textContent = n == null ? d.label : segs[n].label;
+        v.textContent = money(n == null ? d.value : segs[n].value);
+      };
+      segs.forEach((g, n) => {
+        const color = STAT_PAL[n % STAT_PAL.length];
+        const sp = document.createElement('span'); sp.style.cssText = `flex:${g.value} 1 0;min-width:3px;background:${color};--i:${n}`;
+        sp.addEventListener('pointerenter', () => hl(n)); bar.appendChild(sp);
+        const li = document.createElement('li'); li.style.setProperty('--i', n);
+        const row = document.createElement('button'); row.type = 'button'; row.className = 'bs-row';
+        row.innerHTML = '<span class="dot"></span><span class="nm"></span><span class="pc"></span><span class="am"></span>';
+        row.querySelector('.dot').style.background = color; row.querySelector('.nm').textContent = g.label;
+        row.querySelector('.pc').textContent = pct[n] + '%'; row.querySelector('.am').textContent = money(g.value);
+        row.addEventListener('pointerenter', () => hl(n)); row.addEventListener('focus', () => hl(n));
+        li.appendChild(row); list.appendChild(li); amounts.push(row.querySelector('.am')); marks.push([sp, row]);
+      });
+      if (!segs.length){ const p = document.createElement('p'); p.className = 'bs-empty'; p.textContent = d.key === 'nw' ? 'Add an account to see your net worth breakdown.' : 'Nothing active right now.'; drawer.firstElementChild.appendChild(p); }
+      bar.addEventListener('pointerleave', () => hl(null)); list.addEventListener('pointerleave', () => hl(null)); list.addEventListener('focusout', () => hl(null));
+      card.querySelector('.stat-link').addEventListener('click', () => {
+        const tab = document.getElementById((d.key === 'nw' ? 'account' : d.key) + '-tab');
+        if (tab){ bootstrap.Tab.getOrCreateInstance(tab).show(); tab.scrollIntoView({block:'nearest'}); }
+      });
+      btn.addEventListener('click', () => {
+        const open = !card.classList.contains('open');
+        open ? statOpen.add(d.key) : statOpen.delete(d.key);
+        card.classList.remove('fresh'); card.classList.toggle('open', open);
+        btn.setAttribute('aria-expanded', open); drawer.inert = !open; if (!open) hl(null);
+        if (open && !reduce){
+          const t0 = performance.now();
+          const tick = now => { const t = Math.min(1, (now - t0) / 600), e = 1 - Math.pow(1 - t, 3);
+            amounts.forEach((el, n) => { el.textContent = money(segs[n].value * e); });
+            if (t < 1) requestAnimationFrame(tick); };
+          requestAnimationFrame(tick);
+        }
+      });
+      col.appendChild(card); host.appendChild(col);
+    });
+  }
+
   function renderStats(){
     const R = S.results, s = S.scenario;
-    $('#k_nw').textContent = money(R.net_worth_now);
-    $('#k_inc').textContent = money(R.income ? R.income[0] : 0);
-    $('#k_exp').textContent = money(R.expenses ? R.expenses[0] : 0);
+    renderOverviewStats(R, s);
+
     renderLifeTimeline(s, R, S.items);
   }
 
@@ -1080,6 +1236,57 @@
     else tl = new Chart($('#timeline'), {data, options:opts, plugins:[fiMarker]});
   }
 
+  const CAT_COLORS = {income:'#28A06E', withdrawal:'#285C53', cash:'#8A9A95', shortfall:'#8B0000', expense:'#EC652B', tax:'#C0392B', saved:'#315773', other:'#AAB5B1'};
+  function renderCategories(){
+    const R = S.results, sl = $('#yearSlider'), cs = $('#catSlider');
+    cs.min = 0; cs.max = R.ages.length - 1; cs.value = sl.value;
+    const i = +sl.value; $('#catAge').textContent = R.ages[i];
+    const links = R.sankey[i], ins = [], outs = [];
+    let tax = 0;
+    links.forEach(([from, to, v]) => {
+      if (to === 'Money in'){
+        const type = from === 'Shortfall' ? 'shortfall' : /^Cash savings/.test(from) ? 'cash' : /\(withdrawal\)$/.test(from) ? 'withdrawal' : 'income';
+        ins.push({label:from, value:v, type});
+      } else if (from === 'Money in'){
+        if (/tax/i.test(to)) tax += v;
+        else outs.push({label:to, value:v, type: /\(saved\)$/.test(to) ? 'saved' : to === 'Unallocated cash' ? 'other' : 'expense'});
+      }
+    });
+    if (tax > 0) outs.push({label:'Taxes', value:tax, type:'tax'});
+    const host = $('#catBody'); host.textContent = '';
+    if (!ins.length && !outs.length){ host.innerHTML = '<p class="bs-empty">Nothing to show for this age yet.</p>'; return; }
+    [['Money in', ins], ['Money out', outs]].forEach(([title, segs]) => {
+      segs.sort((a, b) => b.value - a.value);
+      const seen = {}, total = segs.reduce((a, g) => a + g.value, 0), pct = shares(segs.map(g => g.value));
+      const block = document.createElement('div'); block.className = 'cat-block';
+      block.innerHTML = '<div class="cat-head"><span class="t"></span><span class="tot"></span></div><div class="cat-read" aria-live="polite"></div><div class="bs-bar" aria-hidden="true"></div><ul class="bs-rows"></ul>';
+      block.querySelector('.t').textContent = title; block.querySelector('.tot').textContent = money(total);
+      const read = block.querySelector('.cat-read'), bar = block.querySelector('.bs-bar'), list = block.querySelector('.bs-rows');
+      const marks = [];
+      const hl = n => {
+        block.classList.toggle('hl', n != null);
+        marks.forEach((m, k) => m.forEach(e => e.classList.toggle('on', k === n)));
+        read.textContent = n == null ? '' : `${segs[n].label}: ${money(segs[n].value)} (${pct[n]}%)`;
+      };
+      if (!segs.length){ list.outerHTML = '<p class="bs-empty">Nothing this year.</p>'; }
+      segs.forEach((g, n) => {
+        const k = seen[g.type] = (seen[g.type] ?? -1) + 1;
+        const color = CAT_COLORS[g.type], op = Math.max(.45, 1 - k * .18);
+        const sp = document.createElement('span');
+        sp.style.cssText = `flex:${g.value} 1 0;min-width:4px;background:${color};opacity:${op};--i:${n}`;
+        sp.addEventListener('pointerenter', () => hl(n)); bar.appendChild(sp);
+        const li = document.createElement('li'), row = document.createElement('button'); row.type = 'button'; row.className = 'bs-row';
+        row.innerHTML = '<span class="dot"></span><span class="nm"></span><span class="pc"></span><span class="am"></span>';
+        const dot = row.querySelector('.dot'); dot.style.background = color; dot.style.opacity = op;
+        row.querySelector('.nm').textContent = g.label; row.querySelector('.pc').textContent = pct[n] + '%'; row.querySelector('.am').textContent = money(g.value);
+        row.addEventListener('pointerenter', () => hl(n)); row.addEventListener('focus', () => hl(n));
+        li.appendChild(row); list.appendChild(li); marks.push([sp, row]);
+      });
+      bar.addEventListener('pointerleave', () => hl(null)); list.addEventListener('pointerleave', () => hl(null)); list.addEventListener('focusout', () => hl(null));
+      host.appendChild(block);
+    });
+  }
+
   function renderSankey(){
     const R = S.results, sl = $('#yearSlider');
     sl.min = 0; sl.max = R.ages.length-1;
@@ -1129,12 +1336,23 @@
     $('#accountPercentile').addEventListener('change', () => renderBreakdown('account'));
   }
 
+  function renderAgeTable(kind, rows){
+    const R = S.results, t = document.getElementById(kind + '-table');
+    const esc = s => String(s).replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+    let h = '<thead><tr><th scope="col">Age</th>' + rows.map(r => '<th scope="col">' + esc(r.label) + '</th>').join('') + '<th scope="col">Total</th></tr></thead><tbody>';
+    R.ages.forEach((age, i) => {
+      const vals = rows.map(r => r.values[i] || 0), total = vals.reduce((a, b) => a + b, 0);
+      h += '<tr' + (age === R.fi_age ? ' class="fi-row"' : '') + '><th scope="row">' + age + '</th>' + vals.map(v => '<td>' + (v ? money(v) : '\u2013') + '</td>').join('') + '<td class="fw-semibold">' + money(total) + '</td></tr>';
+    });
+    t.innerHTML = h + '</tbody>';
+  }
   function renderBreakdown(kind){
     const R = S.results, accounts = kind === 'account', rows = R.breakdown[kind];
     const canvas = $('#'+kind+'-chart'), chart = Chart.getChart(canvas);
     if (accounts) renderActivity();
     $('#'+kind+'-empty').hidden = rows.length > 0;
     canvas.parentElement.hidden = !rows.length;
+    if (!accounts){ const w = $('#'+kind+'-tablewrap'); w.hidden = !rows.length; if (rows.length) renderAgeTable(kind, rows); }
     if (!rows.length){ if (chart) chart.destroy(); return; }
     const pal = ['#4F378A','#285C53','#EC652B','#28A06E','#8E6BD1','#D4A017','#3C7DD9','#B5446E'];
     const data = {labels:R.ages.map(String), datasets:rows.map((row,n) => ({
@@ -1161,10 +1379,34 @@
     if (cl){ cl.data = data; cl.options = opts; cl.update(); } else cl = new Chart($('#cashLines'), {type:'line', data, options:opts, plugins:[fiMarker]});
   }
 
+  function renderTax(){
+    const R = S.results, T = R.tax_receipt, sl = $('#taxSlider');
+    sl.min = 0; sl.max = R.ages.length - 1;
+    if (+sl.value > +sl.max) sl.value = sl.max;
+    const i = +sl.value; $('#taxAge').textContent = R.ages[i];
+    const gross = T.taxable_gross[i], pc = v => gross > 0 ? Math.round(100 * v / gross) + '%' : '\u2013';
+    const esc = s => String(s).replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+    const row = (l, v, o={}) => `<div class="tr-row${o.sub ? ' sub' : ''}${o.total ? ' total' : ''}"><span class="nm">${esc(l)}</span><span class="pc">${o.nopct ? '' : pc(v)}</span><span class="am">${o.neg && v ? '\u2212' : ''}${money(v)}</span></div>`;
+    const list = arr => arr.map(x => ({l:x.label, v:x.values[i]})).filter(x => x.v);
+    const sec = (title, inner) => `<section class="tr-sec"><h6>${title}</h6>${inner}</section>`;
+    const inc = list(T.taxable_items), dc = list(T.deferred_contrib), de = list(T.deferred_exp);
+    const none = t => `<p class="tr-none">${t}</p>`;
+    const taxes = T.fed[i] + T.payroll[i] + T.state[i] + T.withdrawal[i];
+    let h = sec('1. Taxable income', (inc.length ? inc.map(x => row(x.l, x.v, {sub:1})).join('') : none('No taxable income this year.')) + row('Gross taxable income', T.taxable_gross[i], {total:1}));
+    h += sec('2. Tax-deferred contributions', (dc.length ? dc.map(x => row(x.l, x.v, {sub:1, neg:1})).join('') : none('No pre-tax contributions this year.')) + row('Total contributions', T.deferred_contrib_total[i], {total:1, neg:1}));
+    h += sec('3. Tax-deferred expenses', (de.length ? de.map(x => row(x.l, x.v, {sub:1, neg:1})).join('') : none('No tax-deferred expenses this year.')) + row('Total expenses', T.deferred_exp_total[i], {total:1, neg:1}));
+    h += sec('4. Total taxable income', row('Income subject to income tax', T.taxable_total[i], {total:1}));
+    h += sec('5. Taxes', row('Federal', T.fed[i], {sub:1}) + row('Payroll', T.payroll[i], {sub:1}) + row('State', T.state[i], {sub:1}) + (T.withdrawal[i] ? row('Account withdrawals', T.withdrawal[i], {sub:1}) : '') + row('Total taxes', taxes, {total:1}));
+    $('#taxBody').innerHTML = h;
+  }
+
   function renderChartTab(){
     if (S.results.status !== 'ok') return;
     const tab = $('#chartTabs .active').id.replace('-tab','');
-    if (tab === 'overview'){ renderTimeline(); renderSankey(); renderCashLines(); }
+    if (tab === 'overview'){ renderTimeline(); renderCashLines(); }
+    else if (tab === 'cashflow'){ renderSankey(); renderCategories(); }
+    else if (tab === 'tax') renderTax();
+    else if (tab === 'scenario') {}
     else if (PREMIUM) renderBreakdown(tab);
   }
   $('#chartTabs').addEventListener('shown.bs.tab', renderChartTab);
@@ -1176,7 +1418,9 @@
     if (has){ wiSetup(); if (!wiIsDefault()) wiChanged(false); renderChartTab(); }
   }
   $('#real').onchange = () => { if (S.results.status==='ok') renderTimeline(); };
-  $('#yearSlider').oninput = () => renderSankey();
+  $('#yearSlider').oninput = () => { renderSankey(); renderCategories(); };
+  $('#taxSlider').oninput = renderTax;
+  $('#catSlider').oninput = () => { $('#yearSlider').value = $('#catSlider').value; renderSankey(); renderCategories(); };
   document.querySelectorAll('[data-bs-toggle="tooltip"]').forEach(el => new bootstrap.Tooltip(el, {container:'body'}));
   render();
 })();

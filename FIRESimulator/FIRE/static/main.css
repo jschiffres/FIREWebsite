@@ -513,7 +513,11 @@ tr {
 @media (max-width:575.98px){.promo-banner{font-size:.8rem;padding:.35rem 2rem}}
 
 .feature-img{display:block;width:100%;aspect-ratio:16/9;object-fit:contain;object-position:center;background:#fff;padding:.75rem;border:1px solid rgba(40,92,83,.15);border-radius:1rem;box-shadow:0 .75rem 2rem rgba(40,92,83,.18)}
-.demo-card{background:#fff;border:1px solid rgba(40,92,83,.15);border-top:3px solid #315773;border-radius:1rem;box-shadow:0 .75rem 2rem rgba(40,92,83,.18);padding:1rem 1.1rem}
+.demo-card{position:relative;isolation:isolate;overflow:hidden;background:transparent;border-radius:1rem;box-shadow:0 .75rem 2rem rgba(40,92,83,.18);padding:1.1rem 1.25rem}
+.demo-card::before{content:"";position:absolute;top:50%;left:50%;width:60%;aspect-ratio:1;border-radius:50%;background:linear-gradient(90deg,#285C53,#315773,#E0A526);filter:blur(12px);z-index:-2;animation:demo-blob 6s linear infinite}
+.demo-card::after{content:"";position:absolute;inset:4px;border-radius:calc(1rem - 4px);background:rgba(255,255,255,.96);z-index:-1}
+@keyframes demo-blob{0%{transform:translate(-100%,-100%)}25%{transform:translate(0,-100%)}50%{transform:translate(0,0)}75%{transform:translate(-100%,0)}100%{transform:translate(-100%,-100%)}}
+@media (prefers-reduced-motion:reduce){.demo-card::before{animation:none}}
 .demo-title{font-size:1rem;font-weight:700;color:#315773;margin:0}
 .demo-chart{position:relative;height:300px;min-width:0}
 .demo-note{margin:.6rem 0 0;font-size:.8rem;color:#6c757d}

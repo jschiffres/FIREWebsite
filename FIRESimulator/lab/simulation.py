@@ -236,6 +236,26 @@ def cashflows(sc, items, fi_age):
         'spendable': spendable,
         'tax_fed': _fed(after, status, factor), 'tax_state': srate * after, 'tax_payroll': payroll,
         'income_total': wages + other_taxed + untaxed,
+        'taxable_gross': wages + other_taxed, 'deferred_exp': deferred, 'pretax_total': pretax_total, 'taxable_after': after,
+    }
+
+
+def _tax_receipt(items, cf, out, labels):
+    r2 = lambda x: [round(float(v)) for v in x]
+    by_id = {i['id']: i for i in items}
+    return {
+        'taxable_items': [{'label': labels[it['id']], 'values': r2(arr)} for it, arr in cf['inc_rows']
+                          if it['taxed']],
+        'taxable_gross': r2(cf['taxable_gross']),
+        'deferred_contrib': [{'label': labels[aid], 'values': r2(c)} for aid, c in cf['contrib'].items()
+                             if by_id[aid]['contribution_type'] == 'pretax' and float(np.sum(c)) > 0],
+        'deferred_contrib_total': r2(cf['pretax_total']),
+        'deferred_exp': [{'label': labels[it['id']], 'values': r2(arr)} for it, arr in cf['exp_rows']
+                         if it['tax_deferred']],
+        'deferred_exp_total': r2(cf['deferred_exp']),
+        'taxable_total': r2(cf['taxable_after']),
+        'fed': r2(cf['tax_fed']), 'payroll': r2(cf['tax_payroll']), 'state': r2(cf['tax_state']),
+        'withdrawal': r2(out['wd_tax']),
     }
 
 
@@ -541,6 +561,7 @@ def run(sc, items, extras=True, *, retirement_table=False):
                for kind, key in [('income', 'inc_rows'), ('expense', 'exp_rows')]},
             'account': [{'label': labels[a['id']], 'id': a['id'], **out['activity'][a['id']]} for a in accounts],
         } if extras else {}),
+        'tax_receipt': _tax_receipt(items, cf, out, labels),
         'income': [round(float(x)) for x in gross],
         'expenses': [round(float(x)) for x in cf['expenses']],
         'taxes': [round(float(x)) for x in taxes], 'tax_rate': tax_rate,
