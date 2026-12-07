@@ -36,6 +36,25 @@
       <button class="rail-action" id="tourBtn" type="button"><i class="bi bi-compass" aria-hidden="true"></i>Take the tour</button>
       <button class="rail-action" id="tipsBtn" type="button" data-bs-toggle="modal" data-bs-target="#tipsModal"><i class="bi bi-lightbulb" aria-hidden="true"></i>Tips</button>
       <button class="rail-action" id="logicBtn" type="button" data-bs-toggle="modal" data-bs-target="#logicModal"><i class="bi bi-question-circle" aria-hidden="true"></i>FAQ / Logic</button>
+    {% if mine %}
+      <div id="shareSection" class="mt-2 pt-2 border-top">
+      <h2 class="rail-label" id="shareTitle">Share plan</h2>
+      <div id="shareBox" class="small">
+        <div id="shareOff"{% if share_url %} hidden{% endif %}>
+          <p class="mb-2 text-muted">Let anyone with a link view this plan, read-only.</p>
+          <button class="rail-action" type="button" id="shareEnable"><i class="bi bi-link-45deg" aria-hidden="true"></i>Create share link</button>
+        </div>
+        <div id="shareOn"{% if not share_url %} hidden{% endif %}>
+          <label class="visually-hidden" for="shareLink">Share link</label>
+          <input id="shareLink" class="form-control form-control-sm mb-2" readonly value="{{ share_url }}">
+          <button class="rail-action" type="button" id="shareCopy"><i class="bi bi-clipboard" aria-hidden="true"></i>Copy link</button>
+          <button class="rail-action" type="button" id="shareRegen"><i class="bi bi-arrow-repeat" aria-hidden="true"></i>New link</button>
+          <button class="rail-action" type="button" id="shareDisable"><i class="bi bi-slash-circle" aria-hidden="true"></i>Stop sharing</button>
+        </div>
+        <p id="shareMsg" class="mb-0 mt-1" role="status"></p>
+      </div>
+      </div>
+    {% endif %}
     </section>
   </div>
 </aside>

@@ -141,11 +141,14 @@
   #itemForm .btn-action-filled{background:var(--kc);border-color:var(--kc)}
   .tip{display:inline-block;width:1.1rem;height:1.1rem;line-height:1.1rem;text-align:center;border-radius:50%;background:#e4e4e4;color:#555;font-size:.7rem;font-weight:700;cursor:help;margin-left:.15rem}
   .chart-box{position:relative;height:360px}
+  .ro #allocCard,.ro #settings,.ro #taxCard,.ro #wordsPanel,.ro #lifeForm,.ro #itemForm,.ro .rail-add,.ro .item-action.e,.ro #lifeBtn,.ro #nlBtn,.ro #planSettingsGroup,.ro #exportBar,.ro #settingsBtn,.ro #tourBtn,.ro #scenario-tab,.ro #shareSection{display:none!important}
   #logicModal h6{font-weight:700;color:#285C53}
   #logicModal p + h6{border-top:1px solid #dce8e4;padding-top:1rem;margin-top:1rem}
 </style>
-<div class="container-fluid plan-dashboard py-3" style="max-width:1300px">
-  {% if not user.is_authenticated %}
+<div class="container-fluid plan-dashboard py-3{% if readonly %} ro{% endif %}" style="max-width:1300px">
+  {% if readonly %}
+  <div class="alert alert-info py-2 small d-flex flex-wrap align-items-center justify-content-between gap-2" role="status"><span><i class="bi bi-eye" aria-hidden="true"></i> <strong>Shared plan</strong> &middot; You are viewing {{ sc.name }} in read-only mode. Changes are disabled.</span><a class="btn btn-sm btn-action-filled" href="{% url 'lab_home' %}">Make my own plan</a></div>
+  {% elif not user.is_authenticated %}
   <div class="alert alert-info py-2 small">This life plan is only saved in this browser link. <a href="{% url 'signupuser' %}">Sign up free</a> or <a href="{% url 'loginuser' %}">log in</a> to keep it on your account (free accounts keep {{ free_plan_limit }} life plan{{ free_plan_limit|pluralize }}).</div>
   {% elif not mine %}
   <div class="alert alert-warning py-2 small">This life plan is not saved to your account because you have reached your limit of {{ limit }}. <a href="{% url 'userplans' %}">Manage life plans</a>{% if not premium %} or <a href="{% url 'myaccount' %}#premium">upgrade to Premium</a>{% endif %}.</div>
@@ -411,7 +414,7 @@
         </div>
         </div>
         <div class="tab-pane" id="tax-panel" role="tabpanel" aria-labelledby="tax-tab" tabindex="0">
-        <div class="card card-body mb-3" id="taxCard">
+        <div class="card card-body mb-3" id="taxReceiptCard">
           <h6><label for="taxSlider"><i class="bi bi-receipt-cutoff card-title-ico" aria-hidden="true"></i>Tax receipt at age <span id="taxAge"></span></label></h6>
           <input type="range" class="form-range" id="taxSlider" value="0" min="0" max="0" aria-describedby="taxNote">
           <div id="taxBody" class="tax-receipt"></div>
@@ -891,6 +894,20 @@
     b.title = c ? 'Show plan actions' : 'Hide plan actions';
     b.setAttribute('aria-label', b.title);
     $('#toggleText').textContent = c ? 'Show actions' : 'Hide actions';
+  }
+  const shareBox = $('#shareBox');
+  if (shareBox){
+    const url = "{% url 'lab_share' sc.pk %}", on = $('#shareOn'), off = $('#shareOff'), link = $('#shareLink'), msg = $('#shareMsg');
+    const show = d => { on.hidden = !d.enabled; off.hidden = d.enabled; link.value = d.url || ''; };
+    const act = async a => {
+      const r = await fetch(url, {method:'POST', headers:{'Content-Type':'application/json','X-CSRFToken':csrf}, body:JSON.stringify({action:a})});
+      if (!r.ok){ msg.textContent = 'Could not update sharing.'; return; }
+      show(await r.json()); msg.textContent = a==='disable' ? 'Sharing is off. Old links no longer work.' : a==='regenerate' ? 'New link created. The old link no longer works.' : '';
+    };
+    $('#shareEnable').onclick = () => act('enable');
+    $('#shareDisable').onclick = () => act('disable');
+    $('#shareRegen').onclick = () => { if (confirm('Create a new link? The current link will stop working.')) act('regenerate'); };
+    $('#shareCopy').onclick = async () => { link.select(); try { await navigator.clipboard.writeText(link.value); msg.textContent = 'Link copied.'; } catch(e){ document.execCommand('copy'); msg.textContent = 'Link copied.'; } };
   }
   $('#planToggle').onclick = e => {
     setPlanCollapsed(!$('#planActions').hidden);
@@ -1425,6 +1442,6 @@
   render();
 })();
 </script>
-{% include "lab/_tour.html" %}
+{% if not readonly %}{% include "lab/_tour.html" %}{% endif %}
 {% if guide %}{% include "lab/_guide.html" %}{% endif %}
 {% endblock %}

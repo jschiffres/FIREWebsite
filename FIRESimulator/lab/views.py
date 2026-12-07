@@ -1,4 +1,5 @@
 import json
+import secrets
 from functools import wraps
 
 import logging
@@ -10,6 +11,7 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.views.decorators.http import require_POST
 
 from FIRE import taxes
@@ -220,16 +222,12 @@ def home(request):
     return render(request, 'lab/home.html', {'error': error, 'owned': owned, 'limit': limit, 'starters': starters.STARTERS})
 
 
-@lab_only
-def scenario(request, pk):
-    sc = get_scenario(request, pk)
-    if sc.owner_id is None and str(sc.pk) in request.session.get('lab_ids', []):
-        claim_session_scenarios(request, request.user, only=sc.pk)
-        sc.refresh_from_db()
+def _dashboard(request, sc, *, readonly=False):
     user = request.user
-    premium = user_is_premium(user)
-    rebalance(sc)
-    others = user.is_authenticated and Scenario.objects.filter(owner=user).exclude(pk=sc.pk).exists()
+    premium = user_is_premium(sc.owner if readonly else user)
+    others = not readonly and user.is_authenticated and Scenario.objects.filter(owner=user).exclude(pk=sc.pk).exists()
+    mine = not readonly and user.is_authenticated and sc.owner_id == user.id
+    share_url = request.build_absolute_uri(reverse('lab_shared', args=[sc.share_token])) if mine and sc.share_token else ''
     return render(request, 'lab/scenario.html', {
         'sc': sc, 'state': state(sc, premium), 'states': taxes.state_choices(),
                 'state_rates': {code: {'name': name, 'rate': rate, 'structure': taxes.state_structure(code)} for code, (name, rate) in taxes.STATE_RATES.items()},
@@ -237,11 +235,48 @@ def scenario(request, pk):
         'account_percentiles': simulation.ACCOUNT_PERCENTILES,
         'frequencies': [f for f in Item.FREQUENCIES if f[0] != 'once'], 'account_types': Item.ACCOUNT_TYPES,
         'contribution_types': [c for c in Item.CONTRIBUTION_TYPES if c[0] != 'none'],
-        'premium': premium, 'mine': user.is_authenticated and sc.owner_id == user.id,
+        'premium': premium, 'mine': mine, 'readonly': readonly, 'share_url': share_url,
         'limit': scenario_limit(user) if user.is_authenticated else None,
-        'guide': not others and (sc.sample_data or not sc.items.exists()), 'sample': sc.sample_data,
+        'guide': not readonly and not others and (sc.sample_data or not sc.items.exists()),
+        'sample': sc.sample_data and not readonly,
     })
 
+
+@lab_only
+def scenario(request, pk):
+    sc = get_scenario(request, pk)
+    if sc.owner_id is None and str(sc.pk) in request.session.get('lab_ids', []):
+        claim_session_scenarios(request, request.user, only=sc.pk)
+        sc.refresh_from_db()
+    rebalance(sc)
+    return _dashboard(request, sc)
+
+
+@lab_only
+def shared(request, token):
+    """Read-only dashboard for anyone holding the plan's share link."""
+    sc = get_object_or_404(Scenario.objects.select_related('owner'), share_token=token, owner__isnull=False)
+    response = _dashboard(request, sc, readonly=True)
+    response['X-Robots-Tag'] = 'noindex, nofollow'
+    response['Referrer-Policy'] = 'no-referrer'
+    return response
+
+
+@lab_only
+@login_required
+@require_POST
+def share_settings(request, pk):
+    sc = get_scenario(request, pk)
+    if sc.owner_id != request.user.id:
+        raise Http404
+    action = _body(request).get('action')
+    if action == 'disable':
+        sc.share_token = None
+    elif action in ('enable', 'regenerate') and (action == 'regenerate' or not sc.share_token):
+        sc.share_token = secrets.token_urlsafe(16)
+    sc.save(update_fields=['share_token'])
+    url = request.build_absolute_uri(reverse('lab_shared', args=[sc.share_token])) if sc.share_token else ''
+    return JsonResponse({'enabled': bool(sc.share_token), 'url': url})
 
 @lab_only
 @require_POST

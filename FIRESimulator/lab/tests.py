@@ -317,6 +317,33 @@ class OwnershipAndPremiumTests(TestCase):
         self.client.force_login(self.u)
         self.assertEqual(self.client.get(reverse('lab_scenario', args=[sc.pk])).status_code, 200)
 
+    def test_share_link_lifecycle(self):
+        sc = Scenario.objects.create(age=30, owner=self.u)
+        post = lambda a, user=self.u: (self.client.force_login(user), self.client.post(
+            reverse('lab_share', args=[sc.pk]), json.dumps({'action': a}), content_type='application/json'))[1]
+        self.assertEqual(post('enable', self.o).status_code, 404)
+        sc.refresh_from_db()
+        self.assertIsNone(sc.share_token)
+        self.client.logout()
+        self.assertEqual(self.client.get(reverse('lab_shared', args=['nope'])).status_code, 404)
+        old = post('enable').json()['url']
+        self.client.logout()
+        r = self.client.get(old)
+        self.assertEqual(r.status_code, 200)
+        self.assertContains(r, 'Shared plan')
+        self.assertNotContains(r, 'id="shareBox"')
+        self.assertEqual(r['X-Robots-Tag'], 'noindex, nofollow')
+        new = post('regenerate').json()['url']
+        self.client.logout()
+        self.assertEqual(self.client.get(old).status_code, 404)
+        self.assertEqual(self.client.get(new).status_code, 200)
+        self.assertFalse(post('disable').json()['enabled'])
+        self.client.logout()
+        self.assertEqual(self.client.get(new).status_code, 404)
+        # shared viewers cannot write
+        self.client.force_login(self.o)
+        self.assertEqual(self.client.post(reverse('lab_settings', args=[sc.pk]), '{}', content_type='application/json').status_code, 404)
+
     def test_free_limit_and_premium(self):
         self.client.force_login(self.u)
         self.assertEqual(self.client.post(reverse('lab_home'), {'age': 30}).status_code, 302)

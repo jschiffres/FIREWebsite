@@ -21,6 +21,8 @@ class Scenario(models.Model):
     nl_uses = models.PositiveSmallIntegerField(default=0)
     # True while the example items added for a first-time visitor's tour are still on the plan.
     sample_data = models.BooleanField(default=False)
+    # Random token for the read-only share link; null while sharing is off.
+    share_token = models.CharField(max_length=32, unique=True, null=True, blank=True, editable=False)
 
 
 class Item(models.Model):
