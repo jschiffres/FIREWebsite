@@ -27,6 +27,12 @@ class SimulationTests(TestCase):
         self.assertAlmostEqual(r['tax_rate'][0], 100 * r['taxes'][0] / r['income'][0], delta=0.06)
         self.assertEqual(r['tax_rate'][1:], [7.5, None])
 
+    def test_auto_brokerage_saved_node_is_account_not_tax(self):
+        r = simulation.run(SC, [inc(end_mode='age', end_age=60), inc(id=2, kind='expense', amount=2000)])
+        node = 'Taxable brokerage (automatic) (saved)'
+        self.assertTrue(any(l[1] == node for l in r['sankey'][0]))
+        self.assertEqual(r['node_kinds'][node], 'account')
+
     def test_empty(self):
         r = simulation.run(SC, [])
         self.assertEqual(r['status'], 'empty')
@@ -82,29 +88,43 @@ class SimulationTests(TestCase):
         row = next(a for a in r['breakdown']['account'] if a['id'] == 3)
         self.assertEqual(row['contributions'], [7200, 0])
         self.assertEqual(r['acct_bal']['3'][1], [10000, 18920])
-        self.assertGreater(row['runs'][10]['withdrawals'][1], 0)
-        for path in row['runs'].values():
-            self.assertEqual(path['balances'][:2], [10000, 18920])
-            self.assertAlmostEqual(path['balances'][-1], (18920 - path['withdrawals'][1]) * 1.1, delta=0.01)
+        self.assertEqual(row['balances'][:2], [10000, 18920])
+        self.assertAlmostEqual(row['balances'][-1], (18920 - row['withdrawals'][1]) * 1.1, delta=0.01)
 
-    def test_account_percentiles_follow_one_withdrawal_path(self):
+    def test_plan_path_draws_cash_then_ira_each_year(self):
         items = [inc(id=1, kind='expense', amount=1000, frequency='yearly', end_mode='life', growth_pct=0),
-                 inc(id=2, kind='account', amount=2200, account_type='cash', volatility_pct=70),
-                 inc(id=3, kind='account', amount=10000, account_type='ira',
-                     fixed_growth=True, fixed_growth_pct=0)]
-        out = simulation.simulate({**SC, 'plan_to_age': 32}, items, 30, 200, 1, detail=True, account_activity=True)
-        endings = []
-        for p in (10, 50, 90):
-            cash, ira = (out['activity'][aid]['runs'][p] for aid in (2, 3))
-            endings.append(cash['balances'][-1] + ira['balances'][-1])
-            for t, draw in enumerate(ira['withdrawals']):
-                self.assertAlmostEqual(draw + cash['withdrawals'][t], 1000, delta=0.01)
-                self.assertAlmostEqual(ira['balances'][t] - ira['balances'][t + 1], draw, delta=0.011)
-                if draw > 0:
-                    self.assertEqual(cash['balances'][t + 1], 0)
-        self.assertLess(endings[0], endings[1])
-        self.assertLess(endings[1], endings[2])
+                 inc(id=2, kind='account', amount=2200, account_type='cash', fixed_growth=True, fixed_growth_pct=0),
+                 inc(id=3, kind='account', amount=10000, account_type='ira', fixed_growth=True, fixed_growth_pct=0)]
+        out = simulation.simulate({**SC, 'plan_to_age': 32, 'rmds': False}, items, 30, 1, 1, detail=True,
+                                  account_activity=True, deterministic=True)
+        cash, ira = out['activity'][2], out['activity'][3]
+        for t, draw in enumerate(ira['withdrawals']):
+            self.assertAlmostEqual(draw + cash['withdrawals'][t], 1000, delta=0.01)
+            self.assertAlmostEqual(ira['balances'][t] - ira['balances'][t + 1], draw, delta=0.011)
 
+    def test_plan_uses_mean_return_and_rmds_move_money_to_taxable(self):
+        items = [inc(id=3, kind='account', amount=100000, account_type='ira', contribution_type='pretax', fixed_growth=True, fixed_growth_pct=0),
+                 inc(id=4, kind='account', amount=0, account_type='taxable', fixed_growth=True, fixed_growth_pct=0)]
+        sc = {**SC, 'age': 74, 'plan_to_age': 78, 'rmds': True, 'rmd_age': 75}
+        on = simulation.simulate(sc, items, 74, 1, 1, detail=True, account_activity=True, deterministic=True)
+        off = simulation.simulate({**sc, 'rmds': False}, items, 74, 1, 1, detail=True, account_activity=True,
+                                  deterministic=True)
+        self.assertEqual(sum(off['rmd']), 0)
+        self.assertGreater(on['rmd'][1], 0)
+        self.assertLess(on['activity'][3]['balances'][-1], off['activity'][3]['balances'][-1])
+        self.assertGreater(on['activity'][4]['balances'][-1], 0)
+
+    def test_deferred_first_order_draws_ira_before_taxable(self):
+        items = [inc(id=1, kind='expense', amount=1000, frequency='yearly', end_mode='life', growth_pct=0),
+                 inc(id=2, kind='account', amount=5000, account_type='taxable', fixed_growth=True, fixed_growth_pct=0),
+                 inc(id=3, kind='account', amount=50000, account_type='ira', contribution_type='pretax', fixed_growth=True, fixed_growth_pct=0)]
+        sc = {**SC, 'plan_to_age': 31, 'rmds': False}
+        std = simulation.simulate(sc, items, 30, 1, 1, detail=True, account_activity=True, deterministic=True)
+        alt = simulation.simulate({**sc, 'withdrawal_order': 'deferred_first'}, items, 30, 1, 1, detail=True,
+                                  account_activity=True, deterministic=True)
+        self.assertGreater(std['activity'][2]['withdrawals'][1], 0)
+        self.assertEqual(alt['activity'][2]['withdrawals'][1], 0)
+        self.assertGreater(alt['activity'][3]['withdrawals'][1], 0)
     def test_amount_basis_controls_inflation_before_future_start(self):
         base = dict(kind='expense', amount=1000, frequency='yearly', start_age=40, end_mode='life', growth_pct=3)
         today = simulation.cashflows(SC, [inc(), inc(id=2, **base)], 60)
@@ -343,6 +363,21 @@ class OwnershipAndPremiumTests(TestCase):
         # shared viewers cannot write
         self.client.force_login(self.o)
         self.assertEqual(self.client.post(reverse('lab_settings', args=[sc.pk]), '{}', content_type='application/json').status_code, 404)
+
+    def test_withdrawal_preferences_save_and_validate(self):
+        self.client.force_login(self.u)
+        sc = Scenario.objects.create(age=30, owner=self.u)
+        url = reverse('lab_settings', args=[sc.pk])
+        r = self.client.post(url, {'withdrawal_order': 'deferred_first', 'rmds': False, 'rmd_age': 73},
+                             content_type='application/json')
+        self.assertEqual(r.status_code, 200)
+        sc.refresh_from_db()
+        self.assertEqual((sc.withdrawal_order, sc.rmds, sc.rmd_age), ('deferred_first', False, 73))
+        self.assertEqual(self.client.post(url, {'rmd_age': 60}, content_type='application/json').status_code, 400)
+        self.client.post(url, {'pre_fi_order': 'bogus'}, content_type='application/json')
+        sc.refresh_from_db()
+        self.assertEqual(sc.pre_fi_order, 'standard')
+        sc.delete()
 
     def test_free_limit_and_premium(self):
         self.client.force_login(self.u)

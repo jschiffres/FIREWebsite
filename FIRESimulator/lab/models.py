@@ -16,6 +16,14 @@ class Scenario(models.Model):
     plan_to_age = models.PositiveSmallIntegerField(default=95)
     filing_status = models.CharField(max_length=10, choices=FILING, default='single')
     state = models.CharField(max_length=4, default='NONE')
+    ORDERS = [('standard', 'Cash, taxable, then retirement accounts'),
+              ('deferred_first', 'Tax-deferred accounts first (smaller RMDs later)')]
+    # How accounts are drawn on to cover a shortfall, before and after financial independence.
+    pre_fi_order = models.CharField(max_length=16, choices=ORDERS, default='standard')
+    withdrawal_order = models.CharField(max_length=16, choices=ORDERS, default='standard')
+    # Required minimum distributions from tax-deferred accounts, starting at rmd_age (73 or 75).
+    rmds = models.BooleanField(default=True)
+    rmd_age = models.PositiveSmallIntegerField(default=75)
     created = models.DateTimeField(auto_now_add=True)
     # Times the plain-English entry has been used (Free accounts get a few per plan).
     nl_uses = models.PositiveSmallIntegerField(default=0)

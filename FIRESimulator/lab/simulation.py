@@ -1,7 +1,12 @@
-"""Monte Carlo financial-independence simulation for the single-page planner.
+"""Financial-independence simulation for the single-page planner.
 
 Items are plain dicts (see views.serialize_item). All money is nominal. Contributions and withdrawals
-happen at the start of each year, then investments grow for the year.
+happen at the start of each year, then investments grow once, at the end of the year (annual compounding).
+
+Two layers share one ledger (`simulate`):
+* the plan: one deterministic path where every account earns its average return each year. Every table
+  and chart that shows balances, withdrawals and taxes reads this path, so they always reconcile.
+* Monte Carlo: 1,000 random markets that give the success rate, the FI age and the 10th-90th percentile band.
 """
 import numpy as np
 
@@ -14,7 +19,20 @@ GENERAL_INFLATION = 0.025       # used only to show "today's dollars"
 SUCCESS_THRESHOLD = 0.85        # share of simulated lifetimes that must stay funded to plan age
 CAP_GAINS_EFFECTIVE = 0.075     # 15% long-term rate on an assumed 50% gain share
 N_SEARCH, N_FINAL = 300, 1000
-ACCOUNT_PERCENTILES = (10, 50, 90)
+
+# Order in which accounts are drawn on to cover a shortfall (cash on hand is always used first).
+ORDERS = {
+    'standard': ('cash', 'taxable', 'alt', 'deferred', 'roth', 'hsa'),
+    'deferred_first': ('cash', 'deferred', 'taxable', 'alt', 'roth', 'hsa'),
+}
+# IRS Uniform Lifetime Table divisors by age; 120 and over use 2.0.
+RMD_DIVISORS = {
+    72: 27.4, 73: 26.5, 74: 25.5, 75: 24.6, 76: 23.7, 77: 22.9, 78: 22.0, 79: 21.1, 80: 20.2, 81: 19.4, 82: 18.5,
+    83: 17.7, 84: 16.8, 85: 16.0, 86: 15.2, 87: 14.4, 88: 13.7, 89: 12.9, 90: 12.2, 91: 11.5, 92: 10.8, 93: 10.1,
+    94: 9.5, 95: 8.9, 96: 8.4, 97: 7.8, 98: 7.3, 99: 6.8, 100: 6.4, 101: 6.0, 102: 5.6, 103: 5.2, 104: 4.9,
+    105: 4.6, 106: 4.3, 107: 4.1, 108: 3.9, 109: 3.7, 110: 3.5, 111: 3.4, 112: 3.3, 113: 3.1, 114: 3.0,
+    115: 2.9, 116: 2.8, 117: 2.7, 118: 2.5, 119: 2.3,
+}
 
 # Account type -> (mean nominal return, volatility, correlation with the market)
 MARKET = {
@@ -86,11 +104,20 @@ def _treatment(acct):
     return 'free' if acct['contribution_type'] == 'posttax' else 'ordinary'
 
 
-def _priority(acct):
-    base = {'cash': 0, 'taxable': 1, 'alt': 2, 'employer': 3, 'ira': 3, 'hsa': 5}[acct['account_type']]
-    if _treatment(acct) == 'free' and base == 3:
-        base = 4
+def _category(acct):
+    kind = acct['account_type']
+    if kind in ('employer', 'ira'):
+        return 'roth' if _treatment(acct) == 'free' else 'deferred'
+    return kind
+
+
+def _priority(acct, order='standard'):
+    base = ORDERS.get(order, ORDERS['standard']).index(_category(acct))
     return base + (0.5 if acct['contribution_type'] == 'dormant' else 0)
+
+
+def rmd_divisor(age):
+    return RMD_DIVISORS.get(int(age), 2.0)
 
 
 def _mask(item, ages, a0, plan_age, fi_age):
@@ -243,6 +270,10 @@ def cashflows(sc, items, fi_age):
 def _tax_receipt(items, cf, out, labels):
     r2 = lambda x: [round(float(v)) for v in x]
     by_id = {i['id']: i for i in items}
+    wd_rows = lambda kind: [{'label': labels[aid], 'values': r2(v)} for aid, v in out['wd'].items()
+                            if aid in by_id and _treatment(by_id[aid]) == kind and float(np.sum(v)) > 0]
+    ordinary = wd_rows('ordinary')
+    ordinary_total = sum((np.array(x['values']) for x in ordinary), np.zeros(len(cf['ages'])))
     return {
         'taxable_items': [{'label': labels[it['id']], 'values': r2(arr)} for it, arr in cf['inc_rows']
                           if it['taxed']],
@@ -253,22 +284,35 @@ def _tax_receipt(items, cf, out, labels):
         'deferred_exp': [{'label': labels[it['id']], 'values': r2(arr)} for it, arr in cf['exp_rows']
                          if it['tax_deferred']],
         'deferred_exp_total': r2(cf['deferred_exp']),
-        'taxable_total': r2(cf['taxable_after']),
+        'withdrawal_ordinary': ordinary, 'withdrawal_ordinary_total': r2(ordinary_total),
+        'withdrawal_gains': wd_rows('cg'),
+        'taxable_total': r2(cf['taxable_after'] + ordinary_total),
         'fed': r2(cf['tax_fed']), 'payroll': r2(cf['tax_payroll']), 'state': r2(cf['tax_state']),
         'withdrawal': r2(out['wd_tax']),
     }
 
 
-def simulate(sc, items, fi_age, n, seed, detail=False, account_activity=False):
+def simulate(sc, items, fi_age, n, seed, detail=False, account_activity=False, deterministic=False):
+    """Run n random markets, or with deterministic=True one path where every account earns its average return.
+    account_activity records the first path's year-by-year balances and withdrawals (use it with deterministic)."""
+    if deterministic:
+        n = 1
     cf = cashflows(sc, items, fi_age)
     T = len(cf['ages'])
+    ages = cf['ages']
     rng = np.random.default_rng(seed)
     accounts = [it for it in items if it['kind'] == 'account']
     bal = {a['id']: np.full(n, float(a['amount'])) for a in accounts}
     unalloc = np.zeros(n)
     market = rng.standard_normal((T, n))
     idio = {a['id']: rng.standard_normal((T, n)) for a in accounts}
-    order = sorted((a for a in accounts if a['account_type'] != 'education'), key=_priority)
+    drawable = [a for a in accounts if a['account_type'] != 'education']
+    order_before = sorted(drawable, key=lambda a: _priority(a, sc.get('pre_fi_order', 'standard')))
+    order_after = sorted(drawable, key=lambda a: _priority(a, sc.get('withdrawal_order', 'standard')))
+    rmd_age = sc.get('rmd_age', 75) if sc.get('rmds', True) else None
+    rmd_accounts = [a for a in drawable if _treatment(a) == 'ordinary']
+    # Required distributions beyond what the year needs are reinvested in the first taxable account.
+    sink = next((a['id'] for a in accounts if section(a) == 'taxable'), None)
 
     growth = {}
     delta = sc.get('return_delta', 0.0) / 100
@@ -280,6 +324,9 @@ def simulate(sc, items, fi_age, n, seed, detail=False, account_activity=False):
         if a.get('return_pct') is not None:
             mean = a['return_pct'] / 100
         mean = max(-0.5, mean + delta)
+        if deterministic:
+            growth[a['id']] = np.full((T, n), mean)
+            continue
         if a.get('volatility_pct') is not None:
             vol = a['volatility_pct'] / 100
         sig = np.sqrt(np.log(1 + (vol / (1 + mean)) ** 2))
@@ -292,6 +339,7 @@ def simulate(sc, items, fi_age, n, seed, detail=False, account_activity=False):
     ab = {a['id']: np.zeros((3, T)) for a in accounts}
     closing = {aid: np.empty((T, n)) for aid in bal} if account_activity else {}
     wd_tax, shortfall, cash_used = np.zeros((T, n)), np.zeros((T, n)), np.zeros((T, n))
+    rmd_paid, spill_paid = np.zeros((T, n)), np.zeros((T, n))
     status, srate = cf['status'], cf['srate']
 
     for t in range(T):
@@ -299,6 +347,20 @@ def simulate(sc, items, fi_age, n, seed, detail=False, account_activity=False):
         if detail:
             for aid, b in bal.items():
                 ab[aid][:, t] = np.percentile(b, [10, 50, 90])
+        rmd_gross, rmd_net = np.zeros(n), np.zeros(n)
+        if rmd_age is not None and ages[t] >= rmd_age and rmd_accounts:
+            div = rmd_divisor(ages[t])
+            for a in rmd_accounts:
+                take = bal[a['id']] / div
+                bal[a['id']] = bal[a['id']] - take
+                rmd_gross = rmd_gross + take
+                wd[a['id']][t] += take
+            f = cf['factor'][t]
+            base = np.full(n, cf['taxable_base'][t])
+            rmd_tax = _fed(base + rmd_gross, status, f) - _fed(base, status, f) + srate * rmd_gross
+            rmd_net = rmd_gross - rmd_tax
+            wd_tax[t] += rmd_tax
+            rmd_paid[t] = rmd_gross
         for aid, c in cf['contrib'].items():
             bal[aid] = bal[aid] + c[t]
         for aid, e in cf['employer'].items():
@@ -307,14 +369,23 @@ def simulate(sc, items, fi_age, n, seed, detail=False, account_activity=False):
         f = cf['factor'][t]
         if free > 0:
             unalloc = unalloc + free
-        elif free < 0:
-            need = np.full(n, -free)
+            spill, need = rmd_net, np.zeros(n)
+        else:
+            spill = np.maximum(0.0, rmd_net + free)
+            need = np.maximum(0.0, -free - rmd_net)
+        if spill.any():
+            spill_paid[t] = spill
+            if sink is not None:
+                bal[sink] = bal[sink] + spill
+            else:
+                unalloc = unalloc + spill
+        if need.any():
             take = np.minimum(unalloc, need)
             if detail:
                 cash_used[t] = take
             unalloc, need = unalloc - take, need - take
-            ordinary = np.full(n, cf['taxable_base'][t])
-            for a in order:
+            ordinary = np.full(n, cf['taxable_base'][t]) + rmd_gross
+            for a in (order_before if ages[t] < fi_age else order_after):
                 if not need.any():
                     break
                 b, kind = bal[a['id']], _treatment(a)
@@ -340,8 +411,9 @@ def simulate(sc, items, fi_age, n, seed, detail=False, account_activity=False):
                     ordinary = ordinary + g
                 bal[a['id']] = b - g
                 need = np.maximum(0.0, need - net)
+                if detail or account_activity:
+                    wd[a['id']][t] += g
                 if detail:
-                    wd[a['id']][t] = g
                     wd_tax[t] += tax
             short = need > 1.0
             ruined |= short
@@ -357,19 +429,16 @@ def simulate(sc, items, fi_age, n, seed, detail=False, account_activity=False):
         keep = ~ruined if (~ruined).any() else np.ones(n, dtype=bool)
         avg = lambda x: x[:, keep].mean(axis=1)
         out.update(wd={k: avg(v) for k, v in wd.items()}, wd_tax=avg(wd_tax), shortfall=avg(shortfall),
-                   cash_used=avg(cash_used), acct_bal=ab)
+                   cash_used=avg(cash_used), acct_bal=ab, rmd=avg(rmd_paid), rmd_spill=avg(spill_paid), sink=sink)
         if account_activity:
-            ranked = np.argsort(unalloc + sum(bal.values()), kind='stable')
-            runs = {p: ranked[round((n - 1) * p / 100)] for p in ACCOUNT_PERCENTILES}
             out['activity'] = {}
             for a in accounts:
                 aid = a['id']
                 deposits = cf['contrib'].get(aid, np.zeros(T)) + cf['employer'].get(aid, 0)
                 out['activity'][aid] = {
-                    'contributions': deposits.round(2).tolist(),
-                    'runs': {p: {'withdrawals': wd[aid][:, idx].round(2).tolist(),
-                                 'balances': [float(a['amount']), *closing[aid][:, idx].round(2).tolist()]}
-                             for p, idx in runs.items()},
+                    'contributions': (deposits + (spill_paid[:, 0] if aid == sink else 0)).round(2).tolist(),
+                    'withdrawals': wd[aid][:, 0].round(2).tolist(),
+                    'balances': [float(a['amount']), *closing[aid][:, 0].round(2).tolist()],
                 }
     return out
 
@@ -406,6 +475,9 @@ def _sankey(sc, items, cf, out, labels):
             add('Money in', labels[it['id']], arr[t])
         for aid, c in cf['contrib'].items():
             add('Money in', f"{labels[aid]} (saved)", c[t])
+        if out['rmd_spill'][t] >= 1:
+            sink = out['sink']
+            add('Money in', f"{labels[sink]} (saved)" if sink is not None else 'Unallocated cash', out['rmd_spill'][t])
         for aid, m in cf['employer'].items():
             if aid in labels:
                 add(f"Employer match ({labels[aid]})", f"{labels[aid]} (saved)", m[t])
@@ -483,18 +555,22 @@ def run(sc, items, extras=True, *, retirement_table=False):
         fi = hi
 
     show_age = fi if fi is not None else plan + 1
-    out = simulate(sc, items, show_age, N_FINAL, seed, detail=True, account_activity=extras)
-    cf, nw = out['cf'], out['nw']
+    # The plan is one path at each account's average return; Monte Carlo supplies the odds and the range.
+    out = simulate(sc, items, show_age, 1, seed, detail=True, account_activity=extras, deterministic=True)
+    mc = simulate(sc, items, show_age, N_FINAL, seed, detail=extras)
+    cf = out['cf']
     ages = cf['ages']
-    p10, p50, p90 = np.percentile(nw, [10, 50, 90], axis=1)
+    plan_nw = out['nw'][:, 0]
+    p10, p50, p90 = np.percentile(mc['nw'], [10, 50, 90], axis=1)
     # Only non-work income that keeps going (not a one-off such as an inheritance) offsets the magic number.
     lasting = np.minimum.accumulate(cf['nonwork'][::-1])[::-1]
     need_now = np.maximum(0.0, cf['expenses'] - lasting)
     magic = need_now / WITHDRAWAL_RATE
-    saved = sum(cf['contrib'].values(), np.zeros(len(ages))) + np.maximum(cf['free'], 0)
+    saved = sum(cf['contrib'].values(), np.zeros(len(ages))) + np.maximum(cf['free'], 0) + out['rmd_spill']
     account_draws = sum(out['wd'].values(), np.zeros(len(ages)))
     withdrawn = -(account_draws + out['cash_used'])
-    success = 1 - out['ruin']
+    success = 1 - mc['ruin']
+    plan_funded = out['ruin'] == 0
 
     gross = sum((arr for _, arr in cf['inc_rows']), np.zeros(len(ages)))
     taxes = cf['tax_fed'] + cf['tax_state'] + cf['tax_payroll'] + out['wd_tax']
@@ -519,14 +595,18 @@ def run(sc, items, extras=True, *, retirement_table=False):
         mu = mean / total if total > 0 else 0.05
         target = magic[fi - a0]
         for t in range(0, fi - a0):
-            if p50[t] * (1 + mu) ** (fi - a0 - t) >= target > 0:
+            if plan_nw[t] * (1 + mu) ** (fi - a0 - t) >= target > 0:
                 coast = int(ages[t])
                 break
 
-    # First age the median net worth reaches the 4% rule number (a quicker, rougher test than the FI age).
-    rule_age = next((int(a) for a, n, m in zip(ages, p50, magic) if m > 0 and n >= m), None)
+    # First age the plan's net worth reaches the 4% rule number (a quicker, rougher test than the FI age).
+    rule_age = next((int(a) for a, n, m in zip(ages, plan_nw, magic) if m > 0 and n >= m), None)
 
     notes = []
+    if fi is not None and not plan_funded:
+        short_age = next((int(a) for a, s in zip(ages, out['shortfall']) if s > 1), None)
+        notes.append('At average returns your plan runs out of money' + (f' at age {short_age}.' if short_age else '.')
+                     + ' Check your withdrawal preferences and spending.')
     surplus0 = float(cf['spendable'][0])
     left0 = max(0.0, float(cf['free'][0]))
     base['unallocated_pct'] = round(100 * left0 / surplus0) if surplus0 > 0 else 0
@@ -547,6 +627,8 @@ def run(sc, items, extras=True, *, retirement_table=False):
         'status': 'ok',
         'ages': [int(a) for a in ages],
         'p10': [round(float(x)) for x in p10], 'p50': [round(float(x)) for x in p50], 'p90': [round(float(x)) for x in p90],
+        'plan': [round(float(x)) for x in plan_nw], 'plan_funded': bool(plan_funded),
+        'rmd': [round(float(x)) for x in out['rmd']],
         'magic': [round(float(x)) for x in magic],
         'saved': [round(float(x)) for x in saved], 'withdrawn': [round(float(x)) for x in withdrawn],
         'defl': [round(1 / (1 + GENERAL_INFLATION) ** t, 4) for t in range(len(ages))],
@@ -554,8 +636,10 @@ def run(sc, items, extras=True, *, retirement_table=False):
         'fi_number': round(float(magic[fi - a0])) if fi is not None and fi - a0 < len(ages) else None,
         'surplus_now': round(float(cf['spendable'][0])),
         'sankey': _sankey(sc, items, cf, out, labels),
-        'acct_bal': ({str(k): [[round(float(x)) for x in row] for row in v] for k, v in out['acct_bal'].items()}
-                     if extras else {}),
+        'acct_bal': ({str(k): [[round(float(x)) for x in mc['acct_bal'][k][0]],
+                               [round(float(x)) for x in v[1]],
+                               [round(float(x)) for x in mc['acct_bal'][k][2]]]
+                      for k, v in out['acct_bal'].items()} if extras else {}),
         'breakdown': ({
             **{kind: [{'label': labels[it['id']], 'values': arr.round(2).tolist()} for it, arr in cf[key]]
                for kind, key in [('income', 'inc_rows'), ('expense', 'exp_rows')]},

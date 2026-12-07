@@ -175,14 +175,10 @@
       <div class="demo-card">
         <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
           <h4 class="demo-title">Your account balances over time</h4>
-          <div class="btn-group btn-group-sm" role="group" aria-label="Simulated outcome">
-            <input type="radio" class="btn-check" name="demoPct" id="demoPct10" value="10"><label class="btn btn-outline-secondary" for="demoPct10">10th</label>
-            <input type="radio" class="btn-check" name="demoPct" id="demoPct50" value="50" checked><label class="btn btn-outline-secondary" for="demoPct50">50th</label>
-            <input type="radio" class="btn-check" name="demoPct" id="demoPct90" value="90"><label class="btn btn-outline-secondary" for="demoPct90">90th</label>
-          </div>
+        </div>
         </div>
         <div class="demo-chart"><canvas id="demoAccounts" role="img" aria-label="Sample plan account balances over time, stacked by account"></canvas></div>
-        <p class="demo-note">Pick a percentile of simulated outcomes to see a weaker or stronger market.</p>
+        <p class="demo-note">Balances follow the plan at average returns, including savings, withdrawals and required minimum distributions.</p>
       </div>
       {% else %}<img class="feature-img" src="{% static 'img/feature-savings.png' %}" alt="Stacked area chart of account balances over time across 401(k), IRA, HSA and brokerage" loading="lazy" width="945" height="547">{% endif %}
     </div>
@@ -285,9 +281,9 @@
       var k = document.getElementById('demoReal').checked ? D.defl : D.ages.map(function () { return 1; });
       var m = function (a) { return a.map(function (v, i) { return Math.round(v * k[i]); }); };
       var data = { labels: labels, datasets: [
-        { type: 'line', label: 'Net worth (median)', data: m(D.p50), borderColor: '#285C53', backgroundColor: '#285C53', pointRadius: 0, borderWidth: 3, yAxisID: 'y', order: 1 },
+        { type: 'line', label: 'Net worth (plan)', data: m(D.plan), borderColor: '#285C53', backgroundColor: '#285C53', pointRadius: 0, borderWidth: 3, yAxisID: 'y', order: 1 },
         { type: 'line', label: '10th percentile', data: m(D.p10), borderColor: '#285C5366', pointRadius: 0, borderWidth: 1, yAxisID: 'y', order: 2 },
-        { type: 'line', label: '90th percentile', data: m(D.p90), borderColor: '#285C5366', pointRadius: 0, borderWidth: 1, fill: '-2', backgroundColor: '#285C5314', yAxisID: 'y', order: 2 },
+        { type: 'line', label: '90th percentile', data: m(D.p90), borderColor: '#285C5366', pointRadius: 0, borderWidth: 1, fill: '-1', backgroundColor: '#285C5314', yAxisID: 'y', order: 2 },
         { type: 'line', label: 'Magic number (4% rule)', data: m(D.magic), borderColor: '#4F378A', borderDash: [6, 4], pointRadius: 0, borderWidth: 2, yAxisID: 'y', order: 1 },
         { type: 'bar', label: 'Saved', data: m(D.saved), backgroundColor: '#28A06E99', yAxisID: 'y1', order: 3 },
         { type: 'bar', label: 'Withdrawn', data: m(D.withdrawn), backgroundColor: '#EC652B99', yAxisID: 'y1', order: 3 }] };
@@ -311,8 +307,8 @@
     }
 
     function accounts() {
-      var p = document.querySelector('input[name="demoPct"]:checked').value, pal = ['#4F378A', '#285C53', '#EC652B', '#28A06E', '#8E6BD1', '#D4A017'];
-      var data = { labels: labels, datasets: D.accounts.map(function (a, n) { return { label: a.label, data: a.runs[p].balances.slice(1).map(Math.round),
+      var pal = ['#4F378A', '#285C53', '#EC652B', '#28A06E', '#8E6BD1', '#D4A017'];
+      var data = { labels: labels, datasets: D.accounts.map(function (a, n) { return { label: a.label, data: a.balances.slice(1).map(Math.round),
         backgroundColor: pal[n % pal.length] + 'CC', borderColor: pal[n % pal.length], borderWidth: 1, pointRadius: 0, fill: true }; }) };
       if (charts.ac) { charts.ac.data = data; charts.ac.update(); return; }
       charts.ac = new Chart(document.getElementById('demoAccounts'), { type: 'line', data: data, plugins: [fiMarker], options: { responsive: true, maintainAspectRatio: false,
@@ -327,7 +323,6 @@
     var starters = { demoTimeline: timeline, demoSankey: sankey, demoAccounts: accounts };
     document.getElementById('demoReal').addEventListener('change', timeline);
     sl.addEventListener('input', sankey);
-    document.querySelectorAll('input[name="demoPct"]').forEach(function (r) { r.addEventListener('change', accounts); });
     var draw = function (id) { starters[id](); };
     if (!('IntersectionObserver' in window)) { Object.keys(starters).forEach(draw); return; }
     var io = new IntersectionObserver(function (entries) {

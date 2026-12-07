@@ -125,15 +125,19 @@
   .grp{display:none}
   #itemForm .form-sec{font-size:.72rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--kc,#315773);border-bottom:1px solid color-mix(in srgb,var(--kc,#315773) 30%,transparent);padding-bottom:.2rem;margin-top:1rem}
   #itemForm .form-sec.first{margin-top:.25rem}
-  #itemForm{border-left:4px solid var(--kc,#999);background:#fff}
+  #itemForm{--trail:var(--kc,#999)}
   #itemForm.kind-income{--kc:#285C53}#itemForm.kind-expense{--kc:#EC652B}#itemForm.kind-account{--kc:#4F378A}
-  #settings,#allocCard,#taxCard{border-left:4px solid #000;background:#fff}
+  #settings,#allocCard,#taxCard,#withdrawCard{--trail:#000}
   .tax-note{display:flex;align-items:baseline;gap:.5rem;padding:.6rem .75rem;border:1px solid #d9e1dc;border-radius:10px;background:#f7f8f5;font-size:.9rem}
   .tax-note strong{color:#285C53;font-size:1.05rem}
-  #lifeForm{--event-accent:#315773;border-left:4px solid var(--event-accent);background:#fff}
+  #lifeForm{--event-accent:#315773;--trail:var(--event-accent)}
   #lifeForm h5{color:var(--event-accent)}
   #lifeForm .btn-action-filled{background:var(--event-accent);border-color:var(--event-accent)}
-  .plan-modal .modal-content{border:1px solid #e2e7e3;border-radius:12px;overflow:hidden;box-shadow:none}
+  #itemForm,#settings,#allocCard,#taxCard,#withdrawCard,#lifeForm{position:relative;isolation:isolate;overflow:hidden;border:0;border-radius:12px;background:transparent;box-shadow:0 .5rem 1.5rem rgba(0,0,0,.08)}
+  #itemForm::before,#settings::before,#allocCard::before,#taxCard::before,#withdrawCard::before,#lifeForm::before{content:"";position:absolute;top:50%;left:50%;width:300%;aspect-ratio:1;background:conic-gradient(from 0deg,transparent 0 55%,var(--trail) 100%);z-index:-2;transform:translate(-50%,-50%) rotate(0);animation:trail-spin 5s linear infinite}
+  #itemForm::after,#settings::after,#allocCard::after,#taxCard::after,#withdrawCard::after,#lifeForm::after{content:"";position:absolute;inset:3px;border-radius:9px;background:#fff;z-index:-1}
+  @keyframes trail-spin{to{transform:translate(-50%,-50%) rotate(360deg)}}
+  @media (prefers-reduced-motion:reduce){#itemForm::before,#settings::before,#allocCard::before,#taxCard::before,#withdrawCard::before,#lifeForm::before{animation:none;background:var(--trail)}}  .plan-modal .modal-content{border:1px solid #e2e7e3;border-radius:12px;overflow:hidden;box-shadow:none}
   .plan-modal .modal-header{background:#285C53;color:white}
   #wordsPanel .entry-example{background:#edf6f3;border-left:3px solid #285C53;border-radius:.4rem;padding:.75rem 1rem}
   .plan-modal .modal-footer{background:#f7f6fa}
@@ -141,7 +145,7 @@
   #itemForm .btn-action-filled{background:var(--kc);border-color:var(--kc)}
   .tip{display:inline-block;width:1.1rem;height:1.1rem;line-height:1.1rem;text-align:center;border-radius:50%;background:#e4e4e4;color:#555;font-size:.7rem;font-weight:700;cursor:help;margin-left:.15rem}
   .chart-box{position:relative;height:360px}
-  .ro #allocCard,.ro #settings,.ro #taxCard,.ro #wordsPanel,.ro #lifeForm,.ro #itemForm,.ro .rail-add,.ro .item-action.e,.ro #lifeBtn,.ro #nlBtn,.ro #planSettingsGroup,.ro #exportBar,.ro #settingsBtn,.ro #tourBtn,.ro #scenario-tab,.ro #shareSection{display:none!important}
+  .ro #allocCard,.ro #settings,.ro #taxCard,.ro #withdrawCard,.ro #wordsPanel,.ro #lifeForm,.ro #itemForm,.ro .rail-add,.ro .item-action.e,.ro #lifeBtn,.ro #nlBtn,.ro #planSettingsGroup,.ro #exportBar,.ro #settingsBtn,.ro #tourBtn,.ro #scenario-tab,.ro #shareSection{display:none!important}
   #logicModal h6{font-weight:700;color:#285C53}
   #logicModal p + h6{border-top:1px solid #dce8e4;padding-top:1rem;margin-top:1rem}
 </style>
@@ -158,21 +162,21 @@
       <div class="modal-header"><h5 class="modal-title" id="logicTitle"><i class="bi bi-question-circle" aria-hidden="true"></i> FAQ / How the numbers work</h5><button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button></div>
       <div class="modal-body small">
         <h6>What is the Magic Number / 4% rule age?</h6>
-        <p>The Magic Number is 25 times the yearly spending your investments need to cover after lasting income, such as a pension or Social Security, is subtracted. The 4% rule age is the first age your projected <em>median</em> net worth reaches that target. It is a rule of thumb, not a guarantee.</p>
+        <p>The Magic Number is 25 times the yearly spending your investments need to cover after lasting income, such as a pension or Social Security, is subtracted. The 4% rule age is the first age your planned net worth reaches that target. It is a rule of thumb, not a guarantee.</p>
         <h6>What is FI age?</h6>
         <p>The earliest age you could stop working and cover your spending through the end of your plan in at least 85% of the simulated markets.</p>
         <h6>Why is my 4% rule age different from my FI age?</h6>
         <p>The <strong>4% rule age</strong> checks your balance at one point in time. Your <strong>FI age</strong> tests what happens next. For example, you might reach the 4% target at 50, but a market drop just after you retire could force you to sell investments at a loss to pay your bills. If too many simulated plans run short, your FI age will be later.</p>
         <p>FI age can also come first. If a pension starts at 65, your savings may only need to cover the full bills until then. The simulation accounts for that change year by year, even if you have not yet reached the 4% target.</p>
         <h6>How does the Monte Carlo simulation work?</h6>
-        <p>The planner runs 1,000 possible market histories. Each year every account earns a random return around an assumed average: employer, IRA and taxable 7% (15-16% volatility), HSA and education 6% (12%), cash 3% (1%), alternative assets 8% (30%). Premium accounts can set their own average return and volatility. Accounts with a fixed growth rate you set skip the randomness. Accounts move mostly together because they share a market shock (correlation about 0.9 for stocks, 0.5 for alternatives, 0 for cash). Returns are independent from year to year.</p>
+        <p>The planner runs 1,000 possible market histories. Each year every account earns a random return around an assumed average: employer, IRA and taxable 7% (15-16% volatility), HSA and education 6% (12%), cash 3% (1%), alternative assets 8% (30%). Premium accounts can set their own average return and volatility. Accounts with a fixed growth rate you set skip the randomness. Accounts move mostly together because they share a market shock (correlation about 0.9 for stocks, 0.5 for alternatives, 0 for cash). Returns are independent from year to year. Growth compounds once a year, after that year's contributions and withdrawals.</p>
         <p>Income, spending, taxes and contributions are the same in every run. Only investment returns vary. Spending and income growth use the rates you entered.</p>
         <h6>What does "Chance plan holds" mean?</h6>
-        <p>The share of the 1,000 runs where your spending is covered every year up to your plan age. A run fails the first year money runs out. After you stop working, spending is covered by cash, then taxable accounts, then retirement accounts, with taxes on withdrawals. Your FI age is the earliest retirement age where at least 85% of runs last, so this card can be below 85% when you are not yet at FI or your plan has a shortfall.</p>
+        <p>The share of the 1,000 runs where your spending is covered every year up to your plan age. A run fails the first year money runs out. After you stop working, spending is covered in the order set in Withdrawal preferences (by default cash, taxable accounts, then retirement accounts), with taxes on withdrawals and required minimum distributions from tax-deferred accounts. Your FI age is the earliest retirement age where at least 85% of runs last, so this card can be below 85% when you are not yet at FI or your plan has a shortfall.</p>
         <h6>What does the Today's dollars switch do?</h6>
         <p>By default the timeline shows future (nominal) dollars, so balances grow with inflation and later years look bigger. Turn on Today's dollars to divide each year by cumulative inflation, so every amount is in the buying power of today's money. It changes how values are displayed, not the simulation, and your FI age is unchanged. Use it to judge whether a future balance will actually feel like enough.</p>
         <h6>What do the chart band and line show?</h6>
-        <p>The line is the median (middle) outcome at each age. The shaded band runs from the 10th to the 90th percentile, so 1 in 10 runs is worse than the bottom edge and 1 in 10 is better than the top edge.</p>
+        <p>The solid line is your plan at average returns: the same path the Cash Flow and Accounts tabs use. The shaded band runs from the 10th to the 90th percentile of 1,000 simulated markets, so 1 in 10 runs is worse than the bottom edge and 1 in 10 is better than the top edge. Average returns sit above the typical (median) simulated market because bad years hurt more than good years help; turn on Median market in the key to see it.</p>
         <h6>How are taxes calculated?</h6>
         <p>Taxes are estimated each year from your income: federal income tax with your filing status, FICA payroll tax, and a flat state estimate. Pre-tax contributions (401k, traditional IRA, HSA) lower taxable income and any refund is counted as extra savings. Tax brackets and limits grow with inflation.</p>
         <h6>How are savings allocated?</h6>
@@ -279,6 +283,30 @@
       <span id="t_err" class="text-danger small"></span>
     </div>
   </section>
+  <section id="withdrawCard" class="card card-body mb-3" aria-labelledby="withdrawTitle" style="display:none">
+    <div class="d-flex align-items-center justify-content-between gap-2 mb-1">
+      <h2 class="h5 mb-0" id="withdrawTitle">Withdrawal preferences</h2>
+      <button class="panel-dismiss" type="button" aria-label="Close withdrawal preferences"><i class="bi bi-x" aria-hidden="true"></i>Close</button>
+    </div>
+    <p class="small text-muted mb-3">Choose which accounts your plan draws on when income does not cover spending, and how required minimum distributions (RMDs) from tax-deferred accounts are handled.</p>
+    <div class="row g-3">
+      <div class="col-12 col-md-6"><label for="w_after" class="form-label small fw-semibold">Withdrawal order after financial independence</label>
+        <select id="w_after" class="form-select">{% for v, l in orders %}<option value="{{ v }}">{{ l }}</option>{% endfor %}</select></div>
+      <div class="col-12 col-md-6"><label for="w_before" class="form-label small fw-semibold">Shortfall order before financial independence</label>
+        <select id="w_before" class="form-select" aria-describedby="w_before_help">{% for v, l in orders %}<option value="{{ v }}">{{ l }}</option>{% endfor %}</select>
+        <div id="w_before_help" class="form-text">Used in years when spending exceeds income and savings.</div></div>
+      <div class="col-12 col-md-6"><div class="form-check form-switch mt-md-4">
+        <input class="form-check-input" type="checkbox" role="switch" id="w_rmds"><label class="form-check-label small fw-semibold" for="w_rmds">Take required minimum distributions</label></div></div>
+      <div class="col-12 col-md-6"><label for="w_rmd_age" class="form-label small fw-semibold">RMDs start at age</label>
+        <select id="w_rmd_age" class="form-select"><option value="73">73</option><option value="75">75</option></select>
+        <div class="form-text">Born 1960 or later: 75. Born 1951&ndash;1959: 73.</div></div>
+    </div>
+    <p class="small text-muted mt-3 mb-0">RMDs use the IRS Uniform Lifetime Table, are taxed as ordinary income, and any amount you do not need to spend is saved to your taxable account.</p>
+    <div class="d-flex flex-wrap align-items-center gap-2 mt-3">
+      <span class="small text-muted">Changes update your plan automatically.</span>
+      <span id="w_err" class="text-danger small"></span>
+    </div>
+  </section>
   <div id="capMsg" class="alert alert-warning py-2 small" role="alert" style="display:none"></div>
 
   <section class="card card-body mb-3" id="wordsPanel" aria-labelledby="nlTitle" style="display:none">
@@ -344,13 +372,13 @@
           <div class="col-md-3 grp g-account">          <label class="form-label small">Contributions <span class="tip" data-bs-toggle="tooltip" title="Pre tax lowers your taxable income now. Post tax does not. Dormant accounts receive no new savings.">?</span></label>
             <select class="form-select" name="contribution_type">{% for v, l in contribution_types %}<option value="{{ v }}">{{ l }}</option>{% endfor %}</select></div>
                     <div class="col-md-3 grp g-account"><label class="form-label small">Yearly limit <span class="tip" data-bs-toggle="tooltip" title="The most you can contribute each year, in today's dollars. Leave blank to use the default for this account type.">?</span></label><div class="input-group"><span class="input-group-text">$</span><input class="form-control" type="number" min="0" name="contribution_limit"></div></div>
-                    <div class="col-md-3 grp g-account g-employer"><label class="form-label small">Employer match <span class="tip" data-bs-toggle="tooltip" title="What your employer adds, as a percent of the linked income's yearly pay.">?</span></label><div class="input-group"><input class="form-control" type="number" step="0.1" min="0" name="employer_match_pct" value="0"><span class="input-group-text">%</span></div></div>
+                    <div class="w-100 grp g-account g-employer"></div><div class="col-md-3 grp g-account g-employer"><label class="form-label small">Employer match <span class="tip" data-bs-toggle="tooltip" title="What your employer adds, as a percent of the linked income's yearly pay.">?</span></label><div class="input-group"><input class="form-control" type="number" step="0.1" min="0" name="employer_match_pct" value="0"><span class="input-group-text">%</span></div></div>
                     <div class="col-md-6 grp g-account g-employer"><label class="form-label small">Match is based on income <span class="tip" data-bs-toggle="tooltip" title="The salary this match is a percent of. The match stops when that income ends.">?</span></label><select class="form-select" name="linked_income"></select></div>
           <div class="col-12 grp g-account form-sec">Growth</div>
-                    <div class="col-md-3 grp g-account"><label class="form-label small">Fixed growth rate? <span class="tip" data-bs-toggle="tooltip" title="No uses Monte Carlo simulation of market returns. Yes uses one steady rate every year.">?</span></label><select class="form-select" name="fixed_growth"><option value="0">No</option><option value="1">Yes</option></select></div>
+                    <div class="col-md-3 grp g-account"><label class="form-label small">Fixed growth rate? <span class="tip" data-bs-toggle="tooltip" title="No uses the average return below for your plan and simulated market swings for the range and success rate. Yes uses one steady rate every year, with no swings.">?</span></label><select class="form-select" name="fixed_growth"><option value="0">No</option><option value="1">Yes</option></select></div>
                     <div class="col-md-3 grp g-account" id="fixedBox"><label class="form-label small">Growth</label><div class="input-group"><input class="form-control" type="number" step="0.1" name="fixed_growth_pct"><span class="input-group-text">%</span></div></div>
-                    <div class="col-md-3 grp g-account" id="retBox"><label class="form-label small">Average return <span class="tip" data-bs-toggle="tooltip" title="The average yearly return you expect from this account, before inflation. Leave blank to use the default for this account type. Premium.">?</span>{% if not premium %} <span class="badge text-bg-warning">Premium</span>{% endif %}</label><div class="input-group"><input class="form-control" type="number" step="0.1" min="-20" max="30" name="return_pct"{% if not premium %} disabled{% endif %}><span class="input-group-text">%</span></div></div>
-                    <div class="col-md-3 grp g-account" id="volBox"><label class="form-label small">Volatility <span class="tip" data-bs-toggle="tooltip" title="How much this account's yearly return swings, as a percent. Leave blank to use the default for this account type. Premium.">?</span>{% if not premium %} <span class="badge text-bg-warning">Premium</span>{% endif %}</label><div class="input-group"><input class="form-control" type="number" step="0.5" min="0" max="80" name="volatility_pct" id="volInput"{% if not premium %} disabled{% endif %}><span class="input-group-text">%</span></div></div>
+                    <div class="col-md-3 grp g-account" id="retBox"><label class="form-label small">Average return <span class="tip" data-bs-toggle="tooltip" title="The average yearly return you expect from this account, before inflation. Your plan path grows at exactly this rate. Leave blank to use the default for this account type. Premium.">?</span>{% if not premium %} <span class="badge text-bg-warning">Premium</span>{% endif %}</label><div class="input-group"><input class="form-control" type="number" step="0.1" min="-20" max="30" name="return_pct"{% if not premium %} disabled{% endif %}><span class="input-group-text">%</span></div></div>
+                    <div class="col-md-3 grp g-account" id="volBox"><label class="form-label small">Volatility <span class="tip" data-bs-toggle="tooltip" title="How much this account's yearly return swings, as a percent. It affects the 10th&ndash;90th range and success rate, not the plan line. Leave blank to use the default for this account type. Premium.">?</span>{% if not premium %} <span class="badge text-bg-warning">Premium</span>{% endif %}</label><div class="input-group"><input class="form-control" type="number" step="0.5" min="0" max="80" name="volatility_pct" id="volInput"{% if not premium %} disabled{% endif %}><span class="input-group-text">%</span></div></div>
         </div>
         <div id="formErr" class="text-danger small mt-2"></div>
         <div class="d-flex gap-2 mt-3">
@@ -391,7 +419,7 @@
             <div class="form-check form-switch small"><input class="form-check-input" type="checkbox" id="real"><label class="form-check-label" for="real">Today's dollars</label></div>
           </div>
           <div class="chart-box"><canvas id="timeline"></canvas></div>
-          <p class="small text-muted mb-0 mt-2">Lines show the 10th, 50th and 90th percentile of 1,000 Monte Carlo simulations. Bars show yearly savings (up) and withdrawals (down).</p>
+          <p class="small text-muted mb-0 mt-2">The line is your plan at average returns; the band is the 10th to 90th percentile of 1,000 Monte Carlo simulations. Bars show yearly savings (up) and withdrawals (down).</p>
         </div>
         <div class="card card-body mb-3">
           <h6 class="mb-2"><i class="bi bi-bar-chart-line card-title-ico" aria-hidden="true"></i>Income, spending, savings rate and tax rate</h6>
@@ -442,16 +470,7 @@
             <h6><i class="bi {% if kind == 'account' %}bi-bank{% elif kind == 'income' %}bi-cash-coin{% else %}bi-receipt{% endif %} card-title-ico" aria-hidden="true"></i>{% if kind == 'account' %}Your account balances over time{% else %}{{ label }} by year{% endif %}</h6>
             {% if premium %}
             {% if kind == 'account' %}
-            <fieldset id="accountPercentile" class="mb-2">
-              <legend class="fs-6">Simulated outcome</legend>
-              <div class="btn-group">
-                {% for p in account_percentiles %}
-                <input class="btn-check" type="radio" name="accountPercentile" id="accountP{{ p }}" value="{{ p }}" {% if p == 50 %}checked{% endif %}>
-                <label class="btn btn-sm btn-outline-secondary" for="accountP{{ p }}">{{ p }}th</label>
-                {% endfor %}
-              </div>
-            </fieldset>
-            <p class="small text-muted">Choose a simulated outcome (10th, 50th or 90th percentile). Each chart value is the account's starting balance for that age in the table. Both use the dollar setting on Overview.</p>
+            <p class="small text-muted">The balances follow your plan at average returns, including contributions, withdrawals and RMDs. Each chart value is the account's starting balance for that age in the table. Both use the dollar setting on Overview.</p>
             {% else %}
             <p class="small text-muted">Each bar represents one year of your plan, with a segment for each item in that year's dollars.</p>
             {% endif %}
@@ -513,6 +532,7 @@
   document.querySelectorAll('.lock-note').forEach(n => n.innerHTML = `<div class="p-3 text-center rounded" style="background:#f4f1ec">&#128274; This is a Premium feature. <a href="${UPGRADE_URL}">${"{% if user.is_authenticated %}Upgrade to Premium{% else %}Sign up to upgrade{% endif %}"}</a> to unlock it.</div>`);
   const $ = s => document.querySelector(s);
   const money = n => (n < 0 ? '-$' : '$') + Math.abs(Math.round(n)).toLocaleString();
+  const short = n => { const a = Math.abs(n), s = n < 0 ? '-$' : '$', f = (v, u) => s + (+v.toFixed(v < 10 ? 2 : v < 100 ? 1 : 0)) + u; return a >= 1e9 ? f(a/1e9,'B') : a >= 1e6 ? f(a/1e6,'M') : a >= 1e3 ? f(a/1e3,'K') : s + Math.round(a); };
   const COLORS = {income:'#285C53', expense:'#EC652B', account:'#4F378A'};
   const ICONS = {income:'bi-cash-coin', expense:'bi-receipt', account:'bi-bank'};
   Chart.defaults.font.family = 'Inter, system-ui, sans-serif';
@@ -639,7 +659,7 @@
     }
     $('#viewCard').querySelector('.chart-box').style.display=''; $('#viewLock').style.display='none';
     const ages = R.ages.map(String);
-    $('#viewTitle').textContent = i.name + ' \u2013 projected balance (median, with 10th\u201390th percentile range)';
+    $('#viewTitle').textContent = i.name + ' \u2013 projected balance (plan, with 10th\u201390th percentile range)';
     $('#viewCard').style.display = 'block';
     if (ic) ic.destroy();
     const color = COLORS.account, defl = R.defl;
@@ -650,7 +670,7 @@
       {label:'10th percentile', data:adj(rows[0]), borderColor:color+'55', borderDash:[4,3], pointRadius:0, fill:false}]},
       options:{responsive:true, maintainAspectRatio:false, interaction:{mode:'index', intersect:false},
         plugins:{fiMarker:{age:R.fi_age}, legend:{display:true, position:'bottom'}, tooltip:{callbacks:{label:c=>c.dataset.label+': '+money(c.parsed.y)}}},
-        scales:{y:{ticks:{callback:v=>money(v)}}, x:{ticks:{maxTicksLimit:14}}}}, plugins:[fiMarker]});
+        scales:{y:{ticks:{callback:v=>short(v)}}, x:{ticks:{maxTicksLimit:14}}}}, plugins:[fiMarker]});
     $('#viewCard').scrollIntoView({behavior:'smooth', block:'nearest'});
   }
   function viewItem(i){
@@ -671,7 +691,7 @@
     if (ic) ic.destroy();
     ic = new Chart($('#itemChart'), {type:'bar', data:{labels:ages.map(String), datasets:[{label:'Per year', data, backgroundColor:color}]},
       options:{responsive:true, maintainAspectRatio:false, plugins:{fiMarker:{age:R.fi_age}, legend:{display:false}, tooltip:{callbacks:{label:c=>money(c.parsed.y)+' / year'}}},
-        scales:{y:{ticks:{callback:v=>money(v)}}, x:{ticks:{maxTicksLimit:14}}}}, plugins:[fiMarker]});
+        scales:{y:{ticks:{callback:v=>short(v)}}, x:{ticks:{maxTicksLimit:14}}}}, plugins:[fiMarker]});
     $('#viewCard').scrollIntoView({behavior:'smooth', block:'nearest'});
     $('#viewClose').focus({preventScroll:true});
   }
@@ -682,6 +702,7 @@
     $('#settingsBtn').setAttribute('aria-expanded','false');
     $('#allocBtn').setAttribute('aria-expanded','false');
     $('#taxBtn').setAttribute('aria-expanded','false');
+    $('#withdrawBtn').setAttribute('aria-expanded','false');
   }
   $('#viewClose').onclick = closeWorkspace;
 
@@ -961,6 +982,7 @@
     $('#s_age').value = s.age; $('#s_plan').value = s.plan_to_age;
     $('#s_status').value = s.filing_status; $('#s_state').value = s.state; showStateTax();
     if ($('#s_name')) $('#s_name').value = s.name;
+    $('#w_after').value = s.withdrawal_order; $('#w_before').value = s.pre_fi_order; $('#w_rmds').checked = s.rmds; $('#w_rmd_age').value = s.rmd_age; $('#w_rmd_age').disabled = !s.rmds;
     $('#scName').textContent = s.name;
   }
   const STATE_RATES = JSON.parse($('#lab-state-rates').textContent);
@@ -984,7 +1006,7 @@
     box.replaceChildren(strong, body);
   }
   $('#s_state').addEventListener('change', showStateTax);
-  for (const trigger of [$('#settingsBtn'), $('#allocBtn'), $('#taxBtn')]){
+  for (const trigger of [$('#settingsBtn'), $('#allocBtn'), $('#taxBtn'), $('#withdrawBtn')]){
     const panel = document.getElementById(trigger.getAttribute('aria-controls'));
     const dismiss = panel.querySelector('.panel-dismiss');
     trigger.onclick = () => {
@@ -1013,6 +1035,12 @@
       };
       $('#s_status').addEventListener('change', saveTax);
       $('#s_state').addEventListener('change', saveTax);
+      const saveWithdraw = async () => {
+        const r = await post(urls.settings, {withdrawal_order:$('#w_after').value, pre_fi_order:$('#w_before').value, rmds:$('#w_rmds').checked, rmd_age:Number($('#w_rmd_age').value)});
+        $('#w_err').textContent = r.ok ? '' : (r.data.error || 'Invalid withdrawal preferences.');
+        if (r.ok){ S = r.data; render(); }
+      };
+      for (const id of ['#w_after','#w_before','#w_rmds','#w_rmd_age']) $(id).addEventListener('change', saveWithdraw);
 
   const statOpen = new Set();
   const STAT_PAL = ['#285C53','#315773','#E0A526','#EC652B','#4F378A','#28A06E','#3C7DD9','#B5446E'];
@@ -1114,7 +1142,7 @@
     }
     add(s.age, 'Today', 'Your plan starts here.');
     add(s.plan_to_age, 'Plan end', 'Last year of your projection.');
-    add(R.rule_age, '4% rule', 'Projected median net worth reaches your 4% rule target.');
+    add(R.rule_age, '4% rule', 'Your plan net worth reaches your 4% rule target.');
     add(R.fi_age, 'FI age', 'Projected financial independence.');
     for (const i of items){
       if (i.kind === 'account' || i.frequency !== 'once') continue;
@@ -1235,25 +1263,54 @@
     g.beginPath(); g.moveTo(x,top); g.lineTo(x,bottom); g.stroke(); g.fillStyle='#EC652B'; g.fillText('FI age '+fi+' (simulation)', x+4, top+12); g.restore();
   }};
 
+  // Shared "clean line chart" look: dashed horizontal grid, no axis lines, ring-dot hover, card tooltip, circle legend.
+  const crosshair = {id:'crosshair', afterDatasetsDraw(c){
+    const a = c.tooltip && c.tooltip.getActiveElements && c.tooltip.getActiveElements();
+    if (!a || !a.length) return;
+    const x = a[0].element.x, {top,bottom} = c.chartArea, g = c.ctx;
+    g.save(); g.strokeStyle = '#d9ded9'; g.lineWidth = 1; g.beginPath(); g.moveTo(x,top); g.lineTo(x,bottom); g.stroke(); g.restore();
+  }};
+  function cleanLook(data, opts, legend){
+    data.datasets.forEach(d => {
+      if ((d.type || 'line') !== 'line') return;
+      const col = String(d.borderColor).slice(0,7);
+      Object.assign(d, {pointHoverRadius:5, pointHoverBorderWidth:2, pointHoverBackgroundColor:'#fff', pointHoverBorderColor:col, tension:0});
+    });
+    const sc = opts.scales;
+    Object.keys(sc).forEach(k => {
+      const s = sc[k]; s.border = {display:false};
+      s.ticks = Object.assign({padding:8}, s.ticks);
+      if (k === 'x') s.grid = {display:false};
+      else if (s.grid === undefined || s.grid.drawOnChartArea !== false) s.grid = {color:'#e4e8e4', borderDash:[4,4], drawTicks:false};
+      else s.grid = Object.assign({drawTicks:false}, s.grid);
+    });
+    const p = opts.plugins;
+    p.legend = {display:true, position:'top', align:'end', labels:{usePointStyle:true, pointStyle:'circle', boxWidth:8, boxHeight:8, padding:14, filter: legend}};
+    Object.assign(p.tooltip, {backgroundColor:'#fff', titleColor:'#5d6b66', bodyColor:'#1f2d29', borderColor:'#e2e7e3', borderWidth:1, padding:12, cornerRadius:8, usePointStyle:true, boxPadding:4, titleFont:{weight:'600', size:12}});
+    return opts;
+  }
   function renderTimeline(){
     const R = S.results, k = $('#real').checked ? R.defl : R.ages.map(()=>1);
     const m = a => a.map((v,i) => Math.round(v*k[i]));
     const data = {labels:R.ages.map(String), datasets:[
-      {type:'line', label:'Net worth (median)', data:m(R.p50), borderColor:'#285C53', backgroundColor:'#285C53', pointRadius:0, borderWidth:3, yAxisID:'y', order:1},
+      {type:'line', label:'Net worth (plan)', data:m(R.plan), borderColor:'#285C53', backgroundColor:'#285C53', pointRadius:0, borderWidth:3, yAxisID:'y', order:1},
       {type:'line', label:'10th percentile', data:m(R.p10), borderColor:'#285C5366', pointRadius:0, borderWidth:1, yAxisID:'y', order:2},
-      {type:'line', label:'90th percentile', data:m(R.p90), borderColor:'#285C5366', pointRadius:0, borderWidth:1, fill:'-2', backgroundColor:'#285C5314', yAxisID:'y', order:2},
+      {type:'line', label:'90th percentile', data:m(R.p90), borderColor:'#285C5366', pointRadius:0, borderWidth:1, fill:'-1', backgroundColor:'#285C5314', yAxisID:'y', order:2},
+      {type:'line', label:'Median market', data:m(R.p50), borderColor:'#315773', borderDash:[2,3], pointRadius:0, borderWidth:2, hidden:true, yAxisID:'y', order:2},
       {type:'line', label:'Magic number (4% rule)', data:m(R.magic), borderColor:'#4F378A', borderDash:[6,4], pointRadius:0, borderWidth:2, yAxisID:'y', order:1},
       {type:'bar', label:'Saved', data:m(R.saved),       backgroundColor:'#28A06E', yAxisID:'y1', order:3},
             {type:'bar', label:'Withdrawn', data:m(R.withdrawn), backgroundColor:'#EC652B', yAxisID:'y1', order:3}]};
     const opts = {responsive:true, maintainAspectRatio:false, interaction:{mode:'index', intersect:false},
       plugins:{fiMarker:{age:R.fi_age}, tooltip:{callbacks:{label:c=>c.dataset.label+': '+money(c.parsed.y)}}},
-      scales:{y:{ticks:{callback:v=>money(v)}}, y1:{position:'right', grid:{drawOnChartArea:false}, ticks:{callback:v=>money(v)}},
+      scales:{y:{ticks:{callback:v=>short(v)}}, y1:{position:'right', grid:{drawOnChartArea:false}, ticks:{callback:v=>short(v)}},
               x:{ticks:{maxTicksLimit:12}}}};
+    cleanLook(data, opts);
     if (tl){ tl.data = data; tl.options = opts; tl.update(); }
-    else tl = new Chart($('#timeline'), {data, options:opts, plugins:[fiMarker]});
+    else tl = new Chart($('#timeline'), {data, options:opts, plugins:[fiMarker, crosshair]});
   }
 
   const CAT_COLORS = {income:'#28A06E', withdrawal:'#285C53', cash:'#8A9A95', shortfall:'#8B0000', expense:'#EC652B', tax:'#C0392B', saved:'#315773', other:'#AAB5B1'};
+  const isTaxNode = n => /^(Federal|State|Payroll) tax$|^Tax on withdrawals$/.test(n);
   function renderCategories(){
     const R = S.results, sl = $('#yearSlider'), cs = $('#catSlider');
     cs.min = 0; cs.max = R.ages.length - 1; cs.value = sl.value;
@@ -1265,7 +1322,7 @@
         const type = from === 'Shortfall' ? 'shortfall' : /^Cash savings/.test(from) ? 'cash' : /\(withdrawal\)$/.test(from) ? 'withdrawal' : 'income';
         ins.push({label:from, value:v, type});
       } else if (from === 'Money in'){
-        if (/tax/i.test(to)) tax += v;
+        if (isTaxNode(to)) tax += v;
         else outs.push({label:to, value:v, type: /\(saved\)$/.test(to) ? 'saved' : to === 'Unallocated cash' ? 'other' : 'expense'});
       }
     });
@@ -1310,7 +1367,7 @@
     if (+sl.value > +sl.max) sl.value = 0;
     const i = +sl.value; $('#sankeyAge').textContent = R.ages[i];
     const flows = R.sankey[i].map(([from,to,flow]) => ({from,to,flow}));
-    const color = n => n==='Money in' ? '#999' : /tax/i.test(n) ? '#C0392B' : n==='Shortfall' ? '#8B0000' : n==='Unallocated cash' || /^Cash savings/.test(n) ? '#AAA' : COLORS[R.node_kinds[n]] || '#EC652B';
+    const color = n => n==='Money in' ? '#999' : isTaxNode(n) ? '#C0392B' : n==='Shortfall' ? '#8B0000' : n==='Unallocated cash' || /^Cash savings/.test(n) ? '#AAA' : COLORS[R.node_kinds[n]] || '#EC652B';
     const cfg = {type:'sankey', data:{datasets:[{data:flows, colorFrom:c=>color(c.dataset.data[c.dataIndex].from), colorTo:c=>color(c.dataset.data[c.dataIndex].to), size:'max', font:{size:12}}]},
       options:{responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false}}}};
     if (sk) sk.destroy();
@@ -1325,7 +1382,7 @@
     const body = $('#activityRows'); body.replaceChildren();
     const totals = [0, 0, 0, 0];
     for (const a of R.breakdown.account){
-      const {balances, withdrawals} = a.runs[accountPercentile()];
+      const {balances, withdrawals} = a;
       const row = body.insertRow(), label = document.createElement('th');
       label.scope = 'row'; label.className = 'text-start'; label.textContent = a.label; row.appendChild(label);
       [balances[t], a.contributions[t], withdrawals[t], balances[t+1]].forEach((v, k) => {
@@ -1347,10 +1404,9 @@
     slider.value = R.ages.includes(age) ? age : R.ages[0];
     renderActivityRows();
   }
-  const accountPercentile = () => $('#accountPercentile input:checked').value;
   if (PREMIUM){
     $('#activityAge').addEventListener('input', renderActivityRows);
-    $('#accountPercentile').addEventListener('change', () => renderBreakdown('account'));
+    
   }
 
   function renderAgeTable(kind, rows){
@@ -1373,11 +1429,11 @@
     if (!rows.length){ if (chart) chart.destroy(); return; }
     const pal = ['#4F378A','#285C53','#EC652B','#28A06E','#8E6BD1','#D4A017','#3C7DD9','#B5446E'];
     const data = {labels:R.ages.map(String), datasets:rows.map((row,n) => ({
-      label:row.label, data:accounts ? row.runs[accountPercentile()].balances.slice(0, -1).map((v,t)=>Math.round(v*($('#real').checked ? R.defl[t] : 1))) : row.values,
+      label:row.label, data:accounts ? row.balances.slice(0, -1).map((v,t)=>Math.round(v*($('#real').checked ? R.defl[t] : 1))) : row.values,
       backgroundColor:pal[n%pal.length], borderColor:'#fff', borderWidth:1, pointRadius:0, fill:accounts}))};
     const opts = {responsive:true, maintainAspectRatio:false, interaction:{mode:'index', intersect:false},
       plugins:{fiMarker:{age:R.fi_age}, legend:{position:'bottom'}, tooltip:{callbacks:{label:c=>c.dataset.label+': '+money(c.parsed.y)}}},
-      scales:{y:{stacked:true, ticks:{callback:v=>money(v)}}, x:{stacked:true, title:{display:true,text:'Age'},ticks:{maxTicksLimit:12}}}};
+      scales:{y:{stacked:true, ticks:{callback:v=>short(v)}}, x:{stacked:true, title:{display:true,text:'Age'},ticks:{maxTicksLimit:12}}}};
     if (chart){ chart.data = data; chart.options = opts; chart.update(); }
     else new Chart(canvas, {type:accounts ? 'line' : 'bar', data, options:opts, plugins:[fiMarker]});
   }
@@ -1385,15 +1441,18 @@
   function renderCashLines(){
     const R = S.results;
     const data = {labels:R.ages.map(String), datasets:[
-      {label:'Income', data:R.income, borderColor:'#285C53', backgroundColor:'#285C53', pointRadius:0, borderWidth:2, yAxisID:'y'},
+      {label:'Income', data:R.income, borderColor:'#28A06E', backgroundColor:'#28A06E', fill:false, pointRadius:0, borderWidth:2, yAxisID:'y'},
       {label:'Spending (excl. taxes)', data:R.expenses, borderColor:'#EC652B', backgroundColor:'#EC652B', pointRadius:0, borderWidth:2, yAxisID:'y'},
-      {label:'Taxes', data:R.taxes, borderColor:'#C0392B', backgroundColor:'#C0392B', pointRadius:0, borderWidth:1, borderDash:[4,3], yAxisID:'y'},
+      {label:'Taxes', data:R.taxes, borderColor:'#C0392B', backgroundColor:'#C0392B', pointRadius:0, borderWidth:2, yAxisID:'y'},
       {label:'Tax rate', data:R.tax_rate, borderColor:'#315773', backgroundColor:'#315773', pointRadius:0, borderWidth:2, borderDash:[7,3], yAxisID:'y1', spanGaps:false},
-      {label:'Savings rate', data:R.savings_rate, borderColor:'#4F378A', backgroundColor:'#4F378A', pointRadius:0, borderWidth:2, yAxisID:'y1', spanGaps:false}]};
+      {label:'Savings rate', data:R.savings_rate, borderColor:'#4F378A', backgroundColor:'#4F378A', pointRadius:0, borderWidth:2, borderDash:[7,3], yAxisID:'y1', spanGaps:false}]};
     const opts = {responsive:true, maintainAspectRatio:false, interaction:{mode:'index', intersect:false},
       plugins:{fiMarker:{age:R.fi_age}, legend:{position:'bottom'}, tooltip:{callbacks:{label:c=>c.dataset.label+': '+(c.dataset.yAxisID==='y1' ? (c.parsed.y==null?'\u2013':c.parsed.y+'%') : money(c.parsed.y))}}},
-      scales:{y:{ticks:{callback:v=>money(v)}}, y1:{position:'right', min:0, max:100, grid:{drawOnChartArea:false}, ticks:{callback:v=>v+'%'}}, x:{ticks:{maxTicksLimit:12}}}};
-    if (cl){ cl.data = data; cl.options = opts; cl.update(); } else cl = new Chart($('#cashLines'), {type:'line', data, options:opts, plugins:[fiMarker]});
+      scales:{y:{ticks:{callback:v=>short(v)}}, y1:{position:'right', min:0, max:100, grid:{drawOnChartArea:false}, ticks:{callback:v=>v+'%'}}, x:{ticks:{maxTicksLimit:12}}}};
+    cleanLook(data, opts);
+    const ringKey = {'Tax rate':'#D6E0EA', 'Savings rate':'#DCD3EE'};
+    opts.plugins.legend.labels.generateLabels = ch => Chart.defaults.plugins.legend.labels.generateLabels(ch).map(l => ringKey[l.text] ? {...l, fillStyle:ringKey[l.text], lineWidth:3} : l);
+    if (cl){ cl.data = data; cl.options = opts; cl.update(); } else cl = new Chart($('#cashLines'), {type:'line', data, options:opts, plugins:[fiMarker, crosshair]});
   }
 
   function renderTax(){
@@ -1406,10 +1465,11 @@
     const row = (l, v, o={}) => `<div class="tr-row${o.sub ? ' sub' : ''}${o.total ? ' total' : ''}"><span class="nm">${esc(l)}</span><span class="pc">${o.nopct ? '' : pc(v)}</span><span class="am">${o.neg && v ? '\u2212' : ''}${money(v)}</span></div>`;
     const list = arr => arr.map(x => ({l:x.label, v:x.values[i]})).filter(x => x.v);
     const sec = (title, inner) => `<section class="tr-sec"><h6>${title}</h6>${inner}</section>`;
-    const inc = list(T.taxable_items), dc = list(T.deferred_contrib), de = list(T.deferred_exp);
+    const wo = list(T.withdrawal_ordinary), wg = list(T.withdrawal_gains), inc = list(T.taxable_items), dc = list(T.deferred_contrib), de = list(T.deferred_exp);
     const none = t => `<p class="tr-none">${t}</p>`;
     const taxes = T.fed[i] + T.payroll[i] + T.state[i] + T.withdrawal[i];
     let h = sec('1. Taxable income', (inc.length ? inc.map(x => row(x.l, x.v, {sub:1})).join('') : none('No taxable income this year.')) + row('Gross taxable income', T.taxable_gross[i], {total:1}));
+    if (wo.length || wg.length) h += sec('Retirement withdrawals', wo.map(x => row(x.l + ' (taxed as income, includes any RMD)', x.v, {sub:1, nopct:1})).join('') + wg.map(x => row(x.l + ' (taxed as capital gains)', x.v, {sub:1, nopct:1})).join(''));
     h += sec('2. Tax-deferred contributions', (dc.length ? dc.map(x => row(x.l, x.v, {sub:1, neg:1})).join('') : none('No pre-tax contributions this year.')) + row('Total contributions', T.deferred_contrib_total[i], {total:1, neg:1}));
     h += sec('3. Tax-deferred expenses', (de.length ? de.map(x => row(x.l, x.v, {sub:1, neg:1})).join('') : none('No tax-deferred expenses this year.')) + row('Total expenses', T.deferred_exp_total[i], {total:1, neg:1}));
     h += sec('4. Total taxable income', row('Income subject to income tax', T.taxable_total[i], {total:1}));

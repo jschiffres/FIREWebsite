@@ -24,7 +24,8 @@
     <section class="rail-section" id="planSettingsGroup" aria-labelledby="planSettingsTitle">
       <h2 class="rail-label" id="planSettingsTitle">Plan Settings</h2>
       <button class="rail-action" id="allocBtn" type="button" aria-controls="allocCard" aria-expanded="false"><i class="bi bi-sliders" aria-hidden="true"></i>Savings preferences</button>
-            <button class="rail-action" id="taxBtn" type="button" aria-controls="taxCard" aria-expanded="false"><i class="bi bi-sliders" aria-hidden="true"></i>Tax preferences</button>    </section>
+            <button class="rail-action" id="taxBtn" type="button" aria-controls="taxCard" aria-expanded="false"><i class="bi bi-sliders" aria-hidden="true"></i>Tax preferences</button>
+            <button class="rail-action" id="withdrawBtn" type="button" aria-controls="withdrawCard" aria-expanded="false"><i class="bi bi-box-arrow-down" aria-hidden="true"></i>Withdrawal preferences</button>    </section>
     <section class="rail-section" id="exportBar" aria-labelledby="exportTitle">
       <h2 class="rail-label" id="exportTitle">Plan Export</h2>
       <a class="rail-action" href="{% url 'lab_export_csv' sc.pk %}"{% if not premium %} title="Premium feature"{% endif %}><i class="bi bi-filetype-csv" aria-hidden="true"></i>CSV{% if not premium %} <span aria-hidden="true">&#128274;</span>{% endif %}</a>

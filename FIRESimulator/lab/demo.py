@@ -12,10 +12,10 @@ def _build():
         sc = starters.create_from_starter('single')
         res = state(sc, premium=True)['results']
         transaction.set_rollback(True)
-    keys = ('ages', 'p10', 'p50', 'p90', 'magic', 'saved', 'withdrawn', 'defl', 'fi_age', 'sankey', 'node_kinds',
+    keys = ('ages', 'p10', 'p50', 'p90', 'plan', 'magic', 'saved', 'withdrawn', 'defl', 'fi_age', 'sankey', 'node_kinds',
             'success_pct', 'fi_number')
     data = {k: res[k] for k in keys}
-    data['accounts'] = [{'label': a['label'], 'runs': {p: {'balances': r['balances']} for p, r in a['runs'].items()}}
+    data['accounts'] = [{'label': a['label'], 'balances': a['balances']}
                         for a in res['breakdown']['account']]
     data['start_age'] = starters.STARTERS['single']['age']
     return data

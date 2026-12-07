@@ -93,11 +93,17 @@ def serialize_item(it):
     return d
 
 
+def _cfg(sc):
+    return {'age': sc.age, 'plan_to_age': sc.plan_to_age, 'filing_status': sc.filing_status,
+            'state': sc.state, 'seed': sc.id.int % (2 ** 32), 'pre_fi_order': sc.pre_fi_order,
+            'withdrawal_order': sc.withdrawal_order, 'rmds': sc.rmds, 'rmd_age': sc.rmd_age}
+
+
 def state(sc, premium=False, *, retirement_table=False):
     items = [serialize_item(i) for i in sc.items.all()]
-    cfg = {'age': sc.age, 'plan_to_age': sc.plan_to_age, 'filing_status': sc.filing_status,
-           'state': sc.state, 'seed': sc.id.int % (2 ** 32)}
-    return {'scenario': {**{k: cfg[k] for k in ('age', 'plan_to_age', 'filing_status', 'state')}, 'name': sc.name},
+    cfg = _cfg(sc)
+    return {'scenario': {**{k: cfg[k] for k in ('age', 'plan_to_age', 'filing_status', 'state', 'pre_fi_order',
+                                                'withdrawal_order', 'rmds', 'rmd_age')}, 'name': sc.name},
             'items': items, 'premium': premium, 'results': simulation.run(cfg, items, extras=premium, retirement_table=retirement_table),
             'item_cap': None if premium else FREE_ITEM_LIMIT,
             'nl_left': None if premium else max(0, FREE_NL_USES - sc.nl_uses)}
@@ -232,7 +238,7 @@ def _dashboard(request, sc, *, readonly=False):
         'sc': sc, 'state': state(sc, premium), 'states': taxes.state_choices(),
                 'state_rates': {code: {'name': name, 'rate': rate, 'structure': taxes.state_structure(code)} for code, (name, rate) in taxes.STATE_RATES.items()},
         'detail_tabs': [('income', 'Incomes'), ('expense', 'Expenses'), ('account', 'Accounts')],
-        'account_percentiles': simulation.ACCOUNT_PERCENTILES,
+        'orders': Scenario.ORDERS,
         'frequencies': [f for f in Item.FREQUENCIES if f[0] != 'once'], 'account_types': Item.ACCOUNT_TYPES,
         'contribution_types': [c for c in Item.CONTRIBUTION_TYPES if c[0] != 'none'],
         'premium': premium, 'mine': mine, 'readonly': readonly, 'share_url': share_url,
@@ -324,7 +330,8 @@ def duplicate(request, pk):
     with transaction.atomic():
         copy = Scenario.objects.create(
             owner=sc.owner, name=sc.name[:60 - len(suffix)] + suffix, age=sc.age, plan_to_age=sc.plan_to_age,
-            filing_status=sc.filing_status, state=sc.state)
+            filing_status=sc.filing_status, state=sc.state, pre_fi_order=sc.pre_fi_order,
+            withdrawal_order=sc.withdrawal_order, rmds=sc.rmds, rmd_age=sc.rmd_age)
         made = {}
         for old in sc.items.all():
             fields = {f.name: getattr(old, f.name) for f in Item._meta.concrete_fields
@@ -500,8 +507,7 @@ def what_if(request, pk):
     items = [serialize_item(i) for i in sc.items.all()]
     if not items:
         return JsonResponse({'fi_age': None, 'success_pct': None})
-    cfg = {'age': sc.age, 'plan_to_age': sc.plan_to_age, 'filing_status': sc.filing_status,
-           'state': sc.state, 'seed': sc.id.int % (2 ** 32)}
+    cfg = _cfg(sc)
     return JsonResponse(simulation.what_if(cfg, items, retire, delta, spend))
 
 
@@ -529,10 +535,10 @@ def compare(request):
             'income': r['income'][0] if r.get('income') else None,
             'expenses': r['expenses'][0] if r.get('expenses') else None,
             'savings_rate': r['savings_rate'][0] if r.get('savings_rate') else None,
-            'at_fi': (r['p50'][r['ages'].index(r['fi_age'])] if r.get('fi_age') in r.get('ages', []) else None),
+            'at_fi': (r['plan'][r['ages'].index(r['fi_age'])] if r.get('fi_age') in r.get('ages', []) else None),
         })
     chart = {'datasets': [{'label': row['sc'].name,
-                           'data': [{'x': a, 'y': v} for a, v in zip(row['r']['ages'], row['r'].get('p50', []))]}
+                           'data': [{'x': a, 'y': v} for a, v in zip(row['r']['ages'], row['r'].get('plan', []))]}
                           for row in rows]}
     return render(request, 'lab/compare.html', {'rows': rows, 'chart': chart})
 
@@ -562,6 +568,16 @@ def settings_view(request, pk):
         sc.filing_status = data['filing_status']
     if data.get('state') in dict(taxes.state_choices()):
         sc.state = data['state']
+    orders = dict(Scenario.ORDERS)
+    for key in ('pre_fi_order', 'withdrawal_order'):
+        if data.get(key) in orders:
+            setattr(sc, key, data[key])
+    if 'rmds' in data:
+        sc.rmds = bool(data['rmds'])
+    if 'rmd_age' in data:
+        if data['rmd_age'] not in (73, 75):
+            return JsonResponse({'error': 'RMDs start at age 73 or 75.'}, status=400)
+        sc.rmd_age = data['rmd_age']
     sc.age, sc.plan_to_age = age, plan
     name = str(data.get('name', '')).strip()[:60]
     if name:
