@@ -1,14 +1,14 @@
 {% extends 'FIRE/base.html' %}
-{% block title %}FAQ: Financial Independence & the FI Number | FI Planner{% endblock %}
-{% block description %}Answers to common questions about financial independence, the FI number, the 4% rule, Coast FI, how FI Planner projections work, privacy and Premium.{% endblock %}
-{% block og_title %}Frequently asked questions | FI Planner{% endblock %}
+{% block title %}FAQ: Financial Independence & the FI Number | michifi{% endblock %}
+{% block description %}Answers to common questions about financial independence, the FI number, the 4% rule, Coast FI, how michifi projections work, privacy and Premium.{% endblock %}
+{% block og_title %}Frequently asked questions | michifi{% endblock %}
 {% block head_extra %}<script type="application/ld+json">{{ faq_schema_json|safe }}</script>
 {% endblock %}
 
 {% block content %}
 <div class="container mt-4 mb-5" style="max-width: 800px;">
     <h1 class="fs-3 fw-bold">Frequently asked questions</h1>
-    <p class="text-muted">Everything you need to know about financial independence and how FI Planner works. Can't find an answer? <a href="mailto:hello@fiplanner.app">Email us</a>.</p>
+    <p class="text-muted">Everything you need to know about financial independence and how michifi works. Can't find an answer? <a href="mailto:hello@michifi.com">Email us</a>.</p>
 
     {% for section in sections %}
     <h2 class="fs-5 fw-bold mt-4">{{ section.title }}</h2>
@@ -23,6 +23,6 @@
     {% endfor %}
 
     <p class="mt-4">Want to go deeper? Browse our <a href="{% url 'learn' %}">guides</a>: <a href="{% url 'learn_article' 'what-is-fire' %}">What is FIRE?</a>, <a href="{% url 'learn_article' 'what-is-coast-fire' %}">What is Coast FIRE?</a> and <a href="{% url 'learn_article' 'fire-number-and-the-4-percent-rule' %}">the 4% rule</a>, or try the <a href="{% url 'fire_calculator' %}">FIRE calculator</a>.</p>
-    <p class="mt-2 small text-muted">FI Planner is an educational tool and not financial advice. See <a href="{% url 'about' %}">Assumptions &amp; Disclaimer</a>.</p>
+    <p class="mt-2 small text-muted">michifi is an educational tool and not financial advice. See <a href="{% url 'about' %}">Assumptions &amp; Disclaimer</a>.</p>
 </div>
 {% endblock %}

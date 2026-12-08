@@ -1,0 +1,11 @@
+{% load static %}
+<svg class="mf-mark" viewBox="0 0 840 420" xmlns="http://www.w3.org/2000/svg" {% if label %}role="img" aria-label="{{ label }}"{% else %}aria-hidden="true" focusable="false"{% endif %}>
+  <defs>
+    <mask id="{{ uid }}-reveal" maskUnits="userSpaceOnUse" x="0" y="0" width="840" height="420">
+      <path class="mf-reveal" pathLength="1" fill="none" stroke="white" stroke-width="256" stroke-linecap="round"
+            d="M-112 478 C30 437 97 284 171 146 S284 45 344 178 S428 339 488 226
+               S616 28 664 139 S762 386 915 459"/>
+    </mask>
+  </defs>
+  <image href="{% static 'michifi-mark.svg' %}{% if variant == 'dark' %}#on-dark{% endif %}" width="840" height="420" mask="url(#{{ uid }}-reveal)"/>
+</svg>

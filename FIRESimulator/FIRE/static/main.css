@@ -637,3 +637,18 @@ tr {
 .account-features li{display:flex;align-items:baseline;gap:.65rem;padding:.75rem 1rem;border:1px solid #e8e2ef;border-radius:.75rem;background:white}
 .account-danger{border:1px solid #e9c9cc;border-left:4px solid #a43545;background:#fffafb;box-shadow:none}
 @media (min-width:768px){.account-features{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* michifi brand */
+.appname,#footer .footer-brand{display:inline-flex;align-items:center;gap:.6rem}
+.brand-mark{display:inline-block;width:68px;height:35px;flex:none;filter:drop-shadow(0 0 10px rgba(143,224,192,.55))}
+.brand-mark .mf-mark{width:100%;height:100%;display:block;overflow:visible}
+.brand-word{font-weight:700;font-size:1.8rem;letter-spacing:-.03em;line-height:1;text-transform:lowercase;color:#fff}
+#footer .footer-slogan{color:#a9d3c4;font-size:.95rem;font-weight:500}
+@media (prefers-reduced-motion:no-preference){
+  .mf-reveal{stroke-dasharray:1 1;animation:mf-trace 1.4s ease-in-out}
+  @keyframes mf-trace{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+}
+.hero-brand{display:flex;flex-direction:column;align-items:center;gap:1.25rem}
+.hero-mark{width:100%;max-width:460px}
+.hero-mark .mf-mark{width:100%;height:auto;display:block;overflow:visible;filter:drop-shadow(0 .9rem 1.2rem rgba(40,92,83,.22))}
+.hero-slogan{margin:0;color:#0d3d30;font-size:clamp(1.25rem,3.2vw,1.75rem);font-weight:500;letter-spacing:-.01em}

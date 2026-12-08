@@ -148,7 +148,7 @@ class EmailVerificationAndGoogleTests(TestCase):
         from django.core import mail
         self.client.post(reverse('signupuser'), {'email': 'newbie@example.com',
                                                  'password1': 'Str0ng-pass-99', 'password2': 'Str0ng-pass-99'})
-        self.assertTrue(any('Confirm your FI Planner email' in m.subject for m in mail.outbox))
+        self.assertTrue(any('Confirm your michifi email' in m.subject for m in mail.outbox))
         user = User.objects.get(email='newbie@example.com')
         self.assertEqual(user.username, 'newbie')
         with self.settings(PREMIUM_DEMO_UPGRADE=True):
@@ -528,7 +528,7 @@ class StripeBillingTests(TestCase):
         mail.outbox.clear()
         send('customer.subscription.created', 'active')
         send('customer.subscription.updated', 'active')
-        self.assertEqual([m.subject for m in mail.outbox], ['Welcome to FI Planner Premium'])
+        self.assertEqual([m.subject for m in mail.outbox], ['Welcome to michifi Premium'])
         self.assertIn('Premium', mail.outbox[0].body)
         self.assertNotIn('<', mail.outbox[0].body)
         send('customer.subscription.deleted', 'canceled')
@@ -564,7 +564,7 @@ class LegalAndEmailTemplateTests(TestCase):
         self.client.post(reverse('password_reset'), {'email': 'reset@example.com'})
         self.assertEqual(len(mail.outbox), 1)
         message = mail.outbox[0]
-        self.assertIn('FI Planner', message.subject)
+        self.assertIn('michifi', message.subject)
         self.assertNotIn('FIRE Simulator', message.body)
         self.assertEqual(message.alternatives[0][1], 'text/html')
         self.assertIn('/password-reset/', message.alternatives[0][0])
@@ -615,7 +615,7 @@ class FaqFeedbackTests(TestCase):
         self.assertEqual(r.status_code, 302)
         self.assertEqual(Feedback.objects.count(), 1)
         self.assertEqual(len(mail.outbox), 1)
-        self.assertEqual(mail.outbox[0].to, ['hello@fiplanner.app'])
+        self.assertEqual(mail.outbox[0].to, ['hello@michifi.com'])
 
     def test_feedback_honeypot_and_invalid(self):
         from django.core import mail

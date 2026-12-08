@@ -501,32 +501,10 @@ def _with_auto_brokerage(items):
         'priority': 0, 'linked_income': None}], True
 
 
-def what_if(sc, items, retire_age, return_delta=0.0, spend_pct=0.0):
-    """Quick live answer for the dashboard sliders: success odds at a chosen retirement age and the earliest FI age,
-    under a shifted market return (percentage points) and a change to spending (percent)."""
-    sc = {**sc, 'return_delta': float(return_delta), 'spend_mult': 1 + float(spend_pct) / 100}
-    items, _ = _with_auto_brokerage(items)
-    a0, plan = sc['age'], sc['plan_to_age']
-    seed = sc['seed']
-
-    def success(age):
-        return 1 - simulate(sc, items, age, N_SEARCH, seed)['ruin']
-
-    if success(a0) >= SUCCESS_THRESHOLD:
-        fi = a0
-    elif success(plan) < SUCCESS_THRESHOLD:
-        fi = None
-    else:
-        lo, hi = a0, plan
-        while hi - lo > 1:
-            mid = (lo + hi) // 2
-            lo, hi = (lo, mid) if success(mid) >= SUCCESS_THRESHOLD else (mid, hi)
-        fi = hi
-    return {'fi_age': fi, 'success_pct': round(100 * success(retire_age))}
-
-def run(sc, items, extras=True, *, retirement_table=False):
+def run(sc, items, extras=True, *, retirement_table=False, retire_age=None):
     """sc: dict(age, plan_to_age, filing_status, state, seed). Returns a JSON-ready results dict.
-    extras=False leaves out the Premium series (per-account balances and the retire-at-other-ages odds)."""
+    extras=False leaves out the Premium series (per-account balances and the retire-at-other-ages odds).
+    retire_age fixes the retirement age (as for a saved scenario) instead of searching for the earliest FI age."""
     a0, plan = sc['age'], sc['plan_to_age']
     accounts = [i for i in items if i['kind'] == 'account']
     seed = sc['seed']
@@ -544,7 +522,9 @@ def run(sc, items, extras=True, *, retirement_table=False):
     def ok(age):
         return 1 - simulate(sc, items, age, N_SEARCH, seed)['ruin'] >= SUCCESS_THRESHOLD
 
-    if ok(a0):
+    if retire_age is not None:
+        fi = int(retire_age)
+    elif ok(a0):
         fi = a0
     elif not ok(plan):
         fi = None

@@ -66,7 +66,7 @@ def build_pdf(sc, items, results):
     buffer = BytesIO()
     doc = SimpleDocTemplate(buffer, pagesize=letter, leftMargin=0.75 * inch, rightMargin=0.75 * inch,
                             topMargin=0.7 * inch, bottomMargin=0.7 * inch,
-                            title=f'{sc.name} - FI Planner', author='FI Planner')
+                            title=f'{sc.name} - michifi', author='michifi')
     styles = getSampleStyleSheet()
     title = ParagraphStyle('t', parent=styles['Title'], alignment=0, textColor=pr.GREEN, fontSize=22, spaceAfter=2)
     h2 = ParagraphStyle('h2', parent=styles['Heading2'], textColor=pr.GREEN, spaceBefore=10, spaceAfter=4)
@@ -157,7 +157,7 @@ def build_pdf(sc, items, results):
         canvas.saveState()
         canvas.setFont('Helvetica', 8)
         canvas.setFillColor(colors.grey)
-        canvas.drawString(0.75 * inch, 0.4 * inch, 'FI Planner - fiplanner.app')
+        canvas.drawString(0.75 * inch, 0.4 * inch, 'michifi - michifi.com')
         canvas.drawRightString(letter[0] - 0.75 * inch, 0.4 * inch, f'Page {document.page}')
         canvas.restoreState()
 

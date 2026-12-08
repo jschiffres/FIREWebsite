@@ -19,7 +19,7 @@ from FIRE.models import user_is_premium
 
 from . import exports, nlp, simulation, starters
 from .forms import item_form
-from .models import Item, Scenario
+from .models import Item, PlanVariant, Scenario
 
 NUM = ('amount', 'growth_pct', 'bonus_pct', 'contribution_limit', 'fixed_growth_pct', 'employer_match_pct',
        'volatility_pct', 'return_pct')
@@ -242,6 +242,8 @@ def _dashboard(request, sc, *, readonly=False):
         'frequencies': [f for f in Item.FREQUENCIES if f[0] != 'once'], 'account_types': Item.ACCOUNT_TYPES,
         'contribution_types': [c for c in Item.CONTRIBUTION_TYPES if c[0] != 'none'],
         'premium': premium, 'mine': mine, 'readonly': readonly, 'share_url': share_url,
+        'variants': [serialize_variant(v) for v in sc.variants.all()] if mine and premium else [],
+        'market_defaults': {k: [round(m * 100, 2), round(v * 100, 2)] for k, (m, v, _) in simulation.MARKET.items()},
         'limit': scenario_limit(user) if user.is_authenticated else None,
         'guide': not readonly and not others and (sc.sample_data or not sc.items.exists()),
         'sample': sc.sample_data and not readonly,
@@ -371,7 +373,7 @@ def export_csv(request, pk):
         return blocked
     st = state(sc, True)
     response = HttpResponse(content_type='text/csv')
-    response['Content-Disposition'] = 'attachment; filename="fi-planner-scenario.csv"'
+    response['Content-Disposition'] = 'attachment; filename="michifi-scenario.csv"'
     exports.write_csv(response, sc, st['items'], st['results'])
     return response
 
@@ -390,7 +392,7 @@ def export_pdf(request, pk):
         messages.warning(request, 'Could not create the PDF. Please try again.')
         return redirect('lab_scenario', pk=sc.pk)
     response = HttpResponse(pdf, content_type='application/pdf')
-    response['Content-Disposition'] = 'attachment; filename="fi-planner-scenario.pdf"'
+    response['Content-Disposition'] = 'attachment; filename="michifi-scenario.pdf"'
     return response
 
 
@@ -487,28 +489,161 @@ def quick_add(request, pk):
     return JsonResponse(out)
 
 
+VARIANT_LIMIT = 20
+ONETIME_LIMIT = 20
+# Per item kind, the values a scenario may change, with each one's allowed range.
+VARIANT_FIELDS = {
+    'income': {'amount': (0, 1e9), 'start_age': 'age', 'end_age': 'age', 'growth_pct': (-50, 100), 'bonus_pct': (0, 500)},
+    'expense': {'amount': (0, 1e9), 'start_age': 'age', 'end_age': 'age', 'growth_pct': (-50, 100)},
+    'account': {'return_pct': (-50, 100), 'volatility_pct': (0, 100)},
+}
+
+
+def serialize_variant(v):
+    return {'id': v.pk, 'name': v.name, 'retire_age': v.retire_age, 'changes': v.changes, 'onetimes': v.onetimes}
+
+
+def _number(value, lo, hi):
+    try:
+        n = float(value)
+    except (TypeError, ValueError):
+        raise ValueError('Enter numbers only.')
+    if not (lo <= n <= hi) or n != n:
+        raise ValueError('A value is out of range.')
+    return n
+
+
+def clean_variant(sc, data, items):
+    """Validates a scenario form. Returns (name, retire_age, changes, onetimes) or raises ValueError."""
+    name = str(data.get('name', '')).strip()[:60]
+    if not name:
+        raise ValueError('Give the scenario a name.')
+    retire = int(_number(data.get('retire_age'), sc.age, sc.plan_to_age))
+    by_id = {str(i['id']): i for i in items}
+    changes = {}
+    raw = data.get('changes')
+    for key, fields in (raw.items() if isinstance(raw, dict) else []):
+        item = by_id.get(str(key))
+        if item is None or not isinstance(fields, dict):
+            continue
+        allowed = VARIANT_FIELDS[item['kind']]
+        keep = {}
+        for field, value in fields.items():
+            if field not in allowed or value in (None, ''):
+                continue
+            if item.get('fixed_growth') and field == 'volatility_pct':
+                continue
+            lo, hi = (sc.age, sc.plan_to_age) if allowed[field] == 'age' else allowed[field]
+            n = _number(value, lo, hi)
+            n = int(n) if allowed[field] == 'age' else n
+            base = item.get(field)
+            if base is None and field == 'start_age':
+                base = sc.age
+            if base is not None and abs(float(base) - n) < 1e-9:
+                continue
+            keep[field] = n
+        if 'start_age' in keep or 'end_age' in keep:
+            start = keep.get('start_age', item['start_age'] if item['start_age'] is not None else sc.age)
+            end = keep.get('end_age', item['end_age'] if item['end_mode'] == 'age' else None)
+            if end is not None and end < start:
+                raise ValueError(f'"{item["name"]}" ends before it starts.')
+        if keep:
+            changes[str(item['id'])] = keep
+    onetimes = []
+    raw = data.get('onetimes')
+    for entry in (raw if isinstance(raw, list) else []):
+        if not isinstance(entry, dict):
+            continue
+        kind = entry.get('kind')
+        if kind not in ('income', 'expense'):
+            raise ValueError('A one-time item must be an income or an expense.')
+        label = str(entry.get('name', '')).strip()[:60] or ('One-time income' if kind == 'income' else 'One-time expense')
+        onetimes.append({'kind': kind, 'name': label, 'amount': _number(entry.get('amount'), 0.01, 1e9),
+                         'age': int(_number(entry.get('age'), sc.age, sc.plan_to_age)),
+                         'taxed': bool(entry.get('taxed', True)) if kind == 'income' else False})
+    if len(onetimes) > ONETIME_LIMIT:
+        raise ValueError(f'You can add up to {ONETIME_LIMIT} one-time items.')
+    return name, retire, changes, onetimes
+
+
+def apply_variant(items, v):
+    """The plan's items with a scenario's changes and one-time items applied."""
+    out = []
+    for it in items:
+        ch = v.changes.get(str(it['id']))
+        if ch:
+            it = {**it, **ch}
+            if 'end_age' in ch:
+                it['end_mode'] = 'age'
+            if 'start_age' in ch:
+                it['start_at_fi'] = False
+            if it['kind'] == 'account' and it['fixed_growth'] and 'return_pct' in ch:
+                it['fixed_growth_pct'] = ch['return_pct']
+        out.append(it)
+    for n, o in enumerate(v.onetimes):
+        out.append({
+            'id': -(n + 2), 'kind': o['kind'], 'name': o['name'], 'amount': o['amount'], 'frequency': 'once',
+            'growth_pct': 0, 'bonus_pct': 0, 'taxed': o['taxed'], 'payroll_taxed': False, 'tax_deferred': False,
+            'start_age': o['age'], 'start_at_fi': False, 'amount_basis': 'today', 'end_mode': 'life', 'end_age': None,
+            'account_type': '', 'contribution_type': 'posttax', 'contribution_limit': None, 'fixed_growth': False,
+            'fixed_growth_pct': None, 'volatility_pct': None, 'return_pct': None, 'allocation_pct': 0,
+            'employer_match_pct': 0, 'savings_level': 'none', 'priority': 0, 'linked_income': None, 'section': None})
+    return out
+
+
+def _variant_owner(request, pk):
+    """Scenarios are Premium and belong to the plan's owner."""
+    sc = get_scenario(request, pk)
+    if not user_is_premium(request.user):
+        return sc, JsonResponse({'error': 'Scenarios are a Premium feature.', 'upgrade': True}, status=403)
+    if sc.owner_id != request.user.id:
+        raise Http404
+    return sc, None
+
+
 @lab_only
 @require_POST
-def what_if(request, pk):
-    """Live dashboard sliders. Free: retirement age. Premium: also market return and spending."""
-    sc = get_scenario(request, pk)
-    data = _body(request)
-    premium = user_is_premium(request.user)
+def variant_save(request, pk, vid=None):
+    sc, denied = _variant_owner(request, pk)
+    if denied:
+        return denied
+    variant = get_object_or_404(sc.variants, pk=vid) if vid else None
+    if variant is None and sc.variants.count() >= VARIANT_LIMIT:
+        return JsonResponse({'error': f'You can save up to {VARIANT_LIMIT} scenarios. Delete one to add another.'}, status=400)
     try:
-        retire = int(data.get('retire_age', sc.age + 1))
-        delta = float(data.get('return_delta', 0))
-        spend = float(data.get('spend_pct', 0))
-    except (TypeError, ValueError):
-        return JsonResponse({'error': 'Invalid values.'}, status=400)
-    if not premium and (delta or spend):
-        return JsonResponse({'error': 'Return and spending sliders are a Premium feature.', 'upgrade': True}, status=403)
-    if not (sc.age <= retire <= sc.plan_to_age) or not (-4 <= delta <= 4) or not (-30 <= spend <= 30):
-        return JsonResponse({'error': 'Values are out of range.'}, status=400)
-    items = [serialize_item(i) for i in sc.items.all()]
+        name, retire, changes, onetimes = clean_variant(sc, _body(request), [serialize_item(i) for i in sc.items.all()])
+    except ValueError as e:
+        return JsonResponse({'error': str(e)}, status=400)
+    variant = variant or PlanVariant(plan=sc)
+    variant.name, variant.retire_age, variant.changes, variant.onetimes = name, retire, changes, onetimes
+    variant.save()
+    return JsonResponse({'variant': serialize_variant(variant), 'variants': [serialize_variant(v) for v in sc.variants.all()]})
+
+
+@lab_only
+@require_POST
+def variant_delete(request, pk, vid):
+    sc, denied = _variant_owner(request, pk)
+    if denied:
+        return denied
+    get_object_or_404(sc.variants, pk=vid).delete()
+    return JsonResponse({'variants': [serialize_variant(v) for v in sc.variants.all()]})
+
+
+@lab_only
+@require_POST
+def variant_run(request, pk, vid):
+    """Runs a saved scenario at its retirement age and returns the same series as the Overview chart."""
+    sc, denied = _variant_owner(request, pk)
+    if denied:
+        return denied
+    variant = get_object_or_404(sc.variants, pk=vid)
+    items = apply_variant([serialize_item(i) for i in sc.items.all()], variant)
     if not items:
-        return JsonResponse({'fi_age': None, 'success_pct': None})
-    cfg = _cfg(sc)
-    return JsonResponse(simulation.what_if(cfg, items, retire, delta, spend))
+        return JsonResponse({'error': 'Add some items to your plan first.'}, status=400)
+    results = simulation.run(_cfg(sc), items, extras=False, retire_age=variant.retire_age)
+    return JsonResponse({'variant': serialize_variant(variant), 'results': results,
+                         'threshold': round(simulation.SUCCESS_THRESHOLD * 100)})
 
 
 @lab_only

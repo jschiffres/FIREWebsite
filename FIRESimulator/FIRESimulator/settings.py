@@ -179,7 +179,7 @@ DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
 # Credentials come from the environment; without a password emails print to the console.
 # Google Workspace: sign in as the mailbox, create an App Password (requires 2-Step Verification),
-# then set EMAIL_HOST_USER=hello@fiplanner.app and EMAIL_HOST_PASSWORD=<app password>.
+# then set EMAIL_HOST_USER=hello@michifi.com and EMAIL_HOST_PASSWORD=<app password>.
 EMAIL_HOST_USER = os.environ.get('EMAIL_HOST_USER', '')
 EMAIL_HOST_PASSWORD = os.environ.get('EMAIL_HOST_PASSWORD', '').replace(' ', '')
 EMAIL_BACKEND = (
@@ -195,10 +195,10 @@ EMAIL_USE_SSL = False
 # Gmail rewrites the From address to the authenticated mailbox, so keep them the same.
 DEFAULT_FROM_EMAIL = os.environ.get(
     'DEFAULT_FROM_EMAIL',
-    f'FI Planner <{EMAIL_HOST_USER}>' if EMAIL_HOST_USER else 'FI Planner <noreply@localhost>',
+    f'michifi <{EMAIL_HOST_USER}>' if EMAIL_HOST_USER else 'michifi <noreply@localhost>',
 )
 SERVER_EMAIL = DEFAULT_FROM_EMAIL
-# Base URL used for links inside emails; set to https://fiplanner.app in production.
+# Base URL used for links inside emails; set to https://michifi.com in production.
 SITE_URL = os.environ.get('SITE_URL', 'http://127.0.0.1:8000')
 # Google Analytics 4 measurement ID (e.g. G-XXXXXXXXXX); analytics stays off when blank
 GA_MEASUREMENT_ID = os.environ.get('GA_MEASUREMENT_ID', '').strip()

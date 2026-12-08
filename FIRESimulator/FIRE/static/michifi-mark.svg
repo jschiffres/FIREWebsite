@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 420" role="img" aria-label="michifi">
+  <style>
+    #on-dark:target {
+      --pine: #3fae8a; --green: #81dfba;
+      --fold-shadow: #20694f; --fold-light: #379d78;
+      --sage: #8bc6ab; --mint: #e3f5e9;
+      --tail-shadow: #59967b; --tail-light: #b8e3cc;
+    }
+  </style>
+  <g id="on-dark">
+    <defs>
+      <linearGradient id="front" gradientUnits="userSpaceOnUse" x1="55" y1="372" x2="351" y2="35">
+        <stop stop-color="var(--pine, #0b3e33)"/><stop offset="1" stop-color="var(--green, #2e8368)"/>
+      </linearGradient>
+      <linearGradient id="fold" gradientUnits="userSpaceOnUse" x1="349" y1="127" x2="369" y2="262">
+        <stop stop-color="var(--fold-shadow, #06382c)"/><stop offset="1" stop-color="var(--fold-light, #1d5e49)"/>
+      </linearGradient>
+      <linearGradient id="rise" gradientUnits="userSpaceOnUse" x1="391" y1="375" x2="599" y2="40">
+        <stop stop-color="var(--sage, #639680)"/><stop offset="1" stop-color="var(--mint, #add0bc)"/>
+      </linearGradient>
+      <linearGradient id="tail" gradientUnits="userSpaceOnUse" x1="676" y1="147" x2="780" y2="394">
+        <stop stop-color="var(--tail-shadow, #3c6b5d)"/><stop offset="1" stop-color="var(--tail-light, #9fcab4)"/>
+      </linearGradient>
+      <clipPath id="silhouette">
+        <path d="M7 342 C58 251 108 150 159 67 C188 23 228 1 276 1
+                 C354 0 398 62 442 148 C486 79 531 0 613 1 C665 1 701 31 723 82
+                 C761 166 798 256 830 340 C851 390 812 416 765 415
+                 C723 416 691 397 668 362 C637 316 613 247 588 198
+                 C543 266 492 387 418 387 C341 387 308 279 268 194
+                 C235 251 208 321 166 368 C140 398 108 415 72 415
+                 C26 416 -12 387 7 342Z"/>
+      </clipPath>
+    </defs>
+    <!-- The folds overlap inside one outline, so antialiasing cannot open seams. -->
+    <g clip-path="url(#silhouette)">
+      <path fill="url(#front)" d="M0 0H840V420H0Z"/>
+      <path fill="url(#fold)" d="M268 194 C312 105 391 90 442 148 H840V420H268Z"/>
+      <path fill="url(#rise)" d="M268 194 C310 313 372 275 442 148 V0H840V420H268Z"/>
+      <path fill="url(#tail)" d="M588 198 C635 109 710 98 755 162 Q766 178 773 196 H840V420H588Z"/>
+    </g>
+  </g>
+</svg>

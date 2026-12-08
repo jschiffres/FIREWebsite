@@ -43,7 +43,7 @@ def read_verification_token(token):
 def send_verification_email(user):
     from .emails import send_templated_email
     verify_url = site_url() + reverse('verify_email', args=[make_verification_token(user)])
-    return send_templated_email('Confirm your FI Planner email', 'emails/verify_email.html', user, {'verify_url': verify_url})
+    return send_templated_email('Confirm your michifi email', 'emails/verify_email.html', user, {'verify_url': verify_url})
 
 
 def google_enabled():

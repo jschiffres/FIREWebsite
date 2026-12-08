@@ -137,16 +137,68 @@ class PremiumFeatureTests(TestCase):
                    taxed=False, payroll_taxed=False, growth_pct=0)
         self.assertEqual(simulation.run(SC, base)['magic'], simulation.run(SC, base + [gift])['magic'])
 
-    def test_what_if_free_only_moves_retirement_age(self):
-        self.fill(3)
-        self.assertEqual(self.post('lab_what_if', {'retire_age': 60}).status_code, 200)
-        self.assertEqual(self.post('lab_what_if', {'retire_age': 60, 'return_delta': 1}).status_code, 403)
-        self.assertEqual(self.post('lab_what_if', {'retire_age': 60, 'spend_pct': 10}).status_code, 403)
+    def scenario_body(self, **kw):
+        body = {'name': 'Early', 'retire_age': 50, 'changes': {}, 'onetimes': []}
+        body.update(kw)
+        return body
+
+    def test_scenarios_are_premium_and_owner_only(self):
+        self.fill(2)
+        self.assertEqual(self.post('lab_variant_add', self.scenario_body()).status_code, 403)
         self.go_premium()
-        r = self.post('lab_what_if', {'retire_age': 60, 'return_delta': 1, 'spend_pct': -10})
+        r = self.post('lab_variant_add', self.scenario_body())
         self.assertEqual(r.status_code, 200)
-        self.assertEqual(self.post('lab_what_if', {'retire_age': 60, 'return_delta': 9}).status_code, 400)
-        self.assertEqual(self.post('lab_what_if', {'retire_age': 10}).status_code, 400)
+        vid = r.json()['variant']['id']
+        stranger = Scenario.objects.create(age=30, owner=User.objects.create_user('zz2', 'z2@example.com', 'pw-12345-xyz'))
+        self.assertEqual(self.client.post(reverse('lab_variant_add', args=[stranger.pk]), json.dumps(self.scenario_body()),
+                                          content_type='application/json').status_code, 404)
+        self.assertEqual(self.client.post(reverse('lab_variant_run', args=[stranger.pk, vid])).status_code, 404)
+
+    def test_scenario_stores_only_changed_values_and_validates(self):
+        self.go_premium()
+        job = Item.objects.create(scenario=self.sc, kind='income', name='Job', amount=8000, frequency='monthly', growth_pct=3)
+        Item.objects.create(scenario=self.sc, kind='expense', name='Rent', amount=2000, frequency='monthly')
+        body = self.scenario_body(changes={str(job.pk): {'amount': 9000, 'growth_pct': 3, 'bonus_pct': '', 'start_age': 30}})
+        saved = self.post('lab_variant_add', body).json()['variant']
+        self.assertEqual(saved['changes'], {str(job.pk): {'amount': 9000.0}})
+        self.assertEqual(self.post('lab_variant_add', self.scenario_body(name=' ')).status_code, 400)
+        self.assertEqual(self.post('lab_variant_add', self.scenario_body(retire_age=20)).status_code, 400)
+        bad = {str(job.pk): {'start_age': 50, 'end_age': 40}}
+        self.assertEqual(self.post('lab_variant_add', self.scenario_body(changes=bad)).status_code, 400)
+        self.assertEqual(self.post('lab_variant_add', self.scenario_body(onetimes=[{'kind': 'income', 'amount': 0, 'age': 40}])).status_code, 400)
+
+    def test_running_a_scenario_applies_changes_and_one_time_items(self):
+        self.go_premium()
+        Item.objects.create(scenario=self.sc, kind='income', name='Job', amount=8000, frequency='monthly',
+                            end_mode='fi')
+        rent = Item.objects.create(scenario=self.sc, kind='expense', name='Rent', amount=6500, frequency='monthly',
+                                   end_mode='life')
+        Item.objects.create(scenario=self.sc, kind='account', name='401k', amount=100000, account_type='employer',
+                            contribution_type='pretax')
+        base = self.post('lab_variant_add', self.scenario_body(retire_age=40)).json()['variant']
+        cheaper = self.post('lab_variant_add', self.scenario_body(name='Cheaper', retire_age=40,
+                                                                  changes={str(rent.pk): {'amount': 1000}})).json()['variant']
+        windfall = self.post('lab_variant_add', self.scenario_body(name='Gift', retire_age=40, onetimes=[
+            {'kind': 'income', 'name': 'Inheritance', 'amount': 4000000, 'age': 45, 'taxed': False}])).json()['variant']
+
+        def run(v):
+            r = self.client.post(reverse('lab_variant_run', args=[self.sc.pk, v['id']]))
+            self.assertEqual(r.status_code, 200)
+            return r.json()
+
+        b, c, w = run(base), run(cheaper), run(windfall)
+        self.assertEqual(b['results']['fi_age'], 40)
+        self.assertEqual(b['threshold'], 85)
+        self.assertGreater(c['results']['success_pct'], b['results']['success_pct'])
+        self.assertGreater(w['results']['p50'][-1], b['results']['p50'][-1])
+        self.assertEqual(w['results']['status'], 'ok')
+
+    def test_deleting_a_scenario(self):
+        self.go_premium()
+        self.fill(1)
+        vid = self.post('lab_variant_add', self.scenario_body()).json()['variant']['id']
+        r = self.client.post(reverse('lab_variant_delete', args=[self.sc.pk, vid]))
+        self.assertEqual(r.json()['variants'], [])
 
     def test_compare_is_premium_and_owner_only(self):
         other = Scenario.objects.create(age=35, owner=self.u, name='Second')

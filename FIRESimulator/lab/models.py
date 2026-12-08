@@ -33,6 +33,22 @@ class Scenario(models.Model):
     share_token = models.CharField(max_length=32, unique=True, null=True, blank=True, editable=False)
 
 
+class PlanVariant(models.Model):
+    """A saved what-if for a plan (shown as a "scenario" in the UI). Only the values that differ from the plan are
+    stored, so everything else keeps following the plan."""
+    plan = models.ForeignKey(Scenario, on_delete=models.CASCADE, related_name='variants')
+    name = models.CharField(max_length=60)
+    retire_age = models.PositiveSmallIntegerField()
+    # {"<item id>": {"amount": 1234.0, "end_age": 60, ...}}
+    changes = models.JSONField(default=dict, blank=True)
+    # [{"kind": "income"|"expense", "name": "...", "amount": 1000.0, "age": 50, "taxed": true}]
+    onetimes = models.JSONField(default=list, blank=True)
+    created = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['created', 'id']
+
+
 class Item(models.Model):
     INCOME, EXPENSE, ACCOUNT = 'income', 'expense', 'account'
     KINDS = [(INCOME, 'Income'), (EXPENSE, 'Expense'), (ACCOUNT, 'Account')]

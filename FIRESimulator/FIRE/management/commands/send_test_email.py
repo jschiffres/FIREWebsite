@@ -18,7 +18,7 @@ class Command(BaseCommand):
             self.stdout.write(self.style.WARNING(
                 "EMAIL_HOST_PASSWORD is not set, so the message will only print below instead of being sent."))
         try:
-            sent = send_mail('FI Planner test email', 'Your FI Planner email settings are working.',
+            sent = send_mail('michifi test email', 'Your michifi email settings are working.',
                              settings.DEFAULT_FROM_EMAIL, [options['recipient']])
         except socket.gaierror as exc:
             raise CommandError(

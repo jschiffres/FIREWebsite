@@ -8,6 +8,7 @@
   <meta name="theme-color" content="#285C53">
   <link rel="icon" href="/favicon.ico" sizes="48x48">
   <link rel="icon" type="image/svg+xml" href="{% static 'favicon.svg' %}">
+  
   <link rel="icon" type="image/png" sizes="192x192" href="{% static 'favicon-192.png' %}">
   <link rel="apple-touch-icon" href="{% static 'favicon-192.png' %}">
   <!--BOOTSTRAP CDN-->
@@ -24,20 +25,20 @@
   <!--PROJECT CSS-->
   <link rel="stylesheet" type="text/css" href="{% static '/main.css' %}?v={{ css_version }}"> 
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% block title %}FI Planner{% endblock %}</title>
-  <meta name="description" content="{% block description %}FI Planner is a free financial independence calculator. Model your income, expenses and savings to find your FI number and the age you can retire.{% endblock %}">
+  <title>{% block title %}michifi{% endblock %}</title>
+  <meta name="description" content="{% block description %}michifi is a free financial independence calculator. Model your income, expenses and savings to find your FI number and the age you can retire.{% endblock %}">
   <link rel="canonical" href="{{ site_url }}{{ request.path }}">
-  <meta property="og:site_name" content="FI Planner">
+  <meta property="og:site_name" content="michifi">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="{% block og_title %}FI Planner | Plan your path to financial independence{% endblock %}">
+  <meta property="og:title" content="{% block og_title %}michifi | Plan your path to financial independence{% endblock %}">
   <meta property="og:url" content="{{ site_url }}{{ request.path }}">
   <meta property="og:description" content="{% block og_description %}Free financial independence calculator. Find your FI number and the age you can retire.{% endblock %}">
   <meta property="og:image" content="{{ site_url }}{% static 'og-image.png' %}">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="FI Planner: plan your path to financial independence">
+  <meta property="og:image:alt" content="michifi: plan your path to financial independence">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="{% block twitter_title %}FI Planner | Plan your path to financial independence{% endblock %}">
+  <meta name="twitter:title" content="{% block twitter_title %}michifi | Plan your path to financial independence{% endblock %}">
   <meta name="twitter:image" content="{{ site_url }}{% static 'og-image.png' %}">
   {% block head_extra %}{% endblock %}
   <script src="{% static 'a11y.js' %}?v={{ css_version }}" defer></script>
@@ -88,7 +89,7 @@
     <header>
       <nav id="navbar-main" class="navbar navbar-expand-lg mb-0 rounded-top" data-bs-theme="dark" aria-label="Main">
         <div class="container-fluid">
-          <a class="appname ms-3" href="{% url 'landing' %}"><i class="bi bi-arrow-up-right-square-fill"></i> <b class="">FI</b> Planner</a>
+          <a class="appname ms-3" href="{% url 'landing' %}" aria-label="michifi home"><span class="brand-mark">{% include 'FIRE/partials/michifi_mark.html' with uid='n' variant='dark' %}</span><span class="brand-word">michifi</span></a>
           <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarText" aria-controls="navbarText" aria-expanded="false" aria-label="Toggle navigation">
             <span class="navbar-toggler-icon"></span>
           </button>
@@ -182,8 +183,8 @@
       <div class="footer-inner container">
         <div class="row gy-4 text-start">
           <div class="col-12 col-md-5">
-            <a class="footer-brand" href="{% url 'landing' %}"><i class="bi bi-arrow-up-right-square-fill" aria-hidden="true"></i> <b>FI</b> Planner</a>
-            <p class="footer-tagline mt-2 mb-0">Plan your path to financial independence with clear projections, your Magic Number and a timeline you can act on.</p>
+            <a class="footer-brand" href="{% url 'landing' %}" aria-label="michifi home"><span class="brand-mark">{% include 'FIRE/partials/michifi_mark.html' with uid='f' variant='dark' %}</span><span class="brand-word">michifi</span></a>
+            <p class="footer-slogan mt-2 mb-1">plan your path. live your way.</p><p class="footer-tagline mb-0">Clear projections, your Magic Number and a timeline you can act on.</p>
           </div>
           <div class="col-6 col-md-3 offset-md-1">
             <h2 class="footer-heading">Product</h2>
@@ -199,7 +200,7 @@
           <div class="col-6 col-md-3">
             <h2 class="footer-heading">Company</h2>
             <ul class="list-unstyled mb-0">
-              <li><a href="mailto:hello@fiplanner.app">Contact</a></li>
+              <li><a href="mailto:hello@michifi.com">Contact</a></li>
               <li><a href="{% url 'feedback' %}">Feedback</a></li>
               <li><a href="{% url 'privacy' %}">Privacy</a></li>
               <li><a href="{% url 'terms' %}">Terms</a></li>
@@ -208,7 +209,7 @@
         </div>
         <hr class="footer-divider">
         <div class="d-flex flex-column flex-md-row justify-content-between gap-2 footer-legal">
-          <span>&copy; {% now "Y" %} FI Planner. All rights reserved.</span>
+          <span>&copy; {% now "Y" %} michifi. All rights reserved.</span>
           <span>For educational purposes only. Not financial, tax or investment advice.</span>
         </div>
       </div>

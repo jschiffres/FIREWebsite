@@ -1,5 +1,5 @@
 {% extends 'FIRE/base.html' %}
-{% block title %}FI Planner | Free FIRE, Coast FIRE & Retirement Calculator{% endblock %}
+{% block title %}michifi | Free FIRE, Coast FIRE & Retirement Calculator{% endblock %}
 {% block description %}Free FIRE calculator, Coast FIRE calculator and retirement calculator. Build a full plan with income, expenses, taxes and savings to find your FI number and the age you can retire.{% endblock %}
 
 {% block content %}
@@ -21,7 +21,7 @@
       {% endif %}
     </div>
     <div class="col-lg-6 text-center align-self-center">
-      <img src="{% static 'FIplannerLOGO.svg' %}" alt="FI Planner logo">
+      <div class="hero-brand" role="img" aria-label="michifi: plan your path. live your way."><div class="hero-mark">{% include 'FIRE/partials/michifi_mark.html' with uid='h' variant='light' %}</div><p class="hero-slogan">plan your path. live your way.</p></div>
     </div>
   </div>
 </section>
@@ -71,12 +71,12 @@
         {% endif %}
       </div>
       <div class="col-lg-6 text-center align-self-center">
-          <img src="{% static 'FIplannerLOGO.svg' %}" alt="FI Planner logo">
+          <div class="hero-brand" role="img" aria-label="michifi: plan your path. live your way."><div class="hero-mark">{% include 'FIRE/partials/michifi_mark.html' with uid='h' variant='light' %}</div><p class="hero-slogan">plan your path. live your way.</p></div>
       </div>
   </div>
 </div>
 {% endif %}
-<section class="container my-5" aria-label="About FI Planner">
+<section class="container my-5" aria-label="About michifi">
   <div class="row g-4">
     <div class="col-md-4 d-flex reveal">
       <div id="landing-card" class="info-card info-green">
@@ -232,7 +232,7 @@
 <div class="container mb-5">
  <div class="faq-block">
   <h2 class="text-center fw-bold mb-1">Frequently asked questions</h2>
-  <p class="text-center text-muted mb-4">Quick answers about financial independence and how FI Planner works.</p>
+  <p class="text-center text-muted mb-4">Quick answers about financial independence and how michifi works.</p>
   <div class="accordion faq-accordion" id="landing-faq">
     {% for q, a in faq %}
     <div class="accordion-item">

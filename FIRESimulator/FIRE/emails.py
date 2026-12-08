@@ -9,7 +9,7 @@ from django.utils.html import strip_tags
 
 logger = logging.getLogger(__name__)
 
-SUPPORT_EMAIL = 'hello@fiplanner.app'
+SUPPORT_EMAIL = 'hello@michifi.com'
 
 
 def _site_url():
@@ -48,19 +48,19 @@ def send_templated_email(subject, template, user, extra=None):
 
 
 def welcome_email(user):
-    return send_templated_email('Welcome to FI Planner', 'emails/welcome_email.html', user)
+    return send_templated_email('Welcome to michifi', 'emails/welcome_email.html', user)
 
 
 def premium_welcome_email(user):
-    return send_templated_email('Welcome to FI Planner Premium', 'emails/premium_welcome.html', user)
+    return send_templated_email('Welcome to michifi Premium', 'emails/premium_welcome.html', user)
 
 
 def premium_ended_email(user):
-    return send_templated_email('Your FI Planner Premium subscription has ended', 'emails/premium_ended.html', user)
+    return send_templated_email('Your michifi Premium subscription has ended', 'emails/premium_ended.html', user)
 
 
 def payment_failed_email(user):
-    return send_templated_email('Action needed: payment failed for FI Planner Premium', 'emails/payment_failed.html', user)
+    return send_templated_email('Action needed: payment failed for michifi Premium', 'emails/payment_failed.html', user)
 
 
 def feedback_notification(feedback, reply_to=''):
@@ -77,7 +77,7 @@ def feedback_notification(feedback, reply_to=''):
     ]
     try:
         EmailMultiAlternatives(
-            f'[FI Planner feedback] {feedback.category}',
+            f'[michifi feedback] {feedback.category}',
             '\n'.join(lines),
             settings.DEFAULT_FROM_EMAIL,
             [SUPPORT_EMAIL],

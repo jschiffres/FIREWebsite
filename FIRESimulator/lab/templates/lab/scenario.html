@@ -1,5 +1,5 @@
 {% extends "FIRE/base.html" %}
-{% block title %}FI Planner Life Plan{% endblock %}
+{% block title %}michifi Life Plan{% endblock %}
 {% block content %}
 <style>
   .dashboard-layout{display:grid;align-items:start;gap:1rem}
@@ -151,6 +151,14 @@
   .tip{display:inline-block;width:1.1rem;height:1.1rem;line-height:1.1rem;text-align:center;border-radius:50%;background:#e4e4e4;color:#555;font-size:.7rem;font-weight:700;cursor:help;margin-left:.15rem}
   .chart-box{position:relative;height:360px}
   .ro #allocCard,.ro #settings,.ro #taxCard,.ro #withdrawCard,.ro #wordsPanel,.ro #lifeForm,.ro #itemForm,.ro .rail-add,.ro .item-action.e,.ro #lifeBtn,.ro #nlBtn,.ro #planSettingsGroup,.ro #exportBar,.ro #settingsBtn,.ro #tourBtn,.ro #scenario-tab,.ro #shareSection{display:none!important}
+  #scForm{--trail:#285C53;--sc-accent:#285C53;position:relative;isolation:isolate;overflow:hidden;border:0;border-radius:12px;background:transparent;box-shadow:0 .5rem 1.5rem rgba(0,0,0,.08)}
+  #scForm::before{content:"";position:absolute;top:50%;left:50%;width:300%;aspect-ratio:1;background:conic-gradient(from 0deg,transparent 0 55%,var(--trail) 100%);z-index:-2;transform:translate(-50%,-50%) rotate(0);animation:trail-spin 5s linear infinite}
+  #scForm::after{content:"";position:absolute;inset:3px;border-radius:9px;background:#fff;z-index:-1}
+  @media (prefers-reduced-motion:reduce){#scForm::before{animation:none;background:var(--trail)}}
+  #scForm h5{color:var(--sc-accent)}
+  #scForm .form-sec{font-size:.72rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--sc-accent);border-bottom:1px solid color-mix(in srgb,var(--sc-accent) 30%,transparent);padding-bottom:.2rem;margin:1rem 0 .5rem}
+  #scForm .form-sec.first{margin-top:.25rem}
+  #scForm .btn-action-filled{background:var(--sc-accent);border-color:var(--sc-accent)}
   #logicModal h6{font-weight:700;color:#285C53}
   #logicModal p + h6{border-top:1px solid #dce8e4;padding-top:1rem;margin-top:1rem}
 </style>
@@ -226,7 +234,7 @@
         <h6>Withdrawal preferences and RMDs</h6>
         <p>Open Withdrawal preferences under Plan settings to choose which accounts fund spending before and after FI, and whether required minimum distributions are taken. Tax-deferred-first can lower later RMDs, while the standard order lets pre-tax accounts grow longer.</p>
         <h6>Test your assumptions</h6>
-        <p>Use the What if sliders on Overview, or the Scenario Planning tab, to see how a different retirement age, lower returns or higher spending changes your outcome. Premium accounts can also set their own average return and volatility.</p>
+        <p>Premium accounts can save scenarios on the Scenario Planning tab. Each one can change your retirement age, income, spending and account returns, or add one-time events, then run to show the chance your money lasts.</p>
       </div>
       <div class="modal-footer"><button type="button" class="btn btn-action-empty" data-bs-dismiss="modal">Close</button></div>
     </div></div>
@@ -465,19 +473,46 @@
         </div>
         </div>
         <div class="tab-pane" id="scenario-panel" role="tabpanel" aria-labelledby="scenario-tab" tabindex="0">
-        <div class="card card-body mb-3" id="whatIf">
-          <div class="d-flex justify-content-between align-items-center mb-2">
-            <h6 class="mb-0"><i class="bi bi-sliders card-title-ico" aria-hidden="true"></i>What if&hellip;?</h6>
-            <button type="button" class="btn btn-sm btn-link p-0" id="wiReset">Reset</button>
+        {% if readonly %}
+        <div class="card card-body mb-3"><h6 class="mb-1"><i class="bi bi-sliders card-title-ico" aria-hidden="true"></i>Scenarios</h6><p class="small text-muted mb-0">Scenarios are private to the plan's owner.</p></div>
+        {% elif not premium %}
+        <div class="card card-body mb-3"><h6><i class="bi bi-sliders card-title-ico" aria-hidden="true"></i>Scenarios</h6><div class="lock-note"></div></div>
+        {% else %}
+        <div class="card card-body mb-3" id="scList">
+          <div class="d-flex justify-content-between align-items-center gap-2 flex-wrap mb-1">
+            <h6 class="mb-0"><i class="bi bi-sliders card-title-ico" aria-hidden="true"></i>Scenarios</h6>
+            <button type="button" class="btn btn-action-filled" id="scNew"><i class="bi bi-plus-lg" aria-hidden="true"></i> New scenario</button>
           </div>
-          <div class="row g-3">
-            <div class="col-md-4"><label class="form-label small mb-0" for="wi_age">Retire at age <strong id="wi_age_v"></strong></label><input type="range" class="form-range" id="wi_age" min="0" max="0" step="1"></div>
-            <div class="col-md-4"><label class="form-label small mb-0" for="wi_ret">Market return <strong id="wi_ret_v">as assumed</strong>{% if not premium %} <span class="badge text-bg-warning">Premium</span>{% endif %}</label><input type="range" class="form-range" id="wi_ret" min="-3" max="3" step="0.5" value="0"{% if not premium %} disabled{% endif %}></div>
-            <div class="col-md-4"><label class="form-label small mb-0" for="wi_spend">Spending <strong id="wi_spend_v">as planned</strong>{% if not premium %} <span class="badge text-bg-warning">Premium</span>{% endif %}</label><input type="range" class="form-range" id="wi_spend" min="-30" max="30" step="5" value="0"{% if not premium %} disabled{% endif %}></div>
-          </div>
-          <div id="wiOut" class="mt-2" role="status" aria-live="polite"></div>
-          <p class="small text-muted mb-0 mt-1">Move a slider to test a change without touching your plan. Results use 300 simulated markets and take a moment to update.</p>
+          <p class="small text-muted">Save a different retirement age, different income, spending or returns, or one-time events, then run it to compare with your plan. Nothing changes in your plan itself.</p>
+          <div id="scRows"></div>
         </div>
+        <form class="card card-body mb-3" id="scForm" hidden novalidate aria-labelledby="scFormTitle">
+          <h5 id="scFormTitle" class="mb-2">New scenario</h5><div class="form-sec first">Basics</div>
+          <div class="row g-2 mb-2">
+            <div class="col-sm-8"><label class="form-label small" for="scvName">Scenario name</label><input class="form-control" id="scvName" maxlength="60" required placeholder="e.g. Retire early, downsize"></div>
+            <div class="col-sm-4"><label class="form-label small" for="scAge">Retirement age</label><input class="form-control" type="number" step="1" id="scAge" required></div>
+          </div>
+          <div class="form-sec">Changes to your plan</div><p class="small text-muted mb-2">Only change what you want to test. Anything left as it is follows your plan.</p>
+          <div id="scItems"></div>
+          <div class="form-sec">One-time incomes and expenses</div>
+          <div id="scOne"></div>
+          <div class="d-flex gap-2 flex-wrap mt-1">
+            <button type="button" class="btn btn-action-empty" id="scAddInc"><i class="bi bi-plus-lg" aria-hidden="true"></i> One-time income</button>
+            <button type="button" class="btn btn-action-empty" id="scAddExp"><i class="bi bi-plus-lg" aria-hidden="true"></i> One-time expense</button>
+          </div>
+          <div id="scErr" class="text-danger small mt-2" role="alert"></div>
+          <div class="d-flex gap-2 mt-3">
+            <button type="submit" class="btn btn-action-filled">Save scenario</button>
+            <button type="button" class="btn btn-action-empty" id="scCancel">Cancel</button>
+          </div>
+        </form>
+        <div class="card card-body mb-3" id="scResult" hidden>
+          <h6 class="mb-1" id="scResultTitle"></h6>
+          <div id="scOut" class="mb-2" role="status" aria-live="polite"></div>
+          <div class="chart-box"><canvas id="scChart" role="img" aria-label="Net worth projection for the scenario compared with your plan"></canvas></div>
+          <p class="small text-muted mb-0 mt-2">The shaded band is the Monte Carlo range across 1,000 simulated markets, using the same method as the Overview. The dashed grey line is your current plan. Uses the dollar setting on Overview.</p>
+        </div>
+        {% endif %}
         </div>
         {% for kind, label in detail_tabs %}
         <div class="tab-pane" id="{{ kind }}-panel" role="tabpanel" aria-labelledby="{{ kind }}-tab" tabindex="0">
@@ -522,6 +557,8 @@
 </div>
 {{ state|json_script:"lab-state" }}
 {{ state_rates|json_script:"lab-state-rates" }}
+{{ variants|json_script:"lab-variants" }}
+{{ market_defaults|json_script:"lab-market" }}
 <div class="modal fade" id="delModal" data-bs-backdrop="delete" data-bs-keyboard="false" tabindex="-1" aria-label="Delete item?" aria-hidden="true">
   <div class="modal-dialog modal-dialog-centered">
     <div class="modal-content back-modal">
@@ -795,51 +832,6 @@
     closeWorkspace(); $('#wordsPanel').style.display = 'block'; $('#nlText').focus();
   };
   $('#nlCancel').onclick = () => { closeWorkspace(); $('#nlBtn').focus(); };
-
-  let wiSeq = 0, wiTimer = null;
-  const wiDefault = () => { const R = S.results; return R.fi_age != null ? R.fi_age : S.scenario.plan_to_age - 1; };
-  function wiLabels(){
-    const rt = parseFloat($('#wi_ret').value), sp = parseInt($('#wi_spend').value);
-    $('#wi_age_v').textContent = $('#wi_age').value;
-    $('#wi_ret_v').textContent = rt ? (rt > 0 ? '+' : '') + rt + ' pts' : 'as assumed';
-    $('#wi_spend_v').textContent = sp ? (sp > 0 ? '+' : '') + sp + '%' : 'as planned';
-  }
-  function wiSetup(){
-    const s = S.scenario, a = $('#wi_age');
-    a.min = s.age; a.max = s.plan_to_age - 1;
-    if (!a.dataset.touched || +a.value < s.age || +a.value > s.plan_to_age - 1) a.value = Math.min(Math.max(wiDefault(), s.age), s.plan_to_age - 1);
-    wiLabels();
-  }
-  function wiIsDefault(){ return !$('#wi_age').dataset.touched && !parseFloat($('#wi_ret').value) && !parseInt($('#wi_spend').value); }
-  async function wiRun(){
-    const out = $('#wiOut');
-    if (wiIsDefault()){ out.textContent = ''; return; }
-    const seq = ++wiSeq;
-    out.innerHTML = '<span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>Running simulations\u2026';
-    try {
-      const r = await fetch("{% url 'lab_what_if' sc.pk %}", {method:'POST', headers:{'Content-Type':'application/json','X-CSRFToken':csrf},
-        body:JSON.stringify({retire_age:+$('#wi_age').value, return_delta:parseFloat($('#wi_ret').value)||0, spend_pct:parseInt($('#wi_spend').value)||0})});
-      const d = await r.json();
-      if (seq !== wiSeq) return;
-      if (!r.ok){ out.textContent = d.error || 'Could not run that.'; return; }
-      const R = S.results, age = $('#wi_age').value;
-      if (d.success_pct == null){ out.textContent = 'Add some items to your plan first.'; return; }
-      const fi = d.fi_age == null ? 'not reached' : 'age ' + d.fi_age;
-      const base = R.fi_age == null ? 'not reached' : 'age ' + R.fi_age;
-      out.innerHTML = `Retiring at <strong>${age}</strong>: <strong>${d.success_pct}%</strong> chance your money lasts to ${S.scenario.plan_to_age}. Earliest FI age with these settings: <strong>${fi}</strong> (your plan: ${base}).`;
-    } catch (e) { if (seq === wiSeq) out.textContent = 'Could not run that. Try again.'; }
-  }
-  function wiChanged(touch){
-    if (touch) $('#wi_age').dataset.touched = '1';
-    wiLabels(); clearTimeout(wiTimer); wiTimer = setTimeout(wiRun, 400);
-  }
-  $('#wi_age').oninput = () => wiChanged(true);
-  $('#wi_ret').oninput = () => wiChanged(false);
-  $('#wi_spend').oninput = () => wiChanged(false);
-  $('#wiReset').onclick = () => {
-    delete $('#wi_age').dataset.touched; $('#wi_ret').value = 0; $('#wi_spend').value = 0;
-    wiSetup(); wiSeq++; $('#wiOut').textContent = '';
-  };
 
   const FREQ_LABEL = {once:'one time', weekly:'a week', biweekly:'every 2 weeks', bimonthly:'twice a month', monthly:'a month', quarterly:'a quarter', biannual:'twice a year', yearly:'a year'};
   let nlDrafts = [];
@@ -1276,7 +1268,7 @@
     const fi = c.options.plugins.fiMarker && c.options.plugins.fiMarker.age; if (fi==null) return;
     const x = c.scales.x.getPixelForValue(String(fi)); if (!isFinite(x)) return;
     const {top,bottom} = c.chartArea, g = c.ctx; g.save(); g.strokeStyle='#EC652B'; g.setLineDash([5,4]); g.lineWidth=2;
-    g.beginPath(); g.moveTo(x,top); g.lineTo(x,bottom); g.stroke(); g.fillStyle='#EC652B'; g.fillText('FI age '+fi+' (simulation)', x+4, top+12); g.restore();
+    g.beginPath(); g.moveTo(x,top); g.lineTo(x,bottom); g.stroke(); g.fillStyle='#EC652B'; g.fillText(c.options.plugins.fiMarker.label || 'FI age '+fi+' (simulation)', x+4, top+12); g.restore();
   }};
 
   // Shared "clean line chart" look: dashed horizontal grid, no axis lines, ring-dot hover, card tooltip, circle legend.
@@ -1305,26 +1297,167 @@
     Object.assign(p.tooltip, {backgroundColor:'#fff', titleColor:'#5d6b66', bodyColor:'#1f2d29', borderColor:'#e2e7e3', borderWidth:1, padding:12, cornerRadius:8, usePointStyle:true, boxPadding:4, titleFont:{weight:'600', size:12}});
     return opts;
   }
-  function renderTimeline(){
-    const R = S.results, k = $('#real').checked ? R.defl : R.ages.map(()=>1);
+  function buildTimeline(R, label, base){
+    const k = $('#real').checked ? R.defl : R.ages.map(()=>1);
     const m = a => a.map((v,i) => Math.round(v*k[i]));
     const data = {labels:R.ages.map(String), datasets:[
-      {type:'line', label:'Net worth (plan)', data:m(R.plan), borderColor:'#285C53', backgroundColor:'#285C53', pointRadius:0, borderWidth:3, yAxisID:'y', order:1},
+      {type:'line', label:label.line, data:m(R.plan), borderColor:'#285C53', backgroundColor:'#285C53', pointRadius:0, borderWidth:3, yAxisID:'y', order:1},
       {type:'line', label:'Monte Carlo low (10th percentile)', data:m(R.p10), borderColor:'#285C5366', pointRadius:0, borderWidth:1, yAxisID:'y', order:2},
       {type:'line', label:'Monte Carlo high (90th percentile)', data:m(R.p90), borderColor:'#285C5366', pointRadius:0, borderWidth:1, fill:'-1', backgroundColor:'#285C5314', yAxisID:'y', order:2},
       {type:'line', label:'Monte Carlo median', data:m(R.p50), borderColor:'#315773', borderDash:[2,3], pointRadius:0, borderWidth:2, hidden:true, yAxisID:'y', order:2},
       {type:'line', label:'Magic number (4% rule)', data:m(R.magic), borderColor:'#4F378A', borderDash:[6,4], pointRadius:0, borderWidth:2, yAxisID:'y', order:1},
       {type:'bar', label:'Saved', data:m(R.saved),       backgroundColor:'#28A06E', yAxisID:'y1', order:3},
-            {type:'bar', label:'Withdrawn', data:m(R.withdrawn), backgroundColor:'#EC652B', yAxisID:'y1', order:3}]};
+      {type:'bar', label:'Withdrawn', data:m(R.withdrawn), backgroundColor:'#EC652B', yAxisID:'y1', order:3}]};
+    if (base && base.plan.length === R.plan.length) data.datasets.splice(1, 0, {type:'line', label:'Base plan (net worth)', data:base.plan.map((v,i) => Math.round(v*k[i])), borderColor:'#8A9A95', borderDash:[8,4], pointRadius:0, borderWidth:2, yAxisID:'y', order:1});
     const opts = {responsive:true, maintainAspectRatio:false, interaction:{mode:'index', intersect:false},
-      plugins:{fiMarker:{age:R.fi_age}, tooltip:{callbacks:{label:c=>c.dataset.label+': '+money(c.parsed.y)}}},
+      plugins:{fiMarker:{age:R.fi_age, label:label.marker}, tooltip:{callbacks:{label:c=>c.dataset.label+': '+money(c.parsed.y)}}},
       scales:{y:{ticks:{callback:v=>short(v)}}, y1:{position:'right', grid:{drawOnChartArea:false}, ticks:{callback:v=>short(v)}},
               x:{ticks:{maxTicksLimit:12}}}};
-    cleanLook(data, opts);
+    return {data, opts:cleanLook(data, opts)};
+  }
+  function renderTimeline(){
+    const {data, opts} = buildTimeline(S.results, {line:'Net worth (plan)'});
     if (tl){ tl.data = data; tl.options = opts; tl.update(); }
     else tl = new Chart($('#timeline'), {data, options:opts, plugins:[fiMarker, crosshair]});
   }
 
+  // Scenarios: saved what-ifs for this plan (Premium). Only values the user changes are stored.
+  const scEl = $('#scList') ? {
+    rows:$('#scRows'), form:$('#scForm'), items:$('#scItems'), one:$('#scOne'), err:$('#scErr'),
+    result:$('#scResult'), out:$('#scOut'), title:$('#scResultTitle')} : null;
+  let sct = null, scRun = null, scEditing = null;
+  if (scEl){
+    let V = JSON.parse($('#lab-variants').textContent);
+    const MD = JSON.parse($('#lab-market').textContent);
+    const url = (name, vid) => ({add:"{% url 'lab_variant_add' sc.pk %}", edit:"{% url 'lab_variant_edit' sc.pk 0 %}", del:"{% url 'lab_variant_delete' sc.pk 0 %}", run:"{% url 'lab_variant_run' sc.pk 0 %}"}[name]).replace('/0/', '/' + vid + '/');
+    const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    const baseRetire = () => { const R = S.results; return R.fi_age != null ? R.fi_age : S.scenario.plan_to_age - 1; };
+    const changeCount = v => Object.keys(v.changes).length + v.onetimes.length;
+
+    function renderVariants(){
+      scEl.rows.replaceChildren();
+      if (!V.length){ scEl.rows.innerHTML = '<p class="small text-muted mb-0">No scenarios yet. Click New scenario to try a different retirement age or a change to your income, spending or returns.</p>'; return; }
+      V.forEach(v => {
+        const n = changeCount(v), row = document.createElement('div');
+        row.className = 'd-flex align-items-center gap-2 flex-wrap border-top py-2';
+        row.innerHTML = '<div class="me-auto"><strong class="sc-name"></strong><div class="small text-muted">Retire at ' + v.retire_age + ' &middot; ' + (n ? n + (n === 1 ? ' change' : ' changes') : 'no other changes') + '</div></div>' +
+          '<button type="button" class="btn btn-sm btn-action-filled sc-run"><i class="bi bi-play-fill" aria-hidden="true"></i> Run</button>' +
+          '<button type="button" class="btn btn-sm btn-action-empty sc-edit">Edit</button>' +
+          '<button type="button" class="btn btn-sm btn-outline-danger sc-del">Delete</button>';
+        row.querySelector('.sc-name').textContent = v.name;
+        row.querySelector('.sc-run').onclick = e => runVariant(v, e.currentTarget);
+        row.querySelector('.sc-edit').onclick = () => openScForm(v);
+        row.querySelector('.sc-del').onclick = async () => {
+          if (!confirm('Delete the scenario "' + v.name + '"?')) return;
+          const r = await post(url('del', v.id));
+          if (!r.ok) return;
+          V = r.data.variants; if (scRun && scRun.variant.id === v.id){ scRun = null; scEl.result.hidden = true; }
+          if (scEditing === v.id) closeScForm();
+          renderVariants();
+        };
+        scEl.rows.appendChild(row);
+      });
+    }
+
+    const input = (field, id, base, value, ph, extra) => `<input class="form-control sc-in" type="number" step="any" data-id="${id}" data-f="${field}" data-base="${esc(base ?? '')}" value="${esc(value ?? '')}" placeholder="${esc(ph || '')}" aria-label="${field.replace('_', ' ')}"${extra || ''}>`;
+    function itemTable(kind, items, ch){
+      if (!items.length) return '';
+      const cols = {income:['Amount', 'Start age', 'End age', 'Raise %', 'Bonus %'], expense:['Amount', 'Start age', 'End age', 'Inflation %'], account:['Average return %', 'Volatility %']}[kind];
+      const label = {income:'Incomes', expense:'Expenses', account:'Accounts'}[kind];
+      let h = `<div class="form-sec">${label}</div><div class="table-responsive"><table class="table table-sm align-middle mb-0"><thead><tr><th scope="col">Name</th>${cols.map(c => `<th scope="col">${c}</th>`).join('')}</tr></thead><tbody>`;
+      items.forEach(i => {
+        const c = ch[String(i.id)] || {}, ov = f => c[f];
+        h += `<tr><th scope="row" class="fw-normal">${esc(i.name)}${kind === 'account' ? '' : `<div class="small text-muted">${i.frequency === 'once' ? 'one time' : esc(i.frequency)}</div>`}</th>`;
+        if (kind === 'account'){
+          const md = MD[i.account_type] || MD.taxable || [7, 15];
+          const ret = i.fixed_growth ? i.fixed_growth_pct : (i.return_pct ?? md[0]), vol = i.volatility_pct ?? md[1];
+          h += `<td>${input('return_pct', i.id, ret, ov('return_pct') ?? ret)}</td><td>${input('volatility_pct', i.id, vol, ov('volatility_pct') ?? vol, '', i.fixed_growth ? ' disabled title="Fixed-growth accounts do not vary"' : '')}</td>`;
+        } else {
+          const start = i.start_at_fi ? '' : (i.start_age ?? S.scenario.age), end = i.end_mode === 'age' ? i.end_age : '';
+          h += `<td>${input('amount', i.id, i.amount, ov('amount') ?? i.amount)}</td>`;
+          h += `<td>${input('start_age', i.id, start, ov('start_age') ?? start, i.start_at_fi ? 'FI' : '')}</td>`;
+          h += `<td>${input('end_age', i.id, end, ov('end_age') ?? end, i.end_mode === 'fi' ? 'FI' : 'Life', i.frequency === 'once' ? ' disabled' : '')}</td>`;
+          h += `<td>${input('growth_pct', i.id, i.growth_pct, ov('growth_pct') ?? i.growth_pct)}</td>`;
+          if (kind === 'income') h += `<td>${input('bonus_pct', i.id, i.bonus_pct, ov('bonus_pct') ?? i.bonus_pct)}</td>`;
+        }
+        h += '</tr>';
+      });
+      return h + '</tbody></table></div>';
+    }
+
+    function addOneTime(o){
+      const row = document.createElement('div'); row.className = 'row g-2 align-items-end sc-one mb-2'; row.dataset.kind = o.kind;
+      const inc = o.kind === 'income';
+      row.innerHTML = `<div class="col-12 col-sm-4"><label class="form-label small">${inc ? 'One-time income' : 'One-time expense'}</label><input class="form-control" data-o="name" maxlength="60" value="${esc(o.name || '')}" placeholder="${inc ? 'e.g. Inheritance' : 'e.g. New roof'}"></div>` +
+        `<div class="col-6 col-sm-3"><label class="form-label small">Amount (today's $)</label><input class="form-control" type="number" step="any" min="0" data-o="amount" value="${esc(o.amount ?? '')}"></div>` +
+        `<div class="col-6 col-sm-2"><label class="form-label small">Age</label><input class="form-control" type="number" step="1" data-o="age" value="${esc(o.age ?? S.scenario.age)}"></div>` +
+        `<div class="col-6 col-sm-2">${inc ? `<div class="form-check mb-1"><input class="form-check-input" type="checkbox" data-o="taxed"${o.taxed === false ? '' : ' checked'}><label class="form-check-label small">Taxable</label></div>` : ''}</div>` +
+        '<div class="col-6 col-sm-1 text-end"><button type="button" class="btn btn-sm btn-outline-secondary" aria-label="Remove">&times;</button></div>';
+      row.querySelector('button').onclick = () => row.remove();
+      scEl.one.appendChild(row);
+    }
+
+    function openScForm(v){
+      scEditing = v ? v.id : null;
+      $('#scFormTitle').textContent = v ? 'Edit scenario' : 'New scenario';
+      $('#scvName').value = v ? v.name : '';
+      $('#scAge').min = S.scenario.age; $('#scAge').max = S.scenario.plan_to_age;
+      $('#scAge').value = v ? v.retire_age : baseRetire();
+      const ch = v ? v.changes : {};
+      scEl.items.innerHTML = ['income', 'expense', 'account'].map(k => itemTable(k, S.items.filter(i => i.kind === k), ch)).join('') ||
+        '<p class="small text-muted">Add incomes, expenses or accounts to your plan to change them in a scenario.</p>';
+      scEl.one.replaceChildren(); (v ? v.onetimes : []).forEach(addOneTime);
+      scEl.err.textContent = ''; scEl.form.hidden = false; $('#scvName').focus();
+    }
+    function closeScForm(){ scEl.form.hidden = true; scEditing = null; }
+
+    $('#scNew').onclick = () => openScForm(null);
+    $('#scCancel').onclick = closeScForm;
+    $('#scAddInc').onclick = () => addOneTime({kind:'income'});
+    $('#scAddExp').onclick = () => addOneTime({kind:'expense'});
+    scEl.form.onsubmit = async e => {
+      e.preventDefault();
+      const changes = {};
+      scEl.items.querySelectorAll('.sc-in').forEach(el => {
+        if (el.disabled || el.value === '' || (el.dataset.base !== '' && parseFloat(el.value) === parseFloat(el.dataset.base))) return;
+        (changes[el.dataset.id] = changes[el.dataset.id] || {})[el.dataset.f] = el.value;
+      });
+      const onetimes = [...scEl.one.querySelectorAll('.sc-one')].map(r => {
+        const g = k => r.querySelector(`[data-o="${k}"]`);
+        return {kind:r.dataset.kind, name:g('name').value, amount:g('amount').value, age:g('age').value, taxed:g('taxed') ? g('taxed').checked : false};
+      });
+      const r = await post(scEditing ? url('edit', scEditing) : url('add', 0).replace('/0/', '/'), {name:$('#scvName').value, retire_age:$('#scAge').value, changes, onetimes});
+      if (!r.ok){ scEl.err.textContent = r.data.error || 'Could not save that scenario.'; return; }
+      V = r.data.variants; closeScForm(); renderVariants();
+      if (scRun && scRun.variant.id === r.data.variant.id){ scRun = null; scEl.result.hidden = true; }
+    };
+
+    async function runVariant(v, btn){
+      btn.disabled = true; const label = btn.innerHTML;
+      btn.innerHTML = '<span class="spinner-border spinner-border-sm" aria-hidden="true"></span> Running';
+      scEl.result.hidden = false; scEl.title.textContent = 'Scenario: ' + v.name;
+      scEl.out.innerHTML = '<span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>Running 1,000 simulated markets\u2026';
+      try {
+        const r = await post(url('run', v.id), {}, false);
+        if (!r.ok){ scEl.out.textContent = r.data.error || 'Could not run that scenario.'; return; }
+        scRun = r.data; drawScenario();
+      } catch (err){ scEl.out.textContent = 'Could not run that scenario. Try again.'; }
+      finally { btn.disabled = false; btn.innerHTML = label; }
+    }
+    function drawScenario(){
+      if (!scRun) return;
+      const R = scRun.results, v = scRun.variant, plan = S.scenario.plan_to_age;
+      if (R.status !== 'ok'){ scEl.out.textContent = 'Add some items to your plan first.'; return; }
+      const pct = R.success_pct, base = S.results.success_pct, meets = pct >= scRun.threshold;
+      scEl.out.innerHTML = `<span class="badge ${meets ? 'text-bg-success' : 'text-bg-warning'} fs-6 me-2">${pct}%</span><strong>${esc(v.name)}</strong>: a ${pct}% chance your money lasts to age ${plan} when you retire at ${v.retire_age}. ` +
+        `${meets ? 'That meets' : 'That is below'} the ${scRun.threshold}% confidence target` + (base != null ? ` (your plan: ${base}%).` : '.');
+      const {data, opts} = buildTimeline(R, {line:'Net worth (scenario)', marker:'Retire at ' + v.retire_age}, S.results);
+      if (sct) sct.destroy();
+      sct = new Chart($('#scChart'), {data, options:opts, plugins:[fiMarker, crosshair]});
+    }
+    window.redrawScenario = () => { if (scRun && !scEl.result.hidden) drawScenario(); };
+    renderVariants();
+  }
   const CAT_COLORS = {income:'#28A06E', withdrawal:'#285C53', cash:'#8A9A95', shortfall:'#8B0000', expense:'#EC652B', tax:'#C0392B', saved:'#315773', other:'#AAB5B1'};
   const isTaxNode = n => /^(Federal|State|Payroll) tax$|^Tax on withdrawals$/.test(n);
   function renderCategories(){
@@ -1508,7 +1641,7 @@
     if (tab === 'overview'){ renderTimeline(); renderCashLines(); }
     else if (tab === 'cashflow'){ renderSankey(); renderCategories(); }
     else if (tab === 'tax') renderTax();
-    else if (tab === 'scenario') {}
+    else if (tab === 'scenario') return;
     else if (PREMIUM) renderBreakdown(tab);
   }
   $('#chartTabs').addEventListener('shown.bs.tab', renderChartTab);
@@ -1517,9 +1650,9 @@
     fillSettings(); renderSidebar(); renderStats(); renderAlloc();
     const has = S.results.status==='ok';
     $('#charts').style.display = has ? 'block' : 'none';
-    if (has){ wiSetup(); if (!wiIsDefault()) wiChanged(false); renderChartTab(); }
+    if (has) renderChartTab();
   }
-  $('#real').onchange = () => { if (S.results.status==='ok') renderTimeline(); };
+  $('#real').onchange = () => { if (S.results.status==='ok'){ renderTimeline(); if (window.redrawScenario) window.redrawScenario(); } };
   $('#yearSlider').oninput = () => { renderSankey(); renderCategories(); };
   $('#taxSlider').oninput = renderTax;
   $('#catSlider').oninput = () => { $('#yearSlider').value = $('#catSlider').value; renderSankey(); renderCategories(); };

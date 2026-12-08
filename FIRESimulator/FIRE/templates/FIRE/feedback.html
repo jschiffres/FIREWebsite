@@ -1,12 +1,12 @@
 {% extends 'FIRE/base.html' %}
-{% block title %}Send Feedback | FI Planner{% endblock %}
-{% block description %}Send feedback, report a bug or request a feature for FI Planner. We read every message.{% endblock %}
+{% block title %}Send Feedback | michifi{% endblock %}
+{% block description %}Send feedback, report a bug or request a feature for michifi. We read every message.{% endblock %}
 
 {% block content %}
 
 <div class="col-12 col-md-8 col-lg-5 mx-auto mt-3 px-3">
     <h1 class="text-center">Send us feedback</h1>
-    <p class="text-center text-muted">Found a bug, have an idea, or spotted something that looks off? Tell us and it goes straight to our inbox. For anything else, you can also email <a href="mailto:hello@fiplanner.app">hello@fiplanner.app</a>.</p>
+    <p class="text-center text-muted">Found a bug, have an idea, or spotted something that looks off? Tell us and it goes straight to our inbox. For anything else, you can also email <a href="mailto:hello@michifi.com">hello@michifi.com</a>.</p>
 
     <form method="POST" novalidate>
         {% csrf_token %}

@@ -25,7 +25,7 @@ ARTICLES = [
 <li>Multiply by 25 to get your FI number.</li>
 <li>Track how much you save and invest, and see how many years remain.</li>
 </ol>
-<p>The free <a href="/fire-calculator/">FIRE calculator</a> does this in seconds, and a full FI Planner plan adds taxes, income changes and a year-by-year timeline.</p>
+<p>The free <a href="/fire-calculator/">FIRE calculator</a> does this in seconds, and a full michifi plan adds taxes, income changes and a year-by-year timeline.</p>
 """,
     },
     {
@@ -49,7 +49,7 @@ ARTICLES = [
 <li>Your expenses at retirement may differ from today's.</li>
 <li>Taxes, healthcare and Social Security can all change the picture.</li>
 </ul>
-<p>Try the <a href="/coast-fire-calculator/">Coast FIRE calculator</a> with your own numbers, or build a full plan in FI Planner to see your Coast FI age on a chart.</p>
+<p>Try the <a href="/coast-fire-calculator/">Coast FIRE calculator</a> with your own numbers, or build a full plan in michifi to see your Coast FI age on a chart.</p>
 """,
     },
     {
@@ -108,7 +108,7 @@ ARTICLES = [
 <tr><td>Coast</td><td>Yes</td><td>No</td><td>Early savers who want less pressure</td></tr>
 </tbody>
 </table>
-<p>You do not need to pick one forever. Build a plan in FI Planner and use the what-if tools to see how each path changes your timeline. <a href="/signup/">Create a free account</a> to start.</p>
+<p>You do not need to pick one forever. Build a plan in michifi and use the what-if tools to see how each path changes your timeline. <a href="/signup/">Create a free account</a> to start.</p>
 """,
     },
     {
@@ -146,7 +146,7 @@ ARTICLES = [
 <li>Contribute to an HSA while you are eligible. Money used for qualified medical expenses comes out tax-free.</li>
 <li>Test a higher spending number and see how your FI date changes.</li>
 </ol>
-<p>In FI Planner you can enter different expenses for different life stages and see your retirement date move. <a href="/signup/">Create a free account</a> to try it, or start with the <a href="/fire-calculator/">FIRE calculator</a>.</p>
+<p>In michifi you can enter different expenses for different life stages and see your retirement date move. <a href="/signup/">Create a free account</a> to try it, or start with the <a href="/fire-calculator/">FIRE calculator</a>.</p>
 <p class="small text-muted">General information only, not medical, insurance or financial advice. Costs and rules vary by country and change over time.</p>
 """,
     },
@@ -177,7 +177,7 @@ ARTICLES = [
 <li><strong>Review yearly.</strong> Costs and income change, so update your plan as they do.</li>
 </ol>
 <h2>Try it yourself</h2>
-<p>The what-if tools in FI Planner let you add new expenses and see how your FI age changes. <a href="/signup/">Create a free account</a> and compare a plan with and without children.</p>
+<p>The what-if tools in michifi let you add new expenses and see how your FI age changes. <a href="/signup/">Create a free account</a> and compare a plan with and without children.</p>
 <p class="small text-muted">General information only, not financial or tax advice. Child-related costs and tax benefits vary by country and change over time.</p>
 """,
     },

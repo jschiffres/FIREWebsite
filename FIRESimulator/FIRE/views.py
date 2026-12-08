@@ -54,8 +54,8 @@ def coast_fire_calculator(request):
 
 LEGAL_CONTEXT = {
     'effective_date': 'January 1, 2026',
-    'company_name': 'FI Planner',
-    'contact_email': 'hello@fiplanner.app',
+    'company_name': 'michifi',
+    'contact_email': 'hello@michifi.com',
     'governing_law': 'Colorado, USA',
 }
 
@@ -70,32 +70,32 @@ FAQ_SECTIONS = [
         ('What is financial independence (FI) and FIRE?',
          'Financial independence means your investments can cover your living expenses without needing a paycheck. FIRE stands for "Financial Independence, Retire Early": saving aggressively so you can reach that point years or decades before a traditional retirement age.'),
         ('What is my FI number (Magic Number)?',
-         'Your FI number, which FI Planner calls the Magic Number, is the net worth you need to support your lifestyle indefinitely. It is your annual recurring expenses divided by the safe withdrawal rate. With the 4% rule that is 25 times your yearly expenses, so $40,000 of yearly spending needs about $1,000,000.'),
+         'Your FI number, which michifi calls the Magic Number, is the net worth you need to support your lifestyle indefinitely. It is your annual recurring expenses divided by the safe withdrawal rate. With the 4% rule that is 25 times your yearly expenses, so $40,000 of yearly spending needs about $1,000,000.'),
         ('What is the 4% rule?',
          'The 4% rule is a guideline from historical market research suggesting you can withdraw about 4% of your portfolio in the first year of retirement, then adjust for inflation, with a high chance the money lasts around 30 years. It is a rule of thumb, not a guarantee, and people retiring very early often choose a lower rate.'),
         ('What is Coast FI?',
-         'Coast FI is the point where your current investments, left to grow with no further contributions, will reach your Magic Number by your target retirement age. Once you are there you only need to earn enough to cover current expenses. FI Planner shows the age you reach Coast FI on the dashboard.'),
+         'Coast FI is the point where your current investments, left to grow with no further contributions, will reach your Magic Number by your target retirement age. Once you are there you only need to earn enough to cover current expenses. michifi shows the age you reach Coast FI on the dashboard.'),
         ('What are Lean FIRE and Fat FIRE?',
          'Lean FIRE means retiring early on a frugal budget, while Fat FIRE means retiring early with a comfortable or generous budget. The difference is simply your annual expenses, so you can model either by changing the expense amounts in your plan.'),
     ]),
-    ('Using FI Planner', [
-        ('How does the FI Planner survey work?',
-         'You answer four short steps: personal details such as current and retirement age, income, expenses, and savings and investment accounts. FI Planner then builds a year-by-year projection of your net worth and compares it to your Magic Number to estimate the age you can reach financial independence.'),
+    ('Using michifi', [
+        ('How does the michifi survey work?',
+         'You answer four short steps: personal details such as current and retirement age, income, expenses, and savings and investment accounts. michifi then builds a year-by-year projection of your net worth and compares it to your Magic Number to estimate the age you can reach financial independence.'),
         ('Should I enter income before or after tax?',
-         'Enter income before tax. By default FI Planner estimates your yearly US federal, Social Security, Medicare and state taxes from your total income, then uses the take-home amount to work out how much you can save. You can turn that off and enter your own tax rate for each income instead.'),
+         'Enter income before tax. By default michifi estimates your yearly US federal, Social Security, Medicare and state taxes from your total income, then uses the take-home amount to work out how much you can save. You can turn that off and enter your own tax rate for each income instead.'),
         ('How are my savings and investments projected?',
          'Each account grows once per year at the rate of return you enter. Your yearly savings are allocated across accounts using the savings method you choose (Simple or Recommended, plus Custom with Premium), and any employer match is added on top of your own contributions.'),
-        ('Does FI Planner account for inflation and taxes?',
+        ('Does michifi account for inflation and taxes?',
          'Yes. The Life Plan grows spending and income with the rates you enter and estimates yearly US federal, payroll and state taxes, including taxes on retirement withdrawals and required minimum distributions. Changes to tax law are not modeled. See the Assumptions and Disclaimer page for the full list.'),
         ('How accurate are the projections?',
-         'Projections are only as good as the numbers you enter. The Life Plan runs your plan at each account\'s average return and also runs 1,000 randomised markets (Monte Carlo) to show a range of outcomes and the chance your money lasts, so real results will differ. Use the What if sliders to see how sensitive your plan is.'),
+         'Projections are only as good as the numbers you enter. The Life Plan runs your plan at each account\'s average return and also runs 1,000 randomised markets (Monte Carlo) to show a range of outcomes and the chance your money lasts, so real results will differ. Save scenarios on the Scenario Planning tab to see how sensitive your plan is.'),
         ('What are withdrawal preferences?',
          'In the Life Plan you can choose which accounts cover spending before and after you reach financial independence, and whether required minimum distributions from tax-deferred accounts are taken. The charts, tax figures and success rate all follow those choices.'),
         ('Can I compare different scenarios?',
-         'Yes. Create more than one plan, or copy an existing plan and change a few inputs, then use Compare to view them side by side. The What-if sliders on the dashboard let you test changes without editing your plan.'),
+         'Yes. Create more than one plan, or copy an existing plan and change a few inputs, then use Compare to view them side by side. Premium accounts can also save scenarios on the Scenario Planning tab to test changes without editing your plan.'),
     ]),
     ('Your account and privacy', [
-        ('Do I need an account to use FI Planner?',
+        ('Do I need an account to use michifi?',
          'You can explore the site without an account, but you need a free account to save and revisit your plans. You can sign up with your email address or with Google.'),
         ('Is my financial data private?',
          'Your plan data is tied to your account and is never sold. We do not ask for bank logins or account numbers; you type in estimates yourself. See the Privacy Policy for details on what we store and how to delete your data.'),
@@ -109,8 +109,8 @@ FAQ_SECTIONS = [
          'Premium is available as a monthly or yearly subscription. Payments are handled securely by Stripe, and we never see or store your card details.'),
         ('How do I cancel Premium?',
          'Open My Account and choose Manage billing to cancel, update your card or download invoices. You keep Premium until the end of the period you have paid for, and your plans are never deleted when a subscription ends.'),
-        ('Is FI Planner financial advice?',
-         'No. FI Planner is an educational projection tool and is not financial, tax or investment advice. Consider speaking with a licensed professional before making major financial decisions.'),
+        ('Is michifi financial advice?',
+         'No. michifi is an educational projection tool and is not financial, tax or investment advice. Consider speaking with a licensed professional before making major financial decisions.'),
     ]),
 ]
 
@@ -438,7 +438,7 @@ PLAN_SORTS = {
 PREMIUM_FEATURES = [
     ('Unlimited items in a life plan', 'Free life plans hold 12 items. Premium has no limit on incomes, expenses, accounts and life events.'),
     ('Charts and analysis', 'Explore yearly income and expenses by item and see how each account balance changes over time.'),
-    ('What-if sliders', 'Test market returns and spending live on your dashboard. Free accounts can test the retirement age.'),
+    ('Saved scenarios', 'Save named what-ifs with a different retirement age, income, spending, returns or one-time events, and run each to see the chance your money lasts.'),
     ('Plan comparison', 'Compare up to three life plans side by side with a table and an overlay chart.'),
     ('Plain English, unlimited', 'Describe your finances in a sentence and have them added to your plan. Free accounts get 2 uses per life plan.'),
     ('Volatility by account', 'Set how much each account swings from year to year instead of using the defaults.'),

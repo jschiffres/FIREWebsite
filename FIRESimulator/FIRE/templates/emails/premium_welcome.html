@@ -1,11 +1,11 @@
 {% extends 'emails/base_email.html' %}
-{% block title %}Welcome to FI Planner Premium{% endblock %}
-{% block heading %}You're now on FI Planner Premium{% endblock %}
+{% block title %}Welcome to michifi Premium{% endblock %}
+{% block heading %}You're now on michifi Premium{% endblock %}
 {% block body %}
 <p>Hi {{ user.first_name|default:"there" }},</p>
 <p>Thank you for upgrading. Your Premium features are active now:</p>
 <ul style="padding-left:20px;">
-  <li>What-if sliders to test retirement age, savings and returns</li>
+  <li>Saved scenarios to test retirement age, income, spending and returns</li>
   <li>Retirement withdrawal modelling</li>
   <li>Side-by-side plan comparison</li>
   <li>CSV and PDF downloads of your plan</li>
@@ -16,4 +16,4 @@
 </p>
 <p>You can view your subscription, update your payment method, download invoices or cancel at any time from <a href="{{ account_url }}" style="color:#285C53;">My Account</a>.</p>
 {% endblock %}
-{% block footnote %}Payments are processed securely by Stripe; FI Planner never sees or stores your card number.<br>{% endblock %}
+{% block footnote %}Payments are processed securely by Stripe; michifi never sees or stores your card number.<br>{% endblock %}
