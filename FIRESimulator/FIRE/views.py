@@ -437,7 +437,7 @@ PLAN_SORTS = {
 
 PREMIUM_FEATURES = [
     ('Unlimited items in a life plan', 'Free life plans hold 12 items. Premium has no limit on incomes, expenses, accounts and life events.'),
-    ('Charts and analysis', 'Explore yearly income and expenses by item and see how each account balance changes over time.'),
+    ('Tax and account analysis', 'See an itemized tax receipt for every year and how each account balance changes over time.'),
     ('Saved scenarios', 'Save named what-ifs with a different retirement age, income, spending, returns or one-time events, and run each to see the chance your money lasts.'),
     ('Plan comparison', 'Compare up to three life plans side by side with a table and an overlay chart.'),
     ('Plain English, unlimited', 'Describe your finances in a sentence and have them added to your plan. Free accounts get 2 uses per life plan.'),

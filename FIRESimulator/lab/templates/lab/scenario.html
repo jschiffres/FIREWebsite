@@ -427,10 +427,10 @@
         <div id="chartTabs" class="nav nav-pills flex-wrap mb-3" role="tablist" aria-label="Plan charts">
           <button class="nav-link active" id="overview-tab" data-bs-toggle="pill" data-bs-target="#overview-panel" type="button" role="tab" aria-controls="overview-panel" aria-selected="true">Overview</button>
           <button class="nav-link" id="cashflow-tab" data-bs-toggle="pill" data-bs-target="#cashflow-panel" type="button" role="tab" aria-controls="cashflow-panel" aria-selected="false">Cash Flow</button>
-          <button class="nav-link" id="tax-tab" data-bs-toggle="pill" data-bs-target="#tax-panel" type="button" role="tab" aria-controls="tax-panel" aria-selected="false">Tax Analysis</button>
+          <button class="nav-link" id="tax-tab" data-bs-toggle="pill" data-bs-target="#tax-panel" type="button" role="tab" aria-controls="tax-panel" aria-selected="false">Tax Analysis{% if not premium %} <span aria-hidden="true">&#128274;</span>{% endif %}</button>
           <button class="nav-link" id="scenario-tab" data-bs-toggle="pill" data-bs-target="#scenario-panel" type="button" role="tab" aria-controls="scenario-panel" aria-selected="false">Scenario Planning</button>
           {% for kind, label in detail_tabs %}
-          <button class="nav-link" id="{{ kind }}-tab" data-bs-toggle="pill" data-bs-target="#{{ kind }}-panel" type="button" role="tab" aria-controls="{{ kind }}-panel" aria-selected="false">{{ label }}</button>
+          <button class="nav-link" id="{{ kind }}-tab" data-bs-toggle="pill" data-bs-target="#{{ kind }}-panel" type="button" role="tab" aria-controls="{{ kind }}-panel" aria-selected="false">{{ label }}{% if not premium and kind == 'account' %} <span aria-hidden="true">&#128274;</span>{% endif %}</button>
           {% endfor %}
         </div>
         <div class="tab-content">
@@ -441,6 +441,7 @@
             <h6 class="mb-0"><i class="bi bi-graph-up card-title-ico" aria-hidden="true"></i>Your financial timeline</h6>
             <div class="form-check form-switch small"><input class="form-check-input" type="checkbox" id="real"><label class="form-check-label" for="real">Today's dollars</label></div>
           </div>
+          <p class="small mb-2" id="timelineOdds"></p>
           <div class="chart-box"><canvas id="timeline"></canvas></div>
           <p class="small text-muted mb-0 mt-2">The line is your plan at average returns; the band is the 10th to 90th percentile of 1,000 Monte Carlo simulations. Bars show yearly savings (up) and withdrawals (down).</p>
         </div>
@@ -465,12 +466,13 @@
         </div>
         </div>
         <div class="tab-pane" id="tax-panel" role="tabpanel" aria-labelledby="tax-tab" tabindex="0">
+        {% if not premium %}<div class="card card-body mb-3"><h6><i class="bi bi-receipt-cutoff card-title-ico" aria-hidden="true"></i>Tax receipt</h6><div class="lock-note"></div></div>{% else %}
         <div class="card card-body mb-3" id="taxReceiptCard">
           <h6><label for="taxSlider"><i class="bi bi-receipt-cutoff card-title-ico" aria-hidden="true"></i>Tax receipt at age <span id="taxAge"></span></label></h6>
           <input type="range" class="form-range" id="taxSlider" value="0" min="0" max="0" aria-describedby="taxNote">
           <div id="taxBody" class="tax-receipt"></div>
           <p id="taxNote" class="small text-muted mb-0 mt-3">Yearly amounts in nominal dollars. Percentages are shares of taxable income before deferrals. Tax-deferred contributions are pre-tax savings into accounts such as a 401(k); tax-deferred expenses are items you flagged as deductible.</p>
-        </div>
+        </div>{% endif %}
         </div>
         <div class="tab-pane" id="scenario-panel" role="tabpanel" aria-labelledby="scenario-tab" tabindex="0">
         {% if readonly %}
@@ -518,7 +520,7 @@
         <div class="tab-pane" id="{{ kind }}-panel" role="tabpanel" aria-labelledby="{{ kind }}-tab" tabindex="0">
           <div class="card card-body mb-3">
             <h6><i class="bi {% if kind == 'account' %}bi-bank{% elif kind == 'income' %}bi-cash-coin{% else %}bi-receipt{% endif %} card-title-ico" aria-hidden="true"></i>{% if kind == 'account' %}Your account balances over time{% else %}{{ label }} by year{% endif %}</h6>
-            {% if premium %}
+            {% if premium or kind != 'account' %}
             {% if kind == 'account' %}
             <p class="small text-muted">The balances follow your plan at average returns, including contributions, withdrawals and RMDs. Each chart value is the account's starting balance for that age in the table. Both use the dollar setting on Overview.</p>
             {% else %}
@@ -1077,7 +1079,7 @@
   function renderOverviewStats(R, s){
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const defs = [
-      {key:'nw', icon:'bi-wallet2', label:'Current net worth', value:R.net_worth_now},
+      {key:'nw', icon:'bi-bank', label:'Current net worth', value:R.net_worth_now},
       {key:'income', icon:'bi-cash-coin', label:'Current yearly income', value:R.income ? R.income[0] : 0},
       {key:'expense', icon:'bi-receipt', label:'Current yearly expenses', value:R.expenses ? R.expenses[0] : 0}];
     const host = $('#overviewStats'); host.textContent = '';
@@ -1317,6 +1319,8 @@
   }
   function renderTimeline(){
     const {data, opts} = buildTimeline(S.results, {line:'Net worth (plan)'});
+    const odds = $('#timelineOdds'), pct = S.results.success_pct;
+    odds.innerHTML = pct == null ? '' : `<strong>${pct}% chance</strong> your plan holds until age ${S.scenario.plan_to_age}, tested against 1,000 Monte Carlo simulations.`;
     if (tl){ tl.data = data; tl.options = opts; tl.update(); }
     else tl = new Chart($('#timeline'), {data, options:opts, plugins:[fiMarker, crosshair]});
   }
@@ -1640,9 +1644,9 @@
     const tab = $('#chartTabs .active').id.replace('-tab','');
     if (tab === 'overview'){ renderTimeline(); renderCashLines(); }
     else if (tab === 'cashflow'){ renderSankey(); renderCategories(); }
-    else if (tab === 'tax') renderTax();
+    else if (tab === 'tax'){ if (PREMIUM) renderTax(); }
     else if (tab === 'scenario') return;
-    else if (PREMIUM) renderBreakdown(tab);
+    else if (PREMIUM || tab !== 'account') renderBreakdown(tab);
   }
   $('#chartTabs').addEventListener('shown.bs.tab', renderChartTab);
   function render(){
@@ -1654,7 +1658,7 @@
   }
   $('#real').onchange = () => { if (S.results.status==='ok'){ renderTimeline(); if (window.redrawScenario) window.redrawScenario(); } };
   $('#yearSlider').oninput = () => { renderSankey(); renderCategories(); };
-  $('#taxSlider').oninput = renderTax;
+  if (PREMIUM) $('#taxSlider').oninput = renderTax;
   $('#catSlider').oninput = () => { $('#yearSlider').value = $('#catSlider').value; renderSankey(); renderCategories(); };
   document.querySelectorAll('[data-bs-toggle="tooltip"]').forEach(el => new bootstrap.Tooltip(el, {container:'body'}));
   const tabBar = $('#chartTabs'), tabHover = document.createElement('span'), tabLine = document.createElement('span');

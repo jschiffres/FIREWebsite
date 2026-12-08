@@ -442,7 +442,9 @@ class OwnershipAndPremiumTests(TestCase):
         res = r.json()['results']
         self.assertEqual(res['retire_options'], [])
         self.assertEqual(res['acct_bal'], {})
-        self.assertEqual(res['breakdown'], {})
+        self.assertEqual(res['breakdown']['account'], [])
+        self.assertEqual([r['label'] for r in res['breakdown']['income']], ['Job'])
+        self.assertIsNone(res['tax_receipt'])
 
     def test_exports_gated(self):
         sc = Scenario.objects.create(age=30, owner=self.u)

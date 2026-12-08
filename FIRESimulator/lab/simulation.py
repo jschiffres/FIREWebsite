@@ -621,12 +621,12 @@ def run(sc, items, extras=True, *, retirement_table=False, retire_age=None):
                                [round(float(x)) for x in v[1]],
                                [round(float(x)) for x in mc['acct_bal'][k][2]]]
                       for k, v in out['acct_bal'].items()} if extras else {}),
-        'breakdown': ({
+        'breakdown': {
             **{kind: [{'label': labels[it['id']], 'values': arr.round(2).tolist()} for it, arr in cf[key]]
                for kind, key in [('income', 'inc_rows'), ('expense', 'exp_rows')]},
-            'account': [{'label': labels[a['id']], 'id': a['id'], **out['activity'][a['id']]} for a in accounts],
-        } if extras else {}),
-        'tax_receipt': _tax_receipt(items, cf, out, labels),
+            'account': [{'label': labels[a['id']], 'id': a['id'], **out['activity'][a['id']]} for a in accounts] if extras else [],
+        },
+        'tax_receipt': _tax_receipt(items, cf, out, labels) if extras else None,
         'income': [round(float(x)) for x in gross],
         'expenses': [round(float(x)) for x in cf['expenses']],
         'taxes': [round(float(x)) for x in taxes], 'tax_rate': tax_rate,
