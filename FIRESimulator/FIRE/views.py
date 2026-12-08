@@ -339,6 +339,8 @@ def landing(request):
                 'latest_fi_age': fi.fi_age if fi else None,
                 'latest_funded': fi.funded_percent if fi else None,
             })
+        if settings.LAB_ENABLED and not latest_life and not latest:
+            return redirect('lab_home')
         count = plans.count()
         context['plan_count'] = count
         context['at_limit'] = not user_is_premium(request.user) and count >= settings.FREE_PLAN_LIMIT

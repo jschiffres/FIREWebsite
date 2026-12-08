@@ -390,6 +390,16 @@ class SurveyAndPermissionTests(TestCase):
         self.make_premium(self.owner)
         self.assertNotIn('Upgrade to Premium', self.client.get(reverse('landing')).content.decode())
 
+    def test_landing_redirects_signed_in_user_without_plans(self):
+        self.client.force_login(self.owner)
+        self.assertRedirects(self.client.get(reverse('landing')), reverse('lab_home'))
+
+    def test_legacy_domain_redirects_to_current_site(self):
+        response = self.client.get('/faq/?x=1', HTTP_HOST='fiplanner.app')
+        self.assertEqual(response.status_code, 301)
+        self.assertEqual(response['Location'], 'https://michifi.com/faq/?x=1')
+        self.assertEqual(self.client.post('/stripe/webhook/', HTTP_HOST='www.fiplanner.app').status_code, 308)
+
     def test_dashboard_embeds_chart_json_and_lists_show_fi_age(self):
         self.client.force_login(self.owner)
         plan = self.create_plan()
@@ -723,7 +733,7 @@ class CustomSavingsPremiumTests(TestCase):
         self.assertEqual([s['saving_category'] for s in saved[1:]], ['ESRP', 'TBA'])
 
     def test_favicon_linked(self):
-        self.assertIn('rel="icon"', self.client.get('/').content.decode())
+        self.assertIn('rel="icon"', self.client.get('/', follow=True).content.decode())
         self.assertEqual(self.client.get('/favicon.ico').status_code, 301)
 
 

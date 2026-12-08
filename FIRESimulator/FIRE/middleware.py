@@ -1,3 +1,6 @@
+from django.conf import settings
+from django.http import HttpResponsePermanentRedirect
+
 PRIVATE_PREFIXES = (
     '/plan/', '/myplans/', '/account/', '/new/', '/compare/', '/downloadplan/', '/downloadpdf/',
     '/copyplan/', '/renameplan/', '/deleteplan/', '/billing/', '/admin/',     '/password-change/', '/lab/',
@@ -16,3 +19,19 @@ class NoIndexPrivatePagesMiddleware:
         if request.path.startswith(PRIVATE_PREFIXES):
             response['X-Robots-Tag'] = 'noindex, nofollow'
         return response
+
+
+class LegacyDomainRedirectMiddleware:
+    """Send visitors on a retired domain (e.g. fiplanner.app) to the same path on the current site."""
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        host = request.META.get('HTTP_HOST', '').split(':')[0].lower()
+        if host in settings.LEGACY_REDIRECT_HOSTS:
+            response = HttpResponsePermanentRedirect(settings.LEGACY_REDIRECT_TARGET.rstrip('/') + request.get_full_path())
+            if request.method not in ('GET', 'HEAD'):
+                response.status_code = 308  # keep the method and body for POSTs such as old webhooks
+            return response
+        return self.get_response(request)

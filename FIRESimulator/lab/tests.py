@@ -575,7 +575,7 @@ class IntegrationTests(TestCase):
 
     def test_home_page_offers_lab_for_anonymous_and_signed_in(self):
         for signed_in in (False, True):
-            body = self.client.get(reverse('landing')).content.decode()
+            body = self.client.get(reverse('landing'), follow=True).content.decode()
             self.assertIn(reverse('lab_home'), body)
             self.client.force_login(self.u)
 

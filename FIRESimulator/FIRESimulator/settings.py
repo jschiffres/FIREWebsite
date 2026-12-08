@@ -47,6 +47,7 @@ INSTALLED_APPS = [
 ]
 
 MIDDLEWARE = [
+    'FIRE.middleware.LegacyDomainRedirectMiddleware',
     'django.middleware.security.SecurityMiddleware',
     'whitenoise.middleware.WhiteNoiseMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
@@ -57,6 +58,10 @@ MIDDLEWARE = [
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
     'FIRE.middleware.NoIndexPrivatePagesMiddleware',
 ]
+
+# Retired domains that redirect to the current site. They must stay attached to the web service.
+LEGACY_REDIRECT_HOSTS = [h.strip().lower() for h in os.environ.get('LEGACY_REDIRECT_HOSTS', 'fiplanner.app,www.fiplanner.app').split(',') if h.strip()]
+LEGACY_REDIRECT_TARGET = os.environ.get('LEGACY_REDIRECT_TARGET', 'https://michifi.com')
 
 ROOT_URLCONF = 'FIRESimulator.urls'
 
