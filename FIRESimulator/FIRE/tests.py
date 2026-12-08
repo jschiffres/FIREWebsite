@@ -390,9 +390,10 @@ class SurveyAndPermissionTests(TestCase):
         self.make_premium(self.owner)
         self.assertNotIn('Upgrade to Premium', self.client.get(reverse('landing')).content.decode())
 
-    def test_landing_redirects_signed_in_user_without_plans(self):
+    def test_myplans_redirects_signed_in_user_without_plans(self):
         self.client.force_login(self.owner)
-        self.assertRedirects(self.client.get(reverse('landing')), reverse('lab_home'))
+        self.assertEqual(self.client.get(reverse('landing')).status_code, 200)
+        self.assertRedirects(self.client.get(reverse('userplans')), reverse('lab_home'))
 
     def test_legacy_domain_redirects_to_current_site(self):
         response = self.client.get('/faq/?x=1', HTTP_HOST='fiplanner.app')

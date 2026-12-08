@@ -339,8 +339,6 @@ def landing(request):
                 'latest_fi_age': fi.fi_age if fi else None,
                 'latest_funded': fi.funded_percent if fi else None,
             })
-        if settings.LAB_ENABLED and not latest_life and not latest:
-            return redirect('lab_home')
         count = plans.count()
         context['plan_count'] = count
         context['at_limit'] = not user_is_premium(request.user) and count >= settings.FREE_PLAN_LIMIT
@@ -443,7 +441,7 @@ PREMIUM_FEATURES = [
     ('Saved scenarios', 'Save named what-ifs with a different retirement age, income, spending, returns or one-time events, and run each to see the chance your money lasts.'),
     ('Plan comparison', 'Compare up to three life plans side by side with a table and an overlay chart.'),
     ('Plain English, unlimited', 'Describe your finances in a sentence and have them added to your plan. Free accounts get 2 uses per life plan.'),
-    ('Volatility by account', 'Set how much each account swings from year to year instead of using the defaults.'),
+    ('Returns & volatility by account', 'Set the average return and how much each account swings from year to year instead of using the defaults.'),
     ('CSV & PDF downloads', 'Export the full year-by-year projection to a spreadsheet, or download a polished PDF report of your plan to save or share.'),
     ('More saved plans', 'Save up to 50 life plans instead of just 1.'),
 ]
@@ -614,6 +612,8 @@ def userplans(request):
             labs = list(request.user.lab_scenarios.annotate(item_count=Count('items')).order_by('-created'))
             context.update(_lab_context(request))
             context['labs'] = labs
+            if not labs and not context['total_plans']:
+                return redirect('lab_home')
         return render(request, 'FIRE/userplans.html', context)
     else:
         messages.warning(request, "You must be logged in to view your plans.")

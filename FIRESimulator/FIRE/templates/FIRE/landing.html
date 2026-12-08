@@ -1,5 +1,5 @@
 {% extends 'FIRE/base.html' %}
-{% block title %}michifi | Free FIRE, Coast FIRE & Retirement Calculator{% endblock %}
+{% block title %}michifi | Home{% endblock %}
 {% block description %}Free FIRE calculator, Coast FIRE calculator and retirement calculator. Build a full plan with income, expenses, taxes and savings to find your FI number and the age you can retire.{% endblock %}
 
 {% block content %}
@@ -66,7 +66,15 @@
         {% if at_limit %}<p class="small text-muted">Free accounts can save {{ free_plan_limit }} plan{{ free_plan_limit|pluralize }}. <a href="{% url 'myaccount' %}">Upgrade to Premium</a> to save up to {{ premium_plan_limit }}.</p>{% endif %}
         {% if email_unverified %}<p class="small text-muted"><i class="bi bi-envelope-exclamation"></i> Verify your email to unlock Premium upgrades.</p>{% endif %}
         {% else %}
-        <p id="landing-subtext">Ready to start your first life plan? Pick a path below.</p>
+        <p id="landing-subtext">Ready to start your first life plan? Enter your age to begin.</p>
+        {% if lab_enabled %}
+        <form method="post" action="{% url 'lab_home' %}" class="d-flex flex-wrap gap-2 align-items-center mt-4">
+          {% csrf_token %}
+          <input type="number" name="age" min="16" max="90" class="form-control form-control-lg" style="max-width:150px" placeholder="Your age" aria-label="Your age" required>
+          <button class="btn btn-action-filled btn-lg fw-bold">Start building <i class="bi bi-arrow-right ms-1" aria-hidden="true"></i></button>
+        </form>
+        <p class="small mt-2 mb-0"><a href="{% url 'lab_home' %}">Or start from a template</a></p>
+        {% endif %}
         {% endif %}
         {% endif %}
       </div>
@@ -176,7 +184,6 @@
         <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
           <h4 class="demo-title">Your account balances over time</h4>
         </div>
-        </div>
         <div class="demo-chart"><canvas id="demoAccounts" role="img" aria-label="Sample plan account balances over time, stacked by account"></canvas></div>
         <p class="demo-note">Balances follow the plan at average returns, including savings, withdrawals and required minimum distributions.</p>
       </div>
@@ -267,6 +274,7 @@
     var D = JSON.parse(document.getElementById('demo-data').textContent);
     var money = function (n) { return (n < 0 ? '-$' : '$') + Math.abs(Math.round(n)).toLocaleString(); };
     var KIND = { income: '#285C53', expense: '#EC652B', account: '#4F378A' };
+    var short = function (n) { var a = Math.abs(n), s = n < 0 ? '-' : '', f = function (v, u) { return s + '$' + (Math.round(v * 10) / 10) + u; }; return a >= 1e9 ? f(a / 1e9, 'B') : a >= 1e6 ? f(a / 1e6, 'M') : a >= 1e3 ? f(a / 1e3, 'K') : s + '$' + Math.round(a); };
     var ticks = { maxTicksLimit: 8 };
     var fiMarker = { id: 'fiMarker', afterDatasetsDraw: function (c) {
       var fi = c.options.plugins.fiMarker && c.options.plugins.fiMarker.age; if (fi == null) return;
@@ -292,7 +300,7 @@
         interaction: { mode: 'index', intersect: false },
         plugins: { fiMarker: { age: D.fi_age }, legend: { position: 'bottom', labels: { boxWidth: 12 } },
           tooltip: { callbacks: { label: function (c) { return c.dataset.label + ': ' + money(c.parsed.y); } } } },
-        scales: { y: { ticks: { callback: money, maxTicksLimit: 6 } }, y1: { position: 'right', grid: { drawOnChartArea: false }, ticks: { callback: money, maxTicksLimit: 6 } }, x: { ticks: ticks } } } });
+        scales: { y: { ticks: { callback: short, maxTicksLimit: 6 } }, y1: { position: 'right', grid: { drawOnChartArea: false }, ticks: { callback: short, maxTicksLimit: 6 } }, x: { ticks: ticks } } } });
     }
 
     function sankey() {
@@ -314,7 +322,7 @@
       charts.ac = new Chart(document.getElementById('demoAccounts'), { type: 'line', data: data, plugins: [fiMarker], options: { responsive: true, maintainAspectRatio: false,
         interaction: { mode: 'index', intersect: false },
         plugins: { fiMarker: { age: D.fi_age }, legend: { position: 'bottom', labels: { boxWidth: 12 } }, tooltip: { callbacks: { label: function (c) { return c.dataset.label + ': ' + money(c.parsed.y); } } } },
-        scales: { y: { stacked: true, ticks: { callback: money, maxTicksLimit: 6 } }, x: { stacked: true, title: { display: true, text: 'Age' }, ticks: ticks } } } });
+        scales: { y: { stacked: true, ticks: { callback: short, maxTicksLimit: 6 } }, x: { stacked: true, title: { display: true, text: 'Age' }, ticks: ticks } } } });
     }
 
     var sl = document.getElementById('demoYear');

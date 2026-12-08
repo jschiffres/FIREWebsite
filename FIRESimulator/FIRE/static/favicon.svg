@@ -1,12 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
   <defs>
-    <linearGradient id="d" gradientUnits="userSpaceOnUse" x1="90" y1="330" x2="300" y2="30"><stop offset="0" stop-color="#0d3d30"/><stop offset="1" stop-color="#34876c"/></linearGradient>
-    <linearGradient id="l" gradientUnits="userSpaceOnUse" x1="300" y1="320" x2="560" y2="30"><stop offset="0" stop-color="#6f9d8a"/><stop offset="1" stop-color="#b3d5c6"/></linearGradient>
-    <linearGradient id="r" gradientUnits="userSpaceOnUse" x1="560" y1="130" x2="690" y2="330"><stop offset="0" stop-color="#4a7466"/><stop offset="1" stop-color="#9cc7b5"/></linearGradient>
-    <linearGradient id="f" gradientUnits="userSpaceOnUse" x1="270" y1="110" x2="360" y2="260"><stop offset="0" stop-color="#0a3026"/><stop offset="1" stop-color="#1f6350"/></linearGradient>
+    <linearGradient id="d" gradientUnits="userSpaceOnUse" x1="90" y1="330" x2="300" y2="30"><stop offset="0" stop-color="#7fd1b0"/><stop offset="1" stop-color="#c8f0de"/></linearGradient>
+    <linearGradient id="l" gradientUnits="userSpaceOnUse" x1="300" y1="320" x2="560" y2="30"><stop offset="0" stop-color="#e6c25a"/><stop offset="1" stop-color="#ffe9a8"/></linearGradient>
+    <linearGradient id="r" gradientUnits="userSpaceOnUse" x1="560" y1="130" x2="690" y2="330"><stop offset="0" stop-color="#c8f0de"/><stop offset="1" stop-color="#ffffff"/></linearGradient>
+    <linearGradient id="f" gradientUnits="userSpaceOnUse" x1="270" y1="110" x2="360" y2="260"><stop offset="0" stop-color="#4fb08c"/><stop offset="1" stop-color="#7fd1b0"/></linearGradient>
   </defs>
-  <rect width="512" height="512" rx="112" fill="#faf9f5"/>
-  <g transform="translate(46 118) scale(.58)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="84">
+  <rect width="512" height="512" rx="112" fill="#0d3d30"/>
+  <g transform="translate(8 128) scale(.66)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="84">
     <path d="M86 306 L190 116 C222 58 282 54 316 108 L372 200" stroke="url(#d)"/>
     <path d="M262 238 C262 140 340 90 408 190 L384 250 L300 262Z" fill="url(#f)" stroke="none"/>
     <path d="M290 222 C322 286 344 312 368 312 C394 312 414 278 442 226 L492 124 C518 72 570 70 598 118" stroke="url(#l)"/>
