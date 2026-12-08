@@ -362,7 +362,9 @@ def _export_blocked(request):
     if user_is_premium(request.user):
         return None
     messages.warning(request, 'Exporting a life plan is a Premium feature. Upgrade your account to unlock it.')
-    return redirect('myaccount' if request.user.is_authenticated else 'loginuser')
+    if request.user.is_authenticated:
+        return redirect(reverse('myaccount') + '#premium')
+    return redirect('loginuser')
 
 
 @lab_only

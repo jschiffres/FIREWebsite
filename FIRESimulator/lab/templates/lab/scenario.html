@@ -167,6 +167,59 @@
   <div class="alert alert-info py-2 small d-flex flex-wrap align-items-center justify-content-between gap-2" role="status"><span><i class="bi bi-eye" aria-hidden="true"></i> <strong>Shared plan</strong> &middot; You are viewing {{ sc.name }} in read-only mode. Changes are disabled.</span><a class="btn btn-sm btn-action-filled" href="{% url 'lab_home' %}">Make my own plan</a></div>
   {% elif not user.is_authenticated %}
   <div class="alert alert-info py-2 small">This life plan is only saved in this browser link. <a href="{% url 'signupuser' %}">Sign up free</a> or <a href="{% url 'loginuser' %}">log in</a> to keep it on your account (free accounts keep {{ free_plan_limit }} life plan{{ free_plan_limit|pluralize }}).</div>
+  <style>
+    #signupPromptModal .modal-content{border:0;border-radius:16px;overflow:hidden;box-shadow:0 18px 48px rgba(13,61,48,.35)}
+    #signupPromptModal .sp-hero{background:linear-gradient(135deg,#0d3d30,#285C53);color:#fff;padding:1.6rem 1.5rem 1.3rem;position:relative;text-align:center}
+    #signupPromptModal .sp-hero .btn-close{position:absolute;top:.8rem;right:.8rem;filter:invert(1);opacity:.8}
+    #signupPromptModal .sp-icon{width:52px;height:52px;border-radius:14px;background:#E0A526;color:#0d3d30;display:inline-flex;align-items:center;justify-content:center;font-size:1.5rem;margin-bottom:.6rem}
+    #signupPromptModal h5{font-weight:700;margin:0 0 .25rem}
+    #signupPromptModal .sp-hero p{margin:0;opacity:.88;font-size:.92rem}
+    #signupPromptModal .sp-body{padding:1.25rem 1.5rem .5rem}
+    #signupPromptModal .sp-label{font-size:.72rem;letter-spacing:.06em;text-transform:uppercase;color:#6b7c76;font-weight:700;margin-bottom:.5rem}
+    #signupPromptModal ul{list-style:none;padding:0;margin:0 0 .75rem}
+    #signupPromptModal li{display:flex;gap:.55rem;align-items:flex-start;font-size:.9rem;margin-bottom:.4rem}
+    #signupPromptModal li i{color:#285C53;margin-top:.1rem}
+    #signupPromptModal .sp-premium{background:#fbf5e4;border-left:3px solid #E0A526;border-radius:.5rem;padding:.7rem .9rem;font-size:.86rem;margin-bottom:.5rem}
+    #signupPromptModal .sp-footer{padding:.75rem 1.5rem 1.25rem;display:flex;gap:.6rem;justify-content:flex-end;align-items:center}
+  </style>
+  <div class="modal fade" id="signupPromptModal" tabindex="-1" aria-labelledby="signupPromptTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered"><div class="modal-content">
+      <div class="sp-hero">
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        <div class="sp-icon"><i class="bi bi-bookmark-star" aria-hidden="true"></i></div>
+        <h5 id="signupPromptTitle">Save your plan</h5>
+        <p>Your plan only lives in this browser link right now.</p>
+      </div>
+      <div class="sp-body">
+        <div class="sp-label">Free account</div>
+        <ul>
+          <li><i class="bi bi-check-circle-fill" aria-hidden="true"></i>Keep your plan and return to it anytime</li>
+          <li><i class="bi bi-check-circle-fill" aria-hidden="true"></i>Share a read-only link with anyone</li>
+        </ul>
+        <div class="sp-premium"><i class="bi bi-stars" aria-hidden="true"></i> <strong>Go further with Premium:</strong> unlimited plan items, Tax Analysis, account balances, Scenario Planning, and CSV and PDF exports.</div>
+      </div>
+      <div class="sp-footer">
+        <button type="button" class="btn btn-link text-muted" data-bs-dismiss="modal">Maybe later</button>
+        <a class="btn btn-action-filled" href="{% url 'signupuser' %}">Sign up free</a>
+      </div>
+    </div></div>
+  </div>
+  <script>
+  (function(){
+    let done = false;
+    function show(){
+      if (done) return;
+      try { if (sessionStorage.getItem('signupPromptSeen')) return; } catch(e) {}
+      const el = document.getElementById('signupPromptModal');
+      if (!el || !window.bootstrap || document.querySelector('.modal.show')) return;
+      done = true;
+      try { sessionStorage.setItem('signupPromptSeen', '1'); } catch(e) {}
+      bootstrap.Modal.getOrCreateInstance(el).show();
+    }
+    document.addEventListener('lab-onboarding-done', function(){ setTimeout(show, 600); });
+    if (!{{ guide|yesno:"true,false" }}) window.addEventListener('load', function(){ setTimeout(show, 6000); });
+  })();
+  </script>
   {% elif not mine %}
   <div class="alert alert-warning py-2 small">This life plan is not saved to your account because you have reached your limit of {{ limit }}. <a href="{% url 'userplans' %}">Manage life plans</a>{% if not premium %} or <a href="{% url 'myaccount' %}#premium">upgrade to Premium</a>{% endif %}.</div>
   {% endif %}
@@ -428,7 +481,7 @@
           <button class="nav-link active" id="overview-tab" data-bs-toggle="pill" data-bs-target="#overview-panel" type="button" role="tab" aria-controls="overview-panel" aria-selected="true">Overview</button>
           <button class="nav-link" id="cashflow-tab" data-bs-toggle="pill" data-bs-target="#cashflow-panel" type="button" role="tab" aria-controls="cashflow-panel" aria-selected="false">Cash Flow</button>
           <button class="nav-link" id="tax-tab" data-bs-toggle="pill" data-bs-target="#tax-panel" type="button" role="tab" aria-controls="tax-panel" aria-selected="false">Tax Analysis{% if not premium %} <span aria-hidden="true">&#128274;</span>{% endif %}</button>
-          <button class="nav-link" id="scenario-tab" data-bs-toggle="pill" data-bs-target="#scenario-panel" type="button" role="tab" aria-controls="scenario-panel" aria-selected="false">Scenario Planning</button>
+          <button class="nav-link" id="scenario-tab" data-bs-toggle="pill" data-bs-target="#scenario-panel" type="button" role="tab" aria-controls="scenario-panel" aria-selected="false">Scenario Planning{% if not premium %} <span aria-hidden="true">&#128274;</span>{% endif %}</button>
           {% for kind, label in detail_tabs %}
           <button class="nav-link" id="{{ kind }}-tab" data-bs-toggle="pill" data-bs-target="#{{ kind }}-panel" type="button" role="tab" aria-controls="{{ kind }}-panel" aria-selected="false">{{ label }}{% if not premium and kind == 'account' %} <span aria-hidden="true">&#128274;</span>{% endif %}</button>
           {% endfor %}
@@ -628,6 +681,8 @@
     return `${money(i.amount)} ${i.frequency}${when}`;
   }
   function renderSidebar(){
+    const cnt = $('#itemCount');
+    if (cnt && S.item_cap != null) cnt.textContent = '(' + S.items.length + '/' + S.item_cap + ')';
     for (const k of Object.keys(ICONS)){
       const el = $('#items-'+k);
       el.replaceChildren();

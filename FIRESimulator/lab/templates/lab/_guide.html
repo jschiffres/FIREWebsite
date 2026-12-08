@@ -80,11 +80,12 @@
     bubble.classList.toggle('side-right', side === 'right'); bubble.classList.toggle('side-below', side === 'below'); bubble.classList.toggle('side-above', side === 'above');
     bubble.style.left = left + 'px'; bubble.style.top = Math.min(Math.max(8, top), vh - bh - 8) + 'px';
   }
-  function stop(){
+  function stop(fromTour){
     active = false; bubble.style.display = 'none'; clearInterval(timer);
     removeEventListener('scroll', tick, true); removeEventListener('resize', tick);
     markDone();
     if (SAMPLE) endSample('keep');
+    if (fromTour !== true) document.dispatchEvent(new CustomEvent('lab-onboarding-done'));
   }
   $('#guideDone').onclick = stop;
   $('#guideKeep').onclick = () => { sampleNote = false; prefsOn = true; endSample('keep'); markDone(); tick(); };
@@ -100,7 +101,7 @@
   }
   $('#allocBtn').addEventListener('click', () => prefSeen('alloc'));
   $('#taxBtn').addEventListener('click', () => prefSeen('tax'));
-  document.addEventListener('lab-guide-stop', stop);
+  document.addEventListener('lab-guide-stop', e => stop(!!(e.detail && e.detail.tour)));
   $('#guideClose').onclick = () => {
     if (!shown) return;
     if (shown.done) stop();

@@ -6,7 +6,7 @@
   <div id="planActions">
     <h1 id="scName">{{ sc.name }}</h1>
     <section class="rail-section" aria-labelledby="planItemsTitle">
-      <h2 class="rail-label" id="planItemsTitle">Plan items</h2>
+      <h2 class="rail-label" id="planItemsTitle">Plan items{% if not premium %} <span id="itemCount" class="ms-1"></span>{% endif %}</h2>
       {% for kind, label in detail_tabs %}
       <div class="rail-group">
         <div class="d-flex align-items-center gap-1">

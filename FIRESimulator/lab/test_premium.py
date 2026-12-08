@@ -20,6 +20,11 @@ class PremiumFeatureTests(TestCase):
     def go_premium(self):
         Profile.objects.update_or_create(user=self.u, defaults={'is_premium': True, 'email_verified': True})
 
+    def test_free_export_redirects_to_premium_anchor(self):
+        for name in ('lab_export_csv', 'lab_export_pdf'):
+            r = self.client.get(reverse(name, args=[self.sc.pk]))
+            self.assertRedirects(r, reverse('myaccount') + '#premium', fetch_redirect_response=False)
+
     def post(self, name, data, sc=None):
         return self.client.post(reverse(name, args=[(sc or self.sc).pk]), json.dumps(data),
                                 content_type='application/json')

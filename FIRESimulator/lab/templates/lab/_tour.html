@@ -74,12 +74,13 @@
   function end(){
     open = false; shade.style.display = hole.style.display = pop.style.display = 'none';
     if (restoreCollapsed) $('#planToggle').click();
+    document.dispatchEvent(new CustomEvent('lab-onboarding-done'));
   }
   $('#tourNext').onclick = () => { if (i >= steps.length - 1) end(); else { i++; place(); } };
   $('#tourBack').onclick = () => { if (i) { i--; place(); } };
   $('#tourSkip').onclick = () => end();
   shade.onclick = () => end();
-  $('#tourBtn').onclick = () => { document.dispatchEvent(new CustomEvent('lab-guide-stop')); start(); };
+  $('#tourBtn').onclick = () => { document.dispatchEvent(new CustomEvent('lab-guide-stop', {detail:{tour:true}})); start(); };
   addEventListener('resize', () => open && place());
   addEventListener('keydown', e => {
     if (!open) return;
