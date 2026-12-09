@@ -49,6 +49,11 @@ class PlanVariant(models.Model):
         ordering = ['created', 'id']
 
 
+class BalanceRefreshWindow(models.Model):
+    owner = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, primary_key=True)
+    last_attempt_at = models.DateTimeField()
+
+
 class PlaidConnection(models.Model):
     owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='plaid_connections')
     institution_id = models.CharField(max_length=128)

@@ -90,6 +90,9 @@ class PlanMappingTests(TestCase):
         disabled = self.client.get(reverse('lab_scenario', args=[self.plan.pk]))
         self.assertNotContains(disabled, 'Private source')
         self.assertNotContains(disabled, 'balance_sources')
+        self.assertContains(disabled, f'href="{reverse("myaccount")}#connected">Join Connected')
+        self.assertNotContains(disabled, 'Copy once from a connected account')
+        self.assertNotContains(disabled, reverse('connected_accounts'))
         self.enabled.return_value = True
         for viewer in (self.owner, self.other, None):
             if viewer:
@@ -100,6 +103,7 @@ class PlanMappingTests(TestCase):
             self.assertNotContains(shared, 'Private source')
             self.assertNotContains(shared, 'Copy once')
             self.assertNotContains(shared, 'balance_sources')
+            self.assertNotContains(shared, 'id="balanceUpgrade"')
         guest_plan = Scenario.objects.create(age=30)
         guest = self.client.get(reverse('lab_scenario', args=[guest_plan.pk]))
         self.assertNotContains(guest, 'balance_sources')

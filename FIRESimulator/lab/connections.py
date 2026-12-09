@@ -13,18 +13,22 @@ from urllib.request import HTTPRedirectHandler, Request, build_opener
 from cryptography.fernet import Fernet, InvalidToken
 from django.conf import settings
 from django.db import DatabaseError, IntegrityError, transaction
-from django.db.models import Q
 from django.utils import timezone
 from django.views.decorators.debug import sensitive_variables
 
-from .models import ConnectedAccount, Item, PlaidConnection
+from .models import BalanceRefreshWindow, ConnectedAccount, Item, PlaidConnection
 
 
 class ConnectionError(builtins.ConnectionError):
     """Safe to display. Never include a Plaid response, credential or account ID."""
 
 
-COOLDOWN = timedelta(seconds=60)
+REFRESH_INTERVAL = timedelta(days=7)
+
+
+def next_refresh_at(user):
+    last = BalanceRefreshWindow.objects.filter(owner=user).values_list('last_attempt_at', flat=True).first()
+    return last + REFRESH_INTERVAL if last else None
 
 
 def _environment():
@@ -227,17 +231,35 @@ def _access_token(connection):
 
 
 @sensitive_variables()
-def refresh(connection):
-    _require_enabled(connection.owner)
+def refresh_all(user):
+    _require_enabled(user)
+    institutions = list(PlaidConnection.objects.filter(owner=user).order_by('pk'))
+    if not institutions:
+        raise ConnectionError('Link an institution before refreshing balances.')
     now = timezone.now()
+    try:
+        # A unique first insert or a conditional update claims the window before any provider I/O.
+        _, created = BalanceRefreshWindow.objects.get_or_create(owner=user, defaults={'last_attempt_at': now})
+        if not created and not BalanceRefreshWindow.objects.filter(
+                owner=user, last_attempt_at__lte=now - REFRESH_INTERVAL).update(last_attempt_at=now):
+            raise ConnectionError('Balances can only be refreshed once every seven days.')
+    except DatabaseError:
+        raise ConnectionError('Could not reserve a balance refresh. No balances were requested.') from None
+    errors = []
+    for connection in institutions:
+        try:
+            _refresh_institution(connection, now)
+        except ConnectionError as exc:
+            errors.append(f'{connection.institution_name}: {exc}')
+    return len(institutions) - len(errors), errors
+
+
+@sensitive_variables()
+def _refresh_institution(connection, now):
     owned = PlaidConnection.objects.filter(pk=connection.pk, owner_id=connection.owner_id)
     try:
-        # One conditional write across workers, including on SQLite where row locks are unavailable.
-        claimed = owned.filter(Q(last_attempt_at__isnull=True) | Q(last_attempt_at__lte=now - COOLDOWN)).update(
-            last_attempt_at=now, stale=True)
-        if not claimed:
-            raise ConnectionError('Please wait one minute between refresh attempts.')
-        connection.last_attempt_at, connection.stale = now, True
+        if not owned.update(last_attempt_at=now, stale=True):
+            raise ConnectionError('This institution is no longer connected.')
         accounts = list(connection.accounts.all())
         found = _fetch(_access_token(connection), {a.plaid_account_id for a in accounts})
         checked = timezone.now()
@@ -251,8 +273,6 @@ def refresh(connection):
                 if currency == 'USD' and balance >= 0:
                     Item.objects.filter(connected_account=account, scenario__owner_id=connection.owner_id,
                                         kind=Item.ACCOUNT).update(amount=balance)
-        connection.last_attempt_at, connection.last_success_at, connection.stale = now, checked, False
-        return connection
     except DatabaseError:
         raise ConnectionError('Could not update this connection. Please try again later.') from None
 

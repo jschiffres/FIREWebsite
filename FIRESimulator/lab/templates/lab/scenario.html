@@ -438,6 +438,17 @@
             {% if share_url %}<p class="form-text mb-1">This plan is shared. Viewers can see the saved amount, including future synced updates, but not your institution details.</p>{% endif %}
             <a class="small" href="{% url 'connected_accounts' %}">Manage connected accounts</a>
           </div>
+          {% elif not readonly and not can_use_connections %}
+          <div class="col-12 grp g-account">
+            <label class="form-label small" for="manualBalanceSource">Balance source</label>
+            <select class="form-select" id="manualBalanceSource" aria-describedby="balanceUpgrade">
+              <option>Enter manually</option>
+            </select>
+            <p class="form-text mb-1" id="balanceUpgrade">
+              <a href="{% url 'myaccount' %}#connected">Join Connected</a>
+              to copy a bank balance or keep it in sync with weekly refreshes.
+            </p>
+          </div>
           {% endif %}
           <div class="col-md-5"><label class="form-label small">Name</label><input class="form-control" name="name" maxlength="60"></div>
           <div class="col-md-3"><label class="form-label small"><span id="amountLabel">Amount</span></label><div class="input-group"><span class="input-group-text">$</span><input class="form-control" type="number" step="0.01" min="0" name="amount"></div></div>

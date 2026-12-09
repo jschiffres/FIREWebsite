@@ -7,7 +7,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from . import connections
-from .models import PlaidConnection
+from .models import BalanceRefreshWindow, PlaidConnection
 
 
 class ConnectedPageTests(TestCase):
@@ -30,7 +30,7 @@ class ConnectedPageTests(TestCase):
         self.page = reverse('connected_accounts')
         self.mutations = [
             reverse('connected_link_token'), reverse('connected_exchange'),
-            reverse('connected_refresh', args=[self.mine.pk]), reverse('connected_disconnect', args=[self.mine.pk]),
+            reverse('connected_refresh'), reverse('connected_disconnect', args=[self.mine.pk]),
         ]
 
     def test_all_routes_require_authenticated_allowed_user(self):
@@ -50,9 +50,9 @@ class ConnectedPageTests(TestCase):
         for path in self.mutations:
             self.assertEqual(strict.get(path).status_code, 405)
             self.assertEqual(strict.post(path).status_code, 403)
-        for name in ('connected_refresh', 'connected_disconnect'):
-            response = self.client.post(reverse(name, args=[self.foreign.pk]), {'confirm': 'yes'})
-            self.assertEqual(response.status_code, 404)
+        response = self.client.post(reverse('connected_disconnect', args=[self.foreign.pk]), {'confirm': 'yes'})
+        self.assertEqual(response.status_code, 404)
+        self.assertEqual(self.client.post(f'{self.page}{self.mine.pk}/refresh/').status_code, 404)
 
     @override_settings(GA_MEASUREMENT_ID='G-TESTPRIVATE')
     def test_private_snapshots_and_staleness(self):
@@ -60,7 +60,8 @@ class ConnectedPageTests(TestCase):
         self.assertIn('no-store', response['Cache-Control'])
         self.assertIn('private', response['Cache-Control'])
         self.assertEqual(response['Referrer-Policy'], 'same-origin')
-        for text in ('My Institution', 'Checking', 'USD 0.00', 'Last checked:'):
+        for text in ('My Institution', 'Checking', 'USD 0.00', 'Last refreshed', '<table', '<time datetime=',
+                     'aria-current="page">Connected accounts'):
             self.assertContains(response, text)
         for text in ('Other Institution', 'private-test-ciphertext', 'internal-id', 'G-TESTPRIVATE', 'googletagmanager', 'Stale balance'):
             self.assertNotContains(response, text)
@@ -89,9 +90,10 @@ class ConnectedPageTests(TestCase):
             exchange.assert_called_once_with(self.owner, 'one-time', 'Bank', ['account-1', 'account-2'])
 
     def test_refresh_failure_and_disconnect_confirmation(self):
-        with patch.object(connections, 'refresh', side_effect=connections.ConnectionError('Please try again.')):
-            response = self.client.post(reverse('connected_refresh', args=[self.mine.pk]), follow=True)
-            self.assertContains(response, 'Please try again.')
+        with patch.object(connections, 'refresh_all', return_value=(0, ['My Institution: Unavailable'])):
+            response = self.client.post(reverse('connected_refresh'), follow=True)
+            self.assertContains(response, 'Refreshed 0 of 1 institutions')
+            self.assertContains(response, 'My Institution: Unavailable')
             self.assertContains(response, 'USD 0.00')
         with patch.object(connections, 'disconnect') as disconnect:
             path = reverse('connected_disconnect', args=[self.mine.pk])
@@ -100,3 +102,13 @@ class ConnectedPageTests(TestCase):
             response = self.client.post(path, {'confirm': 'yes'}, follow=True)
             disconnect.assert_called_once_with(self.mine)
             self.assertContains(response, 'Amounts already in your plans were retained.')
+
+    def test_cooldown_shows_next_available_time_without_requesting_balances(self):
+        BalanceRefreshWindow.objects.create(owner=self.owner, last_attempt_at=timezone.now())
+        with patch.object(connections, '_post') as post:
+            page = self.client.get(self.page)
+            self.assertContains(page, 'disabled>Refresh all balances')
+            self.assertContains(page, 'Next refresh:')
+            response = self.client.post(reverse('connected_refresh'), follow=True)
+            self.assertContains(response, 'only be refreshed once every seven days')
+            post.assert_not_called()

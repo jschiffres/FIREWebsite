@@ -1,4 +1,5 @@
 import os
+from concurrent.futures import ThreadPoolExecutor
 from io import BytesIO
 from urllib.error import HTTPError
 from datetime import timedelta
@@ -7,11 +8,12 @@ from unittest.mock import patch
 
 from cryptography.fernet import Fernet
 from django.contrib.auth import get_user_model
-from django.test import TestCase
+from django.db import connections as database_connections
+from django.test import TestCase, TransactionTestCase
 from django.utils import timezone
 
 from . import connections
-from .models import ConnectedAccount, Item, PlaidConnection, Scenario
+from .models import BalanceRefreshWindow, ConnectedAccount, Item, PlaidConnection, Scenario
 
 
 class BalanceRefreshTests(TestCase):
@@ -26,6 +28,7 @@ class BalanceRefreshTests(TestCase):
 
     def setUp(self):
         self.owner = get_user_model().objects.create_user('sandbox-tester')
+        self.enterContext(patch.object(connections, 'enabled', return_value=True))
         self.key = Fernet.generate_key()
         env = patch.dict(os.environ, {
             'PLAID_ENV': 'sandbox', 'PLAID_CLIENT_ID': 'client', 'PLAID_SANDBOX_SECRET': 'test-only',
@@ -47,12 +50,12 @@ class BalanceRefreshTests(TestCase):
         row = {'account_id': 'acct-test', 'name': 'IRA', 'type': 'investment', 'subtype': 'ira',
                'balances': {'current': Decimal('23631.9805'), 'available': 17, 'iso_currency_code': 'USD'}}
         with patch.object(connections, '_post', return_value={'accounts': [row]}) as api:
-            connections.refresh(self.conn)
+            self.assertEqual(connections.refresh_all(self.owner), (1, []))
             self.conn.refresh_from_db()
             updated = self.conn.last_success_at
             self.assertIsNotNone(updated)
             with self.assertRaises(connections.ConnectionError):
-                connections.refresh(self.conn)
+                connections.refresh_all(self.owner)
             self.assertEqual(api.call_count, 1)
             self.conn.refresh_from_db()
             self.assertEqual(self.conn.last_success_at, updated)
@@ -72,8 +75,10 @@ class BalanceRefreshTests(TestCase):
         previous = timezone.now() - timedelta(days=1)
         PlaidConnection.objects.filter(pk=self.conn.pk).update(last_success_at=previous)
         with patch.object(connections, '_post', side_effect=connections.ConnectionError('Institution unavailable')):
-            with self.assertRaises(connections.ConnectionError):
-                connections.refresh(self.conn)
+            refreshed, errors = connections.refresh_all(self.owner)
+            self.assertEqual((refreshed, errors), (0, ['Test institution: Institution unavailable']))
+            with self.assertRaisesRegex(connections.ConnectionError, 'seven days'):
+                connections.refresh_all(self.owner)
         self.conn.refresh_from_db()
         self.assertTrue(self.conn.stale)
         self.assertEqual(self.conn.last_success_at, previous)
@@ -82,14 +87,50 @@ class BalanceRefreshTests(TestCase):
 
     def test_partial_response_does_not_replace_a_good_snapshot(self):
         with patch.object(connections, '_post', return_value={'accounts': []}):
-            with self.assertRaises(connections.ConnectionError):
-                connections.refresh(self.conn)
+            refreshed, errors = connections.refresh_all(self.owner)
+            self.assertEqual(refreshed, 0)
+            self.assertIn('did not return all selected accounts', errors[0])
         self.account.refresh_from_db()
         self.assertEqual(self.account.balance, Decimal('10.00'))
         self.conn.refresh_from_db()
         self.assertTrue(self.conn.stale)
 
-    def test_exchange_stores_encrypted_token_and_only_selected_accounts(self):
+    def test_batch_continues_after_failure_and_limits_only_its_owner(self):
+        second = PlaidConnection.objects.create(owner=self.owner, institution_id='second',
+            institution_name='Second', encrypted_token=self.conn.encrypted_token, environment='sandbox')
+        account = second.accounts.create(name='Checking', plaid_account_id='acct-2', balance=2, currency='USD')
+        other = get_user_model().objects.create_user('another')
+        third = PlaidConnection.objects.create(owner=other, institution_id='third',
+            encrypted_token=self.conn.encrypted_token, environment='sandbox')
+        third.accounts.create(plaid_account_id='third-account')
+        row = {'account_id': 'acct-2', 'name': 'Checking', 'balances': {'iso_currency_code': 'USD', 'current': 50}}
+        with patch.object(connections, '_post', side_effect=[
+                connections.ConnectionError('Unavailable'), {'accounts': [row]},
+                {'accounts': [{**row, 'account_id': 'third-account'}]}]) as post:
+            self.assertEqual(connections.refresh_all(self.owner), (1, ['Test institution: Unavailable']))
+            self.assertEqual(post.call_count, 2)
+            self.assertEqual(connections.refresh_all(other), (1, []))
+        account.refresh_from_db()
+        self.assertEqual(account.balance, 50)
+
+    def test_window_expires_at_exactly_seven_days(self):
+        now = timezone.now()
+        BalanceRefreshWindow.objects.create(owner=self.owner, last_attempt_at=now)
+        boundary = now + timedelta(days=7)
+        with patch.object(connections, '_post', side_effect=connections.ConnectionError('Unavailable')) as post:
+            with patch.object(connections.timezone, 'now', return_value=boundary - timedelta(microseconds=1)):
+                with self.assertRaisesRegex(connections.ConnectionError, 'seven days'):
+                    connections.refresh_all(self.owner)
+            post.assert_not_called()
+            with patch.object(connections.timezone, 'now', return_value=boundary):
+                connections.refresh_all(self.owner)
+            post.assert_called_once()
+
+    def test_relink_keeps_existing_window_and_initial_snapshot(self):
+        now = timezone.now()
+        BalanceRefreshWindow.objects.create(owner=self.owner, last_attempt_at=now)
+        with patch.object(connections, '_post', return_value={}):
+            connections.disconnect(self.conn)
         row = {'account_id': 'selected', 'name': '401(k)', 'type': 'investment',
                'balances': {'iso_currency_code': 'USD', 'current': Decimal('300.2101')}}
         with patch.object(connections, '_post', side_effect=[
@@ -100,6 +141,10 @@ class BalanceRefreshTests(TestCase):
         self.assertEqual(Fernet(self.key).decrypt(conn.encrypted_token.encode()), b'access-sandbox-new')
         self.assertEqual(list(conn.accounts.values_list('plaid_account_id', 'balance')), [('selected', Decimal('300.21'))])
         self.assertEqual(post.call_args.args[1]['options']['account_ids'], ['selected'])
+        self.assertEqual(connections.next_refresh_at(self.owner), now + timedelta(days=7))
+        with patch.object(connections, '_post') as post, self.assertRaisesRegex(connections.ConnectionError, 'seven days'):
+            connections.refresh_all(self.owner)
+        post.assert_not_called()
 
     def test_incomplete_exchange_removes_new_item_and_rolls_back(self):
         with patch.object(connections, '_post', side_effect=[
@@ -109,3 +154,26 @@ class BalanceRefreshTests(TestCase):
                 connections.exchange(self.owner, 'public-sandbox-example', 'Example', ['missing'])
         self.assertEqual(post.call_args.args, ('/item/remove', {'access_token': 'access-sandbox-new'}))
         self.assertFalse(PlaidConnection.objects.filter(institution_id='ins_new').exists())
+
+
+class ConcurrentRefreshTests(TransactionTestCase):
+    def test_another_worker_cannot_claim_a_batch_while_provider_request_is_running(self):
+        user = get_user_model().objects.create_user('two-workers')
+        PlaidConnection.objects.create(owner=user)
+
+        def second_request():
+            try:
+                connections.refresh_all(user)
+            finally:
+                database_connections.close_all()
+
+        def overlapping_request(*args):
+            self.assertEqual(refresh.call_count, 1, 'Second worker reached the provider')
+            with ThreadPoolExecutor(max_workers=1) as pool:
+                with self.assertRaisesRegex(connections.ConnectionError, 'seven days'):
+                    pool.submit(second_request).result(timeout=10)
+
+        with patch.object(connections, 'enabled', return_value=True), patch.object(
+                connections, '_refresh_institution', side_effect=overlapping_request) as refresh:
+            self.assertEqual(connections.refresh_all(user), (1, []))
+            refresh.assert_called_once()

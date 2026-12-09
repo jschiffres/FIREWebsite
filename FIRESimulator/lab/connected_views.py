@@ -1,4 +1,3 @@
-from datetime import timedelta
 from functools import wraps
 
 from django.conf import settings
@@ -36,9 +35,12 @@ def _private(view):
 def accounts(request):
     items = (PlaidConnection.objects.filter(owner=request.user).defer('encrypted_token')
              .prefetch_related('accounts').order_by('pk'))
+    now = timezone.now()
+    next_refresh = connections.next_refresh_at(request.user)
     return render(request, 'lab/connected_accounts.html', {
         'connections': items,
-        'stale_before': timezone.now() - timedelta(days=7),
+        'stale_before': now - connections.REFRESH_INTERVAL,
+        'refresh_locked_until': next_refresh if next_refresh and next_refresh > now else None,
         'ga_measurement_id': '',
         # Don't resume another signed-in user's Link session in a reused tab.
         'resume_key': salted_hmac('plaid.link.resume', f'{request.user.pk}:{request.session.session_key}').hexdigest(),
@@ -76,16 +78,19 @@ def exchange(request):
 @_private
 @require_POST
 @csrf_protect
-def refresh(request, pk):
-    connection = PlaidConnection.objects.filter(pk=pk, owner=request.user).first()
-    if connection is None:
-        return HttpResponseNotFound()
+def refresh(request):
     try:
-        connections.refresh(connection)
+        refreshed, errors = connections.refresh_all(request.user)
     except connections.ConnectionError as exc:
         messages.error(request, str(exc))
     else:
-        messages.success(request, 'Balances checked.')
+        if errors:
+            messages.warning(request, f'Refreshed {refreshed} of {refreshed + len(errors)} institutions. '
+                             'Previous balances were kept for institutions that could not refresh.')
+            for error in errors:
+                messages.error(request, error)
+        else:
+            messages.success(request, 'All connected balances refreshed.')
     return redirect('connected_accounts')
 
 

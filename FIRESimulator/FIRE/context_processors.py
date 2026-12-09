@@ -1,6 +1,7 @@
 import os
 
 from django.conf import settings
+from lab import connections
 
 from . import taxes
 from .models import Profile, user_is_premium
@@ -26,6 +27,7 @@ def premium(request):
         'ga_measurement_id': settings.GA_MEASUREMENT_ID,
         'is_premium': user_is_premium(user),
         'lab_enabled': settings.LAB_ENABLED,
+        'can_use_connections': settings.LAB_ENABLED and user.is_authenticated and connections.enabled(user),
         'free_plan_limit': settings.FREE_PLAN_LIMIT,
         'email_unverified': unverified,
         'google_enabled': bool(settings.GOOGLE_CLIENT_ID and settings.GOOGLE_CLIENT_SECRET),

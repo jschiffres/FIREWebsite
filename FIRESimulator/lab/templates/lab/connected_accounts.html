@@ -15,14 +15,27 @@
     <p id="link-status" class="mt-2 mb-0" role="status" aria-live="polite"></p>
   </form>
 
+  {% if connections %}
+  <form method="post" action="{% url 'connected_refresh' %}" class="mb-4">
+    {% csrf_token %}
+    <button class="btn btn-outline-success" aria-describedby="refresh-window"{% if refresh_locked_until %} disabled{% endif %}>Refresh all balances</button>
+    <p class="form-text" id="refresh-window">You can refresh all institutions once every seven days, even if an institution fails.
+      {% if refresh_locked_until %}Next refresh: <time datetime="{{ refresh_locked_until|date:'c' }}">{{ refresh_locked_until|date:"F j, Y \a\t g:i A T" }}</time>.{% endif %}
+    </p>
+  </form>
+  {% endif %}
   {% for connection in connections %}
   <section class="card p-3 mb-3">
     <h2 class="h4">{{ connection.institution_name|default:"Linked institution" }}</h2>
-    <p class="text-muted">Last successful check: {{ connection.last_success_at|date:"M j, Y, P T"|default:"Never" }}</p>
-    <ul class="list-group list-group-flush mb-3">
+    <div class="table-responsive">
+    <table class="table align-middle mb-0">
+      <caption class="visually-hidden">Account balances at {{ connection.institution_name }}</caption>
+      <thead><tr><th scope="col">Account</th><th scope="col">Balance</th><th scope="col">Last refreshed</th></tr></thead>
+      <tbody>
       {% for account in connection.accounts.all %}
-      <li class="list-group-item px-0">
-        <strong>{{ account.name }}</strong>
+      <tr>
+        <th scope="row">{{ account.name }}</th>
+        <td>
         {% if account.balance != None %}
           <span>{{ account.currency }} {{ account.balance|floatformat:"2g" }}</span>
           {% if connection.stale or not account.checked_at or account.checked_at < stale_before %}
@@ -31,13 +44,13 @@
         {% else %}
           <span>Balance unavailable</span>
         {% endif %}
-        <small class="d-block text-muted">Last checked: {{ account.checked_at|date:"M j, Y, P T"|default:"Never" }}</small>
-      </li>
-      {% empty %}<li class="list-group-item px-0">No connected accounts available.</li>{% endfor %}
-    </ul>
-    <form method="post" action="{% url 'connected_refresh' connection.pk %}">
-      {% csrf_token %}<button class="btn btn-outline-success btn-sm">Refresh balances</button>
-    </form>
+        </td>
+        <td>{% if account.checked_at %}<time datetime="{{ account.checked_at|date:'c' }}">{{ account.checked_at|date:"F j, Y \a\t g:i A T" }}</time>{% else %}Never{% endif %}</td>
+      </tr>
+      {% empty %}<tr><td colspan="3">No connected accounts available.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+    </div>
     <details class="mt-3">
       <summary>Disconnect institution</summary>
       <form class="mt-2" method="post" action="{% url 'connected_disconnect' connection.pk %}">

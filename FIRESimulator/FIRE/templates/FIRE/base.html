@@ -102,6 +102,9 @@
               <li class="nav-item">
                 <a class="nav-link link-light" href="{% url 'userplans' %}">My Life Plans</a>
               </li>
+              {% if can_use_connections %}<li class="nav-item">
+                <a class="nav-link link-light" href="{% url 'connected_accounts' %}"{% if request.resolver_match.url_name == 'connected_accounts' %} aria-current="page"{% endif %}>Connected accounts</a>
+              </li>{% endif %}
               <li class="nav-item">
                 <a class="nav-link link-light" href="{% url 'myaccount' %}">My Account{% if is_premium %} <i class="bi bi-star-fill text-warning" aria-label="Premium"></i>{% endif %}</a>
               </li>
