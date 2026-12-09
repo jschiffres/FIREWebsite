@@ -100,13 +100,15 @@ FAQ_SECTIONS = [
         ('Do I need an account to use michifi?',
          'You can explore the site without an account, but you need a free account to save and revisit your plans. You can sign up with your email address or with Google.'),
         ('Is my financial data private?',
-         'Your plan data is tied to your account and is never sold. We do not ask for bank logins or account numbers; you type in estimates yourself. See the Privacy Policy for details on what we store and how to delete your data.'),
+         'Your plan data is tied to your account and is never sold. You can enter every balance manually. If you have Connected, you can optionally link an institution through Plaid. michifi stores the latest balance snapshot, not your bank password, holdings or transaction history. See the Privacy Policy for details.'),
         ('How do I delete my account or plans?',
          'You can delete individual plans from My Plans. To permanently delete your account and all saved plans, open My Account and use the Delete account section at the bottom, which asks you to type your email to confirm.'),
     ]),
-    ('Premium, billing and downloads', [
+    ('Subscriptions, billing and downloads', [
         ('What is included in Premium?',
          'Premium lets you create more plans and unlocks CSV and PDF downloads. The CSV is a spreadsheet of your year-by-year projection and the PDF is a polished report of your dashboard you can save or share.'),
+        ('How does Connected differ from Premium?',
+         'Connected includes Premium and lets you link supported institutions through Plaid. You can refresh all linked balances together once every seven days. Use Copy once to save a snapshot in a plan, or Keep in sync to update that plan amount when you refresh. Disconnecting leaves your saved plan amounts in place.'),
         ('How much does Premium cost and how do I pay?',
          'Premium is available as a monthly or yearly subscription. Payments are handled securely by Stripe, and we never see or store your card details.'),
         ('How do I cancel Premium?',
