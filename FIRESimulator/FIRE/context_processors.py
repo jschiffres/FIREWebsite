@@ -3,8 +3,8 @@ import os
 from django.conf import settings
 from lab import connections
 
-from . import taxes
-from .models import Profile, user_is_premium
+from . import billing, taxes
+from .models import Profile
 
 _CSS_PATH = os.path.join(os.path.dirname(__file__), 'static', 'main.css')
 
@@ -18,18 +18,18 @@ def _css_version():
 
 def premium(request):
     user = request.user
-    unverified = False
-    if user.is_authenticated and user.email:
-        unverified = not Profile.objects.filter(user=user, email_verified=True).exists()
+    profile = Profile.objects.get_or_create(user=user)[0] if user.is_authenticated else None
     return {
         'css_version': _css_version(),
         'site_url': settings.SITE_URL.rstrip('/'),
         'ga_measurement_id': settings.GA_MEASUREMENT_ID,
-        'is_premium': user_is_premium(user),
+        'is_premium': bool(profile and profile.is_premium),
+        'is_connected': bool(profile and profile.is_connected),
+        'connected_billing_intervals': billing.available_intervals('connected'),
         'lab_enabled': settings.LAB_ENABLED,
         'can_use_connections': settings.LAB_ENABLED and user.is_authenticated and connections.enabled(user),
         'free_plan_limit': settings.FREE_PLAN_LIMIT,
-        'email_unverified': unverified,
+        'email_unverified': bool(profile and user.email and not profile.email_verified),
         'google_enabled': bool(settings.GOOGLE_CLIENT_ID and settings.GOOGLE_CLIENT_SECRET),
         'tax_filing_statuses': list(taxes.FILING_STATUSES.items()),
         'tax_states': taxes.state_choices(),

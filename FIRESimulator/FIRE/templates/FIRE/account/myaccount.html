@@ -42,19 +42,28 @@
                 <div class="card-body">
                     <h2 class="fs-5 mb-3" id="plan-heading"><i class="bi bi-wallet2 me-1" aria-hidden="true"></i> Your membership</h2>
                     <p class="mb-1">
-                        {% if profile.is_premium %}
+                        {% if profile.is_connected %}
+                        <span class="badge text-bg-success fs-6">Connected</span>
+                        {% elif profile.is_premium %}
                         <span class="badge text-bg-warning fs-6"><i class="bi bi-star-fill" aria-hidden="true"></i> Premium</span>
                         {% else %}
                         <span class="badge text-bg-secondary fs-6">Free</span>
                         {% endif %}
                     </p>
-                    {% if profile.is_premium and profile.premium_since %}<p class="text-muted small">Premium since {{ profile.premium_since|date:"F j, Y" }}</p>{% endif %}
+                    {% if profile.is_premium and profile.premium_since %}<p class="text-muted small">Paid member since {{ profile.premium_since|date:"F j, Y" }}</p>{% endif %}
                     <p class="mb-1">Saved life plans: <strong>{{ plan_count }}</strong> of {{ plan_limit }}</p>
                     <div class="progress mb-3" role="progressbar" aria-label="Saved life plans used" aria-valuenow="{{ plan_count }}" aria-valuemin="0" aria-valuemax="{{ plan_limit }}">
                         <div class="progress-bar" style="width: {% widthratio plan_count plan_limit 100 %}%"></div>
                     </div>
                     {% if user.has_usable_password %}<a class="btn btn-action-empty me-2 mb-2" href="{% url 'password_change' %}"><i class="bi bi-key" aria-hidden="true"></i> Change password</a>{% else %}<a class="btn btn-action-empty me-2 mb-2" href="{% url 'password_reset' %}"><i class="bi bi-key" aria-hidden="true"></i> Set a password</a>{% endif %}
                     <a class="btn btn-action-empty mb-2" href="{% url 'userplans' %}"><i class="bi bi-list-ul" aria-hidden="true"></i> My Life Plans</a>
+                    {% if stripe_enabled and has_customer %}
+                    <form method="POST" action="{% url 'billing_portal' %}">
+                        {% csrf_token %}
+                        <button class="btn btn-action-filled" type="submit">Manage billing</button>
+                        <p class="text-muted small mt-2 mb-0">Change plans, update your card, view invoices or cancel.</p>
+                    </form>
+                    {% endif %}
                 </div>
             </section>
         </div>
@@ -73,13 +82,8 @@
                     </ul>
                     {% if not profile.is_premium %}<p class="fw-semibold mb-3">$4.99/month or $19.99/year <span class="text-muted fw-normal small">(save about 67% with yearly)</span></p>{% endif %}
                     {% if profile.is_premium %}
-                    {% if stripe_enabled and has_customer %}
-                    <form method="POST" action="{% url 'billing_portal' %}">
-                        {% csrf_token %}
-                        <button type="submit" class="btn btn-action-filled"><i class="bi bi-credit-card" aria-hidden="true"></i> Manage billing</button>
-                        <p class="text-muted small mt-2 mb-0">Update your card, view invoices or cancel anytime.</p>
-                    </form>
-                    {% elif not stripe_enabled %}
+                    <p class="fw-semibold">Included in your membership.</p>
+                    {% if not stripe_enabled and not profile.stripe_subscription_id %}
                     <form method="POST" onsubmit="return confirm('Switch back to the Free plan? Premium features will be locked, but your saved plans are kept.');">
                         {% csrf_token %}
                         <input type="hidden" name="action" value="downgrade">
@@ -102,6 +106,38 @@
                     </form>
                     {% else %}
                     <p class="mb-0 text-muted">Premium upgrades are coming soon.</p>
+                    {% endif %}
+                </div>
+            </section>
+        </div>
+
+        <div class="col-12">
+            <section class="card account-panel" id="connected" aria-labelledby="connected-heading">
+                <div class="card-body">
+                    <h2 class="fs-5" id="connected-heading">michifi Connected</h2>
+                    <p>All Premium features, plus the option to link supported financial accounts and update balances in your life plans.</p>
+                    {% if profile.is_connected %}
+                    <p class="fw-semibold">Your current membership.</p>
+                    {% elif connected_billing_intervals %}
+                    <form method="POST" action="{% url 'start_checkout' %}" class="d-flex flex-wrap gap-2">
+                        {% csrf_token %}
+                        <input type="hidden" name="tier" value="connected">
+                        {% if 'month' in connected_billing_intervals %}<button name="interval" value="month" class="btn btn-action-filled">Upgrade to Connected &ndash; monthly</button>{% endif %}
+                        {% if 'year' in connected_billing_intervals %}<button name="interval" value="year" class="btn btn-action-empty">Upgrade to Connected &ndash; yearly</button>{% endif %}
+                    </form>
+                    <p class="small text-muted mt-2">Review the price in Stripe before confirming.{% if profile.is_premium %} Change your existing subscription in the billing portal.{% endif %}</p>
+                    {% else %}<p class="text-muted">Connected upgrades are not available right now.</p>{% endif %}
+                    {% if revocable_connections %}
+                    <h3 class="fs-6">Disconnect an institution</h3>
+                    <p>Your institutions can no longer refresh. Disconnect to revoke access; amounts already saved in plans are kept.</p>
+                    {% for connection in revocable_connections %}
+                    <form method="POST" class="mb-2" onsubmit="return confirm('Revoke access to this institution?');">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="disconnect">
+                        <input type="hidden" name="connection_id" value="{{ connection.pk }}">
+                        <button type="submit" class="btn btn-action-empty" name="confirm" value="yes">Disconnect {{ connection.institution_name|default:"institution" }}</button>
+                    </form>
+                    {% endfor %}
                     {% endif %}
                 </div>
             </section>

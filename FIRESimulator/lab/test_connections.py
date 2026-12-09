@@ -16,6 +16,35 @@ from . import connections
 from .models import BalanceRefreshWindow, ConnectedAccount, Item, PlaidConnection, Scenario
 
 
+class MembershipAccessTests(TestCase):
+    def test_paid_production_access_requires_config_and_active_connected_price(self):
+        from FIRE.models import Profile
+        owner = get_user_model().objects.create_user('paid-user')
+        profile, _ = Profile.objects.update_or_create(user=owner, defaults={
+            'is_premium': True, 'stripe_status': 'active', 'stripe_price_id': 'price_member',
+        })
+        with patch.dict(os.environ, {'PLAID_ENV': 'production', 'PLAID_PRODUCTION_SECRET': 'test-only',
+                                    'PLAID_CLIENT_ID': 'client', 'PLAID_TOKEN_KEY': Fernet.generate_key().decode(),
+                                    'PLAID_REDIRECT_URI': 'https://example.test/lab/connected/',
+                                    'CONNECTED_PILOT_USERNAME': 'another-user', 'CONNECTED_PILOT_USER_ID': ''}), \
+                self.settings(DEBUG=False, LAB_ENABLED=True, CONNECTED_MEMBERS_ENABLED=True,
+                              STRIPE_CONNECTED_MONTHLY_PRICE_ID='price_member'):
+            self.assertTrue(connections.enabled(owner))
+            with self.settings(DEBUG=True):
+                self.assertFalse(connections.enabled(owner))
+            with self.settings(CONNECTED_MEMBERS_ENABLED=False):
+                self.assertFalse(connections.enabled(owner))
+            with self.settings(STRIPE_CONNECTED_MONTHLY_PRICE_ID='new-price'):
+                self.assertFalse(connections.enabled(owner))
+            profile.stripe_status = 'past_due'
+            profile.save()
+            self.assertFalse(connections.enabled(owner))
+            with patch.dict(os.environ, {'CONNECTED_PILOT_USERNAME': owner.username}):
+                self.assertFalse(connections.enabled(owner))
+                with patch.dict(os.environ, {'CONNECTED_PILOT_USER_ID': str(owner.pk)}):
+                    self.assertTrue(connections.enabled(owner))
+
+
 class BalanceRefreshTests(TestCase):
     def test_plaid_http_error_shows_code_but_not_raw_response(self):
         body = b'{"error_code":"INVALID_FIELD","request_id":"r123","error_message":"private request details"}'

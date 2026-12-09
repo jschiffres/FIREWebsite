@@ -483,7 +483,7 @@ def myaccount(request):
                     messages.success(request, "Your details were updated.")
                 return redirect('myaccount')
         elif action == 'upgrade':
-            if not settings.PREMIUM_DEMO_UPGRADE:
+            if settings.STRIPE_ENABLED or not settings.PREMIUM_DEMO_UPGRADE:
                 messages.error(request, "Online upgrades are not available yet.")
             elif not profile.email_verified:
                 messages.warning(request, "Please confirm your email address before upgrading.")
@@ -496,11 +496,28 @@ def myaccount(request):
         elif action == 'downgrade':
             if settings.STRIPE_ENABLED:
                 messages.info(request, "Use 'Manage billing' to cancel your subscription.")
-            elif profile.is_premium:
+            elif profile.is_premium and not profile.stripe_subscription_id:
                 profile.is_premium = False
                 profile.premium_since = None
                 profile.save()
                 messages.success(request, "Your account is back on the Free plan. Your saved plans are untouched.")
+            elif profile.stripe_subscription_id:
+                messages.error(request, "Billing is unavailable. Your Stripe subscription has not been changed.")
+            return redirect('myaccount')
+        elif action == 'disconnect':
+            pk = request.POST.get('connection_id', '')
+            if not pk.isascii() or not pk.isdecimal() or len(pk) > 18:
+                raise Http404
+            connection = get_object_or_404(PlaidConnection, owner=request.user, pk=int(pk))
+            if request.POST.get('confirm') != 'yes':
+                messages.error(request, "Confirm that you want to disconnect this institution.")
+            else:
+                try:
+                    connections.disconnect(connection)
+                except connections.ConnectionError as exc:
+                    messages.error(request, str(exc))
+                else:
+                    messages.success(request, "Institution disconnected. Your saved plan amounts were retained.")
             return redirect('myaccount')
         elif action == 'delete':
             if request.user.has_usable_password():
@@ -530,8 +547,12 @@ def myaccount(request):
             errors.setdefault('delete', 'Incorrect confirmation. Your account was not deleted.')
 
     plan_count, plan_limit = _life_plan_usage(request.user)
+    use_connections = connections.enabled(request.user)
     return render(request, 'FIRE/account/myaccount.html', {
-        'connected_pilot': settings.LAB_ENABLED and connections.enabled(request.user),
+        'connected_pilot': use_connections,
+        'revocable_connections': [] if use_connections else PlaidConnection.objects.filter(
+            owner=request.user).values('pk', 'institution_name').order_by('pk'),
+        'ga_measurement_id': '',
         'profile': profile,
         'errors': errors,
         'plan_count': plan_count,
@@ -548,16 +569,19 @@ def myaccount(request):
 @require_POST
 def start_checkout(request):
     profile, _ = Profile.objects.get_or_create(user=request.user)
+    tier = request.POST.get('tier', 'premium')
+    interval = request.POST.get('interval', 'month')
     if not settings.STRIPE_ENABLED:
         messages.error(request, "Online payments are not available yet.")
     elif not profile.email_verified:
         messages.warning(request, "Please confirm your email address before upgrading.")
-    elif profile.is_premium:
-        messages.info(request, "You already have Premium.")
+    elif interval not in billing.available_intervals(tier):
+        messages.error(request, "That membership or billing interval is not available.")
+    elif profile.membership_tier == tier:
+        messages.info(request, "You already have that membership.")
     else:
-        interval = 'year' if request.POST.get('interval') == 'year' else 'month'
         try:
-            url = billing.create_checkout_url(profile, interval)
+            url = billing.create_checkout_url(profile, interval, tier)
         except Exception:
             logger.exception("Stripe checkout failed")
             url = None

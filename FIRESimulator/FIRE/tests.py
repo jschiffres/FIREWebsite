@@ -528,6 +528,18 @@ class StripeBillingTests(TestCase):
         Profile.objects.update_or_create(user=self.user, defaults={'email_verified': True, 'stripe_customer_id': 'cus_1'})
         self.client.force_login(self.user)
 
+    def send(self, kind, obj, event_id='evt_1', subscriptions=()):
+        event = {'id': event_id, 'type': kind, 'data': {'object': obj}}
+        with mock.patch('stripe.Webhook.construct_event', return_value=event), \
+                mock.patch('FIRE.billing._subscriptions', return_value=subscriptions), \
+                self.captureOnCommitCallbacks(execute=True):
+            return self.client.post(reverse('stripe_webhook'), '{}', content_type='application/json',
+                                    HTTP_STRIPE_SIGNATURE='sig')
+
+    def sub(self, price='price_m', status='active', sub_id='sub_1', product='prod_example'):
+        return {'id': sub_id, 'customer': 'cus_1', 'status': status, 'created': 1,
+                'items': {'data': [{'id': 'si_1', 'price': {'id': price, 'product': product}, 'quantity': 1}]}}
+
     def test_checkout_redirects_to_stripe_and_requires_verified_email(self):
         with mock.patch('FIRE.billing.create_checkout_url', return_value='https://checkout.stripe.test/s') as create:
             response = self.client.post(reverse('start_checkout'), {'interval': 'year'})
@@ -541,14 +553,11 @@ class StripeBillingTests(TestCase):
         self.assertRedirects(response, reverse('myaccount'), fetch_redirect_response=False)
 
     def test_webhook_grants_and_revokes_premium(self):
-        def send(event_type, status):
-            event = {'type': event_type, 'data': {'object': {'id': 'sub_1', 'customer': 'cus_1', 'status': status}}}
-            with mock.patch('stripe.Webhook.construct_event', return_value=event):
-                return self.client.post(reverse('stripe_webhook'), '{}', content_type='application/json',
-                                        HTTP_STRIPE_SIGNATURE='sig')
-        self.assertEqual(send('customer.subscription.created', 'active').status_code, 200)
+        sub = self.sub()
+        self.assertEqual(self.send('customer.subscription.created', sub, subscriptions=[sub]).status_code, 200)
         self.assertTrue(Profile.objects.get(user=self.user).is_premium)
-        send('customer.subscription.deleted', 'canceled')
+        sub['status'] = 'canceled'
+        self.send('customer.subscription.deleted', sub, 'evt_2', [sub])
         profile = Profile.objects.get(user=self.user)
         self.assertFalse(profile.is_premium)
         self.assertEqual(profile.stripe_status, 'canceled')
@@ -556,9 +565,8 @@ class StripeBillingTests(TestCase):
     def test_premium_emails_sent_only_on_transitions(self):
         from django.core import mail
         def send(event_type, status):
-            event = {'type': event_type, 'data': {'object': {'id': 'sub_1', 'customer': 'cus_1', 'status': status}}}
-            with mock.patch('stripe.Webhook.construct_event', return_value=event):
-                self.client.post(reverse('stripe_webhook'), '{}', content_type='application/json', HTTP_STRIPE_SIGNATURE='sig')
+            sub = self.sub(status=status)
+            self.send(event_type, sub, 'evt_' + event_type, [sub])
         mail.outbox.clear()
         send('customer.subscription.created', 'active')
         send('customer.subscription.updated', 'active')
@@ -572,11 +580,72 @@ class StripeBillingTests(TestCase):
     def test_payment_failed_email(self):
         from django.core import mail
         mail.outbox.clear()
-        event = {'type': 'invoice.payment_failed', 'data': {'object': {'customer': 'cus_1'}}}
-        with mock.patch('stripe.Webhook.construct_event', return_value=event):
-            self.client.post(reverse('stripe_webhook'), '{}', content_type='application/json', HTTP_STRIPE_SIGNATURE='sig')
+        for _ in range(2):
+            self.send('invoice.payment_failed', {'customer': 'cus_1'})
         self.assertEqual(len(mail.outbox), 1)
         self.assertIn('payment', mail.outbox[0].subject.lower())
+
+    @override_settings(STRIPE_CONNECTED_YEARLY_PRICE_ID='price_connected', STRIPE_MONTHLY_PRODUCT_ID='prod_legacy')
+    def test_connected_entitlement_reconciles_current_prices_not_event_order_or_metadata(self):
+        premium = self.sub(price='price_legacy', product='prod_legacy')
+        connected = self.sub(price='price_connected', status='trialing', sub_id='sub_replacement')
+        unrelated = self.sub(price='price_unknown', sub_id='sub_other')
+        unrelated['metadata'] = {'tier': 'connected'}
+        def check(event_id, snapshot, current, expected):
+            response = self.send('customer.subscription.updated', snapshot, event_id, current)
+            self.assertEqual(response.status_code, 200)
+            profile = Profile.objects.get(user=self.user)
+            self.assertEqual(profile.membership_tier, expected)
+            self.assertEqual(profile.is_premium, expected != 'free')
+        with mock.patch('FIRE.emails.connected_welcome_email', create=True) as welcome, \
+                mock.patch('FIRE.emails.connected_ended_email', create=True) as ended:
+            check('evt_1', premium, [premium], 'premium')
+            check('evt_2', connected, [connected, premium], 'connected')
+            check('evt_3', premium, [premium, connected], 'connected')
+            check('evt_3', premium, [premium, connected], 'connected')
+            welcome.assert_called_once_with(self.user)
+            connected['status'] = 'past_due'
+            check('evt_4', premium, [premium, connected], 'premium')
+            ended.assert_called_once_with(self.user, 'premium')
+            check('evt_5', self.sub(price='price_connected'), [unrelated, connected], 'free')
+
+    @override_settings(STRIPE_CONNECTED_MONTHLY_PRICE_ID='price_con_m')
+    def test_connected_checkout_selects_price_and_changes_existing_subscription_in_portal(self):
+        from . import billing
+        profile = Profile.objects.get(user=self.user)
+        with mock.patch('lab.connections.member_access_configured', return_value=True), \
+                mock.patch('FIRE.billing._client') as stripe_client:
+            client = stripe_client.return_value
+            checkout = client.checkout.Session
+            checkout.create.return_value = {'url': 'https://checkout.stripe.test/go'}
+            portal = client.billing_portal.Session
+            portal.create.return_value = {'url': 'https://billing.stripe.test/go'}
+            self.assertContains(self.client.get(reverse('myaccount')), 'Upgrade to Connected')
+            self.assertIsNone(billing.create_checkout_url(profile, 'year', 'connected'))
+            self.assertEqual(billing.create_checkout_url(profile, 'month', 'connected'), checkout.create.return_value['url'])
+            self.assertEqual(checkout.create.call_args.kwargs['line_items'], [{'price': 'price_con_m', 'quantity': 1}])
+            client.Subscription.list.return_value.auto_paging_iter.return_value = [self.sub()]
+            self.assertEqual(billing.create_checkout_url(profile, 'month', 'connected'), portal.create.return_value['url'])
+            self.assertEqual(portal.create.call_args.kwargs['flow_data']['subscription_update_confirm'],
+                             {'subscription': 'sub_1', 'items': [{'id': 'si_1', 'price': 'price_con_m', 'quantity': 1}]})
+            self.assertEqual(checkout.create.call_count, 1)
+
+    def test_lapsed_member_can_only_revoke_owned_items(self):
+        from lab.models import PlaidConnection
+        mine = PlaidConnection.objects.create(owner=self.user, institution_name='My Institution')
+        other = PlaidConnection.objects.create(owner=User.objects.create_user('other'), institution_name='Other Bank')
+        path = reverse('myaccount')
+        with self.settings(LAB_ENABLED=False), mock.patch('lab.connections.disconnect') as disconnect:
+            page = self.client.get(path)
+            self.assertContains(page, 'Disconnect My Institution')
+            self.assertNotContains(page, 'Other Bank')
+            self.assertEqual(self.client.get(reverse('connected_accounts')).status_code, 404)
+            self.client.post(path, {'action': 'disconnect', 'connection_id': mine.pk})
+            payload = {'action': 'disconnect', 'connection_id': other.pk, 'confirm': 'yes'}
+            self.assertEqual(self.client.post(path, payload).status_code, 404)
+            disconnect.assert_not_called()
+            self.client.post(path, {**payload, 'connection_id': mine.pk})
+            disconnect.assert_called_once_with(mine)
 
     def test_webhook_rejects_bad_signature(self):
         response = self.client.post(reverse('stripe_webhook'), '{}', content_type='application/json',

@@ -16,6 +16,7 @@ from django.db import DatabaseError, IntegrityError, transaction
 from django.utils import timezone
 from django.views.decorators.debug import sensitive_variables
 
+from FIRE.models import Profile
 from .models import BalanceRefreshWindow, ConnectedAccount, Item, PlaidConnection
 
 
@@ -39,6 +40,8 @@ def _environment():
 
 
 def enabled(user):
+    if not settings.LAB_ENABLED or not user.is_authenticated or not user.is_active or user.pk is None:
+        return False
     try:
         production = _environment() == 'production'
         if production:
@@ -47,9 +50,26 @@ def enabled(user):
         return False
     username = os.environ.get('CONNECTED_PILOT_USERNAME', '').strip()
     user_id = os.environ.get('CONNECTED_PILOT_USER_ID', '').strip()
-    return bool(username and user.is_authenticated and user.is_active and user.pk is not None
-                and user.get_username() == username and (not production or user_id)
-                and (not user_id or str(user.pk) == user_id))
+    if username and user.get_username() == username and (not production or user_id) and (not user_id or str(user.pk) == user_id):
+        return True
+    if not member_access_configured():
+        return False
+    profile = Profile.objects.filter(user=user).first()
+    return bool(profile and profile.is_connected)
+
+
+def member_access_configured():
+    if not (settings.LAB_ENABLED and settings.CONNECTED_MEMBERS_ENABLED and os.environ.get('PLAID_ENV', '').strip()):
+        return False
+    try:
+        env = _environment()
+        if settings.STRIPE_SECRET_KEY.startswith(('sk_live_', 'rk_live_')) and env != 'production':
+            return False
+        _redirect()
+        _cipher()
+    except ConnectionError:
+        return False
+    return bool(os.environ.get('PLAID_CLIENT_ID', '').strip() and os.environ.get(f'PLAID_{env.upper()}_SECRET', '').strip())
 
 
 def _require_enabled(user):

@@ -1,4 +1,5 @@
 from django.db import models
+from django.conf import settings
 from django.contrib.auth.models import User
 from django.core.validators import MaxValueValidator, MinValueValidator
 import uuid
@@ -11,9 +12,25 @@ class Profile(models.Model):
     stripe_customer_id = models.CharField(max_length=64, blank=True, default='')
     stripe_subscription_id = models.CharField(max_length=64, blank=True, default='')
     stripe_status = models.CharField(max_length=32, blank=True, default='')
+    stripe_price_id = models.CharField(max_length=128, blank=True, default='')
+
+    @property
+    def is_connected(self):
+        return bool(self.is_premium and self.stripe_status in ('trialing', 'active') and self.stripe_price_id
+                    and self.stripe_price_id in (settings.STRIPE_CONNECTED_MONTHLY_PRICE_ID,
+                                                settings.STRIPE_CONNECTED_YEARLY_PRICE_ID))
+
+    @property
+    def membership_tier(self):
+        return 'connected' if self.is_connected else 'premium' if self.is_premium else 'free'
 
     def __str__(self):
-        return f"{self.user.username} ({'Premium' if self.is_premium else 'Free'})"
+        return f"{self.user.username} ({self.membership_tier.title()})"
+
+
+class StripeEventReceipt(models.Model):
+    event_id = models.CharField(max_length=128, primary_key=True)
+    received_at = models.DateTimeField(auto_now_add=True)
 
 
 def user_is_premium(user):

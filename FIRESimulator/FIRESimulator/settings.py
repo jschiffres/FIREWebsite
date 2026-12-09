@@ -222,6 +222,14 @@ STRIPE_WEBHOOK_SECRET = os.environ.get('STRIPE_WEBHOOK_SECRET', '').strip()
 # Either give price IDs (price_...) directly, or product IDs (prod_...) and the default price is looked up.
 STRIPE_MONTHLY_PRICE_ID = os.environ.get('STRIPE_MONTHLY_PRICE_ID', '').strip()
 STRIPE_YEARLY_PRICE_ID = os.environ.get('STRIPE_YEARLY_PRICE_ID', '').strip()
+STRIPE_CONNECTED_MONTHLY_PRICE_ID = os.environ.get('STRIPE_CONNECTED_MONTHLY_PRICE_ID', '').strip()
+STRIPE_CONNECTED_YEARLY_PRICE_ID = os.environ.get('STRIPE_CONNECTED_YEARLY_PRICE_ID', '').strip()
+CONNECTED_MEMBERS_ENABLED = os.environ.get('CONNECTED_MEMBERS_ENABLED', '').lower() == 'true'
+_direct_prices = [price for price in (STRIPE_MONTHLY_PRICE_ID, STRIPE_YEARLY_PRICE_ID,
+                  STRIPE_CONNECTED_MONTHLY_PRICE_ID, STRIPE_CONNECTED_YEARLY_PRICE_ID) if price]
+if len(set(_direct_prices)) != len(_direct_prices):
+    from django.core.exceptions import ImproperlyConfigured
+    raise ImproperlyConfigured('Each membership tier and billing interval needs a distinct Stripe price ID.')
 STRIPE_MONTHLY_PRODUCT_ID = os.environ.get('STRIPE_MONTHLY_PRODUCT_ID', '').strip()
 STRIPE_YEARLY_PRODUCT_ID = os.environ.get('STRIPE_YEARLY_PRODUCT_ID', '').strip()
 STRIPE_ENABLED = bool(STRIPE_SECRET_KEY)
