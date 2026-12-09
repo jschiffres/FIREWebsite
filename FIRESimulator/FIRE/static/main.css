@@ -49,7 +49,6 @@ body:not(.tax-auto) .tax-auto-fields { display: none; }
     .landing-card-text { padding-left: 0 !important; padding-right: 0 !important; padding-bottom: 1rem !important; }
     .modal-dialog { margin: .5rem; }
     .modal-xl { --bs-modal-width: auto; }
-    .pricing-table { min-width: 480px; }
     footer .nav { gap: .25rem .75rem; }
 }
 
@@ -258,30 +257,29 @@ body:not(.tax-auto) .tax-auto-fields { display: none; }
   }
 
   /* PRICING */
-  .pricing-table-wrap {
-    overflow-x: auto;
-    border-radius: 16px;
-    border: 2px solid var(--Muted-Purple);
-    font-family: Inter;
+  .pricing-switch { display: inline-flex; background: var(--Muted-Green); border-radius: 2rem; padding: .25rem; }
+  .pricing-switch label { border-radius: 2rem; padding: .6rem 1.2rem; font-weight: 600; cursor: pointer; }
+  .pricing-switch input:checked + label, .pricing-badge { background: var(--Primary-Green); color: white; }
+  .pricing-switch input:focus-visible + label { outline: 3px solid var(--Primary-Purple); outline-offset: 2px; }
+  .pricing:has(#price-month:checked) .price-year, .pricing:has(#price-year:checked) .price-month { display: none; }
+  .pricing-grid { display: grid; gap: 1.5rem; margin-top: 2.5rem; }
+  .pricing-card {
+    display: flex; flex-direction: column; position: relative; padding: clamp(1.25rem, 3vw, 2rem);
+    border: 1px solid var(--Muted-Green); border-radius: 1.25rem; background: white;
   }
-  .pricing-table { --bs-table-bg: transparent; margin: 0; min-width: 560px; }
-  .pricing-table thead th {
-    font-size: 20px;
-    font-weight: 600;
-    padding: 16px;
-    border-bottom: 2px solid var(--Muted-Purple);
+  .pricing-featured { border: 2px solid var(--Primary-Green); box-shadow: 0 .75rem 2rem #285c531a; }
+  .pricing-badge { position: absolute; top: 0; transform: translateY(-50%); border-radius: 2rem; padding: .25rem .8rem; font-size: .85rem; font-weight: 600; }
+  .pricing-amount { font-size: 2.5rem; line-height: 1.1; color: var(--Primary-Green); }
+  .pricing-status { font-weight: 650; color: var(--Primary-Green); font-size: 1.25rem; }
+  .pricing-card small { display: block; color: #565d66; font-size: .85rem; font-weight: 400; }
+  .pricing-card ul { list-style: none; padding: 1rem 0 0; border-top: 1px solid var(--Muted-Green); margin-bottom: 1.5rem; }
+  .pricing-card li { padding-left: 1.5rem; position: relative; margin-bottom: .5rem; }
+  .pricing-card li::before { content: "\2713"; position: absolute; left: 0; color: var(--Primary-Green); }
+  .pricing-card .btn { margin-top: auto; }
+  @media (min-width: 768px) {
+    .pricing-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .pricing-featured { transform: translateY(-.65rem); }
   }
-  .pricing-table th[scope="row"] { font-weight: 500; }
-  .pricing-table td, .pricing-table th { padding: 14px 16px; vertical-align: middle; }
-  .pricing-col-free { background: var(--Muted-Green) !important; width: 22%; }
-  .pricing-col-premium { background: var(--Muted-Purple) !important; width: 28%; }
-  thead .pricing-col-premium { background: var(--Primary-Purple) !important; color: #FFF; }
-  .pricing-sub { font-size: 13px; font-weight: 400; color: var(--Light-Black); }
-  thead .pricing-col-premium .pricing-sub { color: #FFF; }
-  .pricing-yes { color: var(--Primary-Green); font-size: 22px; }
-  .pricing-col-premium .pricing-yes { color: var(--Primary-Purple); }
-  .pricing-no { color: var(--Muted-Black); font-size: 22px; }
-  .pricing-table tfoot td { border-bottom: 0; }
 
   /* NEW PLAN */
   .nav-link-personal.active { 

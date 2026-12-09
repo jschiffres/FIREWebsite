@@ -1,0 +1,12 @@
+{% extends 'emails/base_email.html' %}
+{% block title %}Welcome to michifi Connected{% endblock %}
+{% block heading %}Your Connected membership is active{% endblock %}
+{% block body %}
+<p>Hi {{ user.first_name|default:"there" }},</p>
+<p>You now have all Premium planning tools, plus the option to bring balances into your plan without typing them in.</p>
+<p>From My Account, link an institution through Plaid and choose which accounts to share. Connections are read-only: michifi uses balance snapshots, not transactions or individual holdings.</p>
+<p>Copy a balance once, or keep a plan account in sync. You can manually refresh your linked institutions together once every seven days.</p>
+<p style="text-align:center; margin:28px 0;">
+  <a href="{{ account_url }}#connected" style="display:inline-block; padding:12px 24px; background-color:#285C53; color:#ffffff; text-decoration:none; border-radius:6px; font-weight:600;">Set up Connected</a>
+</p>
+{% endblock %}

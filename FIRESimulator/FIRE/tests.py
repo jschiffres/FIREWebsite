@@ -148,7 +148,13 @@ class EmailVerificationAndGoogleTests(TestCase):
         from django.core import mail
         self.client.post(reverse('signupuser'), {'email': 'newbie@example.com',
                                                  'password1': 'Str0ng-pass-99', 'password2': 'Str0ng-pass-99'})
-        self.assertTrue(any('Confirm your michifi email' in m.subject for m in mail.outbox))
+        welcome, confirmation = mail.outbox
+        self.assertEqual(welcome.subject, 'Welcome to michifi')
+        self.assertIn(reverse('userplans'), welcome.body)
+        self.assertEqual(confirmation.subject, 'Confirm your michifi email')
+        self.assertIn('expires in 3 days', confirmation.body)
+        for message in (welcome, confirmation):
+            self.assertIn('favicon-192.png', message.alternatives[0][0])
         user = User.objects.get(email='newbie@example.com')
         self.assertEqual(user.username, 'newbie')
         with self.settings(PREMIUM_DEMO_UPGRADE=True):
@@ -206,10 +212,12 @@ class EmailVerificationAndGoogleTests(TestCase):
         self.client.logout()
         session = self.client.session
         session['google_state'] = 'def'
+        session['google_destination'] = 'connected'
         session.save()
         info = {'email': 'fresh@example.com', 'email_verified': True}
         with mock.patch('FIRE.auth_flows.fetch_google_profile', return_value=info):
-            self.client.get(reverse('google_callback'), {'state': 'def', 'code': 'x'})
+            response = self.client.get(reverse('google_callback'), {'state': 'def', 'code': 'x'})
+            self.assertEqual(response.url, reverse('myaccount') + '#connected')
         fresh = User.objects.get(email='fresh@example.com')
         self.assertTrue(Profile.objects.get(user=fresh).email_verified)
 
@@ -392,6 +400,7 @@ class SurveyAndPermissionTests(TestCase):
         self.assertEqual(User.objects.filter(email__iexact='owner@example.com').count(), 1)
         self.assertEqual(response.status_code, 200)
 
+    @override_settings(STRIPE_ENABLED=True, STRIPE_MONTHLY_PRICE_ID='price_m')
     def test_landing_varies_by_auth_state(self):
         anon = self.client.get(reverse('landing')).content.decode()
         self.assertNotIn('Quick estimate', anon)
@@ -576,6 +585,40 @@ class StripeBillingTests(TestCase):
 
 
 class LegalAndEmailTemplateTests(TestCase):
+    @override_settings(SITE_URL='https://planner.example')
+    def test_connected_membership_messages(self):
+        from django.core import mail
+        from .emails import connected_ended_email, connected_welcome_email
+        user = User.objects.create_user('connected', 'connected@example.com')
+        self.assertTrue(connected_welcome_email(user))
+        message = mail.outbox[-1]
+        self.assertIn('once every seven days', message.body)
+        self.assertIn('https://planner.example' + reverse('myaccount') + '#connected', message.body)
+        self.assertIn('src="https://planner.example/static/favicon-192.png"', message.alternatives[0][0])
+        for tier, copy in [('premium', 'Premium planning tools'), ('free', 'now on the Free plan')]:
+            self.assertTrue(connected_ended_email(user, tier))
+            self.assertIn(copy, mail.outbox[-1].body)
+
+    @override_settings(STRIPE_ENABLED=True, STRIPE_MONTHLY_PRICE_ID='', STRIPE_MONTHLY_PRODUCT_ID='',
+                       STRIPE_YEARLY_PRICE_ID='price_y')
+    def test_pricing_distinguishes_unavailable_intervals(self):
+        from django.template.loader import render_to_string
+        response = self.client.get(reverse('landing'))
+        self.assertContains(response, 'Monthly billing unavailable')
+        self.assertContains(response, '$19.99</strong> / year</p>')
+        self.assertContains(response, '<h3>Connected</h3>')
+        html = render_to_string('FIRE/landing.html', {'connected_billing_intervals': ['year']})
+        self.assertIn('See price at checkout<small>Billed annually', html)
+        self.assertNotIn('Billed monthly', html)
+
+    @override_settings(GOOGLE_CLIENT_ID='client', GOOGLE_CLIENT_SECRET='secret')
+    def test_signup_preserves_connected_destination(self):
+        url = reverse('signupuser') + '?next=connected'
+        self.assertContains(self.client.get(url), reverse('google_login') + '?next=connected')
+        password = 'Str0ng-pass-99!'
+        response = self.client.post(url, {'email': 'new@example.com', 'password1': password, 'password2': password})
+        self.assertRedirects(response, reverse('myaccount') + '#connected', fetch_redirect_response=False)
+
     def test_legal_pages_and_footer_links(self):
         for name in ('privacy', 'terms'):
             self.assertEqual(self.client.get(reverse(name)).status_code, 200)

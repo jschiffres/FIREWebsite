@@ -1,5 +1,6 @@
 import logging
 import re
+from html import unescape
 
 from django.conf import settings
 from django.core.mail import EmailMultiAlternatives
@@ -20,7 +21,7 @@ def _to_text(html):
     html = re.sub(r'(?is)<(head|style).*?</\1>', '', html)
     html = re.sub(r'(?is)<a\s[^>]*href="([^"]+)"[^>]*>(.*?)</a>', lambda m: f'{strip_tags(m.group(2)).strip()} ({m.group(1)})' if not m.group(1).startswith('mailto:') else strip_tags(m.group(2)), html)
     html = re.sub(r'(?i)<br\s*/?>|</p>|</li>|</h1>', '\n', html)
-    text = strip_tags(html)
+    text = unescape(strip_tags(html))
     return re.sub(r'\n\s*\n+', '\n\n', re.sub(r'[ \t]+', ' ', text)).strip() + '\n'
 
 
@@ -55,12 +56,23 @@ def premium_welcome_email(user):
     return send_templated_email('Welcome to michifi Premium', 'emails/premium_welcome.html', user)
 
 
+def connected_welcome_email(user):
+    return send_templated_email('Welcome to michifi Connected', 'emails/connected_welcome.html', user)
+
+
+def connected_ended_email(user, remaining_tier):
+    if remaining_tier not in ('premium', 'free'):
+        raise ValueError('Expected premium or free after Connected ends')
+    return send_templated_email('Your michifi Connected membership has ended', 'emails/connected_ended.html',
+                                user, {'remaining_tier': remaining_tier})
+
+
 def premium_ended_email(user):
     return send_templated_email('Your michifi Premium subscription has ended', 'emails/premium_ended.html', user)
 
 
 def payment_failed_email(user):
-    return send_templated_email('Action needed: payment failed for michifi Premium', 'emails/payment_failed.html', user)
+    return send_templated_email('Action needed: payment failed for your michifi membership', 'emails/payment_failed.html', user)
 
 
 def feedback_notification(feedback, reply_to=''):

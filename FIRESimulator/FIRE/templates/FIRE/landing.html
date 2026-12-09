@@ -192,48 +192,61 @@
   </div>
 </section>
 
-{% if not is_premium %}
-<section class="container my-5" aria-labelledby="pricing-heading">
-  <h2 id="pricing-heading" class="text-center mb-1 reveal">Start free, go further with Premium</h2>
-  <p class="text-center text-muted mb-4 reveal" style="--reveal-delay:.1s">Everything you need to find your FI age is free. Premium unlocks deeper planning tools for $4.99/month or $19.99/year (save about 67%).</p>
-  <div class="pricing-table-wrap reveal" style="--reveal-delay:.15s">
-    <table class="table pricing-table align-middle text-center mb-0">
-      <thead>
-        <tr>
-          <th scope="col" class="text-start">Features</th>
-          <th scope="col" class="pricing-col-free">Free<div class="pricing-sub">$0 forever</div></th>
-          <th scope="col" class="pricing-col-premium"><i class="bi bi-star-fill" aria-hidden="true"></i>           Premium<div class="pricing-sub">$4.99/month or $19.99/year</div></th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr><th scope="row" class="text-start">Saved life plans</th><td class="pricing-col-free fw-bold">{{ free_plan_limit }}</td><td class="pricing-col-premium fw-bold">{{ premium_plan_limit }}</td></tr>
-        <tr><th scope="row" class="text-start">Projected FI age and 4% rule age</th><td class="pricing-col-free"><i class="bi bi-check-square-fill pricing-yes" aria-label="Included"></i></td><td class="pricing-col-premium"><i class="bi bi-check-square-fill pricing-yes" aria-label="Included"></i></td></tr>
-        <tr><th scope="row" class="text-start">FI age, success chance and net worth timeline</th><td class="pricing-col-free"><i class="bi bi-check-square-fill pricing-yes" aria-label="Included"></i></td><td class="pricing-col-premium"><i class="bi bi-check-square-fill pricing-yes" aria-label="Included"></i></td></tr>
-        <tr><th scope="row" class="text-start">Income, expenses, accounts and life events (up to 12 items)</th><td class="pricing-col-free"><i class="bi bi-check-square-fill pricing-yes" aria-label="Included"></i></td><td class="pricing-col-premium"><i class="bi bi-check-square-fill pricing-yes" aria-label="Included"></i></td></tr>
-        {% for name, description in premium_features %}
-        {% if name != 'More saved plans' %}
-        <tr><th scope="row" class="text-start">{{ name }}<div class="pricing-sub fw-normal">{{ description }}</div></th><td class="pricing-col-free"><i class="bi bi-square pricing-no" aria-label="Not included"></i></td><td class="pricing-col-premium"><i class="bi bi-check-square-fill pricing-yes" aria-label="Included"></i></td></tr>
-        {% endif %}
-        {% endfor %}
-      </tbody>
-      <tfoot>
-        <tr>
-          <td></td>
-          <td class="pricing-col-free">
-            {% if user.is_authenticated %}<span class="btn btn-action-empty disabled w-100">Your current plan</span>
-            {% else %}<a href="{% url 'signupuser' %}" class="btn btn-action-empty w-100">Sign up free</a>{% endif %}
-          </td>
-          <td class="pricing-col-premium">
-            {% if user.is_authenticated %}<a href="{% url 'myaccount' %}#premium" class="btn btn-action-filled w-100"><i class="bi bi-star" aria-hidden="true"></i> Upgrade to Premium</a>
-            {% else %}<a href="{% url 'signupuser' %}?next=upgrade" class="btn btn-action-filled w-100"><i class="bi bi-rocket-takeoff" aria-hidden="true"></i> Sign up to get Premium</a>
-            <div class="pricing-sub mt-1">Create a free account, then upgrade anytime.</div>{% endif %}
-          </td>
-        </tr>
-      </tfoot>
-    </table>
+<section class="container my-5 pricing" aria-labelledby="pricing-heading">
+  <header class="text-center">
+    <h2 id="pricing-heading">Choose your michifi plan</h2>
+    <p class="text-muted">Find your FI age, explore what could change it, or connect your balances.</p>
+    <fieldset class="pricing-switch">
+      <legend class="visually-hidden">Compare billing intervals</legend>
+      <input class="visually-hidden" type="radio" name="pricing-interval" id="price-month" checked>
+      <label for="price-month">Monthly</label>
+      <input class="visually-hidden" type="radio" name="pricing-interval" id="price-year">
+      <label for="price-year">Annual</label>
+    </fieldset>
+  </header>
+  <div class="pricing-grid">
+    <article class="pricing-card">
+      <h3>Free</h3>
+      <p class="text-muted">Build your first financial timeline.</p>
+      <p><strong class="pricing-amount">$0</strong> forever</p>
+      <ul>
+        <li>Save {{ free_plan_limit }} life plan{{ free_plan_limit|pluralize }}</li>
+        <li>Model up to 12 items per plan</li>
+        <li>See your projected FI age and chance of success</li>
+      </ul>
+      {% if user.is_authenticated %}<a href="{% url 'userplans' %}" class="btn btn-action-empty">Open my plans</a>
+      {% else %}<a href="{% url 'signupuser' %}" class="btn btn-action-empty">Sign up free</a>{% endif %}
+    </article>
+    <article class="pricing-card pricing-featured">
+      <span class="pricing-badge">Featured plan</span>
+      <h3>Premium</h3>
+      <p class="text-muted">Test the decisions that shape your timeline.</p>
+      <p class="price-month"><strong class="pricing-amount">$4.99</strong> / month{% if 'month' not in premium_intervals %}<small>Monthly billing unavailable</small>{% endif %}</p>
+      <p class="price-year"><strong class="pricing-amount">$19.99</strong> / year{% if 'year' not in premium_intervals %}<small>Annual billing unavailable</small>{% endif %}</p>
+      <ul>
+        <li>Save up to {{ premium_plan_limit }} plans with unlimited items</li>
+        <li>Save what-if scenarios and compare plans</li>
+        <li>Review taxes and export CSV or PDF reports</li>
+      </ul>
+      {% if is_premium %}<a href="{% url 'myaccount' %}#premium" class="btn btn-action-filled">View my membership</a>
+      {% elif user.is_authenticated %}<a href="{% url 'myaccount' %}#premium" class="btn btn-action-filled">{% if premium_intervals %}Upgrade to Premium{% else %}See Premium details{% endif %}</a>
+      {% else %}<a href="{% url 'signupuser' %}?next=upgrade" class="btn btn-action-filled">{% if premium_intervals %}Sign up to get Premium{% else %}Start with a free account{% endif %}</a>{% endif %}
+    </article>
+    <article class="pricing-card">
+      <h3>Connected</h3>
+      <p class="text-muted">Plan with balances from your institutions.</p>
+      <p class="price-month pricing-status">{% if 'month' in connected_billing_intervals %}See price at checkout<small>Billed monthly</small>{% else %}Monthly billing unavailable{% endif %}</p>
+      <p class="price-year pricing-status">{% if 'year' in connected_billing_intervals %}See price at checkout<small>Billed annually</small>{% else %}Annual billing unavailable{% endif %}</p>
+      <ul>
+        <li>Everything in Premium</li>
+        <li>Link read-only account balances through Plaid</li>
+        <li>Copy a balance once or refresh synced balances weekly</li>
+      </ul>
+      {% if user.is_authenticated %}<a href="{% url 'myaccount' %}#connected" class="btn btn-action-empty">{% if is_connected %}Manage Connected{% else %}See Connected details{% endif %}</a>
+      {% else %}<a href="{% url 'signupuser' %}?next=connected" class="btn btn-action-empty">{% if connected_billing_intervals %}Sign up for Connected{% else %}Start with a free account{% endif %}</a>{% endif %}
+    </article>
   </div>
 </section>
-{% endif %}
 
 {% if not user.is_authenticated %}
 <div class="container mb-5">

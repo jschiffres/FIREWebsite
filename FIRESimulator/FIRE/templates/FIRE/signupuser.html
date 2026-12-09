@@ -62,7 +62,7 @@
     {% if google_enabled %}
     <div class="auth-divider">or</div>
     <div>
-        <a class="btn btn-action-empty" href="{% url 'google_login' %}{% if plan %}?plan={{ plan.id }}{% elif request.GET.next == 'upgrade' %}?next=upgrade{% endif %}"><i class="bi bi-google" aria-hidden="true"></i> Sign up with Google</a>
+        <a class="btn btn-action-empty" href="{% url 'google_login' %}{% if plan %}?plan={{ plan.id }}{% elif request.GET.next == 'upgrade' or request.GET.next == 'connected' %}?next={{ request.GET.next }}{% endif %}"><i class="bi bi-google" aria-hidden="true"></i> Sign up with Google</a>
     </div>
     {% endif %}
 

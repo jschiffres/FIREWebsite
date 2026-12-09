@@ -171,11 +171,9 @@ def _can_access_plan(request, plan):
     # Unowned (anonymous) plans stay reachable by their unguessable UUID
     return plan.user is None or plan.user == request.user
 
-def _post_signup_redirect(request, upgrade=None):
-    """Send new users straight to the Premium section when they signed up from an upgrade button."""
-    if upgrade is None:
-        upgrade = request.GET.get('next') == 'upgrade'
-    return redirect(reverse('myaccount') + '#premium') if upgrade else redirect('userplans')
+def _post_signup_redirect(destination):
+    section = {'upgrade': 'premium', 'connected': 'connected'}.get(destination)
+    return redirect(reverse('myaccount') + '#' + section) if section else redirect('userplans')
 
 def _create_account(request, plan=None):
     """Shared signup logic; returns (redirect_response, None) or (None, error_response)."""
@@ -200,7 +198,7 @@ def _create_account(request, plan=None):
     messages.success(request, "User created successfully! Check your email to confirm your address.")
     welcome_email(user)
     auth_flows.send_verification_email(user)
-    return _post_signup_redirect(request), None
+    return _post_signup_redirect(request.GET.get('next')), None
 def verify_email(request, token):
     user = auth_flows.read_verification_token(token)
     if user is None:
@@ -234,7 +232,7 @@ def google_login(request):
         return redirect('loginuser')
     state = auth_flows.new_state()
     request.session['google_state'] = state
-    request.session['google_upgrade'] = request.GET.get('next') == 'upgrade'
+    request.session['google_destination'] = request.GET.get('next')
     plan_id = request.GET.get('plan')
     if plan_id and _is_uuid(plan_id):
         request.session['google_plan'] = plan_id
@@ -245,7 +243,7 @@ def google_login(request):
 def google_callback(request):
     expected = request.session.pop('google_state', None)
     plan_id = request.session.pop('google_plan', None)
-    upgrade = request.session.pop('google_upgrade', False)
+    destination = request.session.pop('google_destination', None)
     if not expected or request.GET.get('state') != expected or not request.GET.get('code'):
         messages.error(request, "Google sign-in was cancelled or could not be verified.")
         return redirect('loginuser')
@@ -284,7 +282,7 @@ def google_callback(request):
             plan.user = user
             plan.save()
     messages.success(request, "Signed in with Google.")
-    return _post_signup_redirect(request, upgrade)
+    return _post_signup_redirect(destination)
 
 # USER: Signup email availability (used for inline validation)
 @ratelimit('checkemail', 30, 600, methods=('GET',))
@@ -318,7 +316,11 @@ def _lab_context(request):
     return ctx
 
 def landing(request):
-    context = {'faq': LANDING_FAQ, 'premium_features': PREMIUM_FEATURES, 'premium_plan_limit': MAX_USER_PLANS}
+    context = {
+        'faq': LANDING_FAQ,
+        'premium_plan_limit': MAX_USER_PLANS,
+        'premium_intervals': billing.available_intervals() if settings.STRIPE_ENABLED else [],
+    }
     context.update(_lab_context(request))
     if settings.LAB_ENABLED:
         from lab.demo import demo_data

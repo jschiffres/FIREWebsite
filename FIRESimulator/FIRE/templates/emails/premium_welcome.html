@@ -3,13 +3,11 @@
 {% block heading %}You're now on michifi Premium{% endblock %}
 {% block body %}
 <p>Hi {{ user.first_name|default:"there" }},</p>
-<p>Thank you for upgrading. Your Premium features are active now:</p>
+<p>Your Premium membership is active. Start with a question about your plan, like &ldquo;What if I retired two years earlier?&rdquo;</p>
 <ul style="padding-left:20px;">
-  <li>Saved scenarios to test retirement age, income, spending and returns</li>
-  <li>Retirement withdrawal modelling</li>
-  <li>Side-by-side plan comparison</li>
-  <li>CSV and PDF downloads of your plan</li>
-  <li>A higher limit on saved plans</li>
+  <li>Save a what-if scenario without changing your original assumptions.</li>
+  <li>Compare life plans side by side, including their projected FI ages.</li>
+  <li>Look at taxes and balances year by year, or export your results to CSV or PDF.</li>
 </ul>
 <p style="text-align:center; margin:28px 0;">
   <a href="{{ landing_url }}" style="display:inline-block; padding:12px 24px; background-color:#285C53; color:#ffffff; text-decoration:none; border-radius:6px; font-weight:600;">Open my plans</a>

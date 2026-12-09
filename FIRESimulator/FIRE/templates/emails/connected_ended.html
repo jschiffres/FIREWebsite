@@ -1,0 +1,8 @@
+{% extends 'emails/base_email.html' %}
+{% block title %}Your Connected membership has ended{% endblock %}
+{% block heading %}Your Connected membership has ended{% endblock %}
+{% block body %}
+<p>Hi {{ user.first_name|default:"there" }},</p>
+<p>Connected is no longer active, so you can no longer refresh linked balances. {% if remaining_tier == 'premium' %}Your Premium planning tools are still available.{% else %}Your account is now on the Free plan.{% endif %}</p>
+<p><a href="{{ account_url }}" style="color:#285C53;">View your membership in My Account</a>.</p>
+{% endblock %}
