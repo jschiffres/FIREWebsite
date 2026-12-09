@@ -1,4 +1,6 @@
 import os
+from io import BytesIO
+from urllib.error import HTTPError
 from datetime import timedelta
 from decimal import Decimal
 from unittest.mock import patch
@@ -13,6 +15,15 @@ from .models import ConnectedAccount, Item, PlaidConnection, Scenario
 
 
 class BalanceRefreshTests(TestCase):
+    def test_plaid_http_error_shows_code_but_not_raw_response(self):
+        body = b'{"error_code":"INVALID_FIELD","request_id":"r123","error_message":"private request details"}'
+        with patch.object(connections, 'build_opener') as opener:
+            opener.return_value.open.side_effect = HTTPError('https://sandbox.plaid.com/link/token/create',
+                                                            400, 'Bad Request', {}, BytesIO(body))
+            with self.assertRaises(connections.ConnectionError) as caught:
+                connections._post('/link/token/create', {})
+        self.assertEqual(str(caught.exception), 'Plaid returned HTTP 400. error_code: INVALID_FIELD. request_id: r123.')
+
     def setUp(self):
         self.owner = get_user_model().objects.create_user('sandbox-tester')
         self.key = Fernet.generate_key()

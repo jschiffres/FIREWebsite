@@ -2,9 +2,11 @@
 import builtins
 import json
 import os
+import re
 from datetime import timedelta
 from decimal import Decimal, InvalidOperation
 from http.client import HTTPException
+from urllib.error import HTTPError
 from urllib.parse import urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
@@ -97,6 +99,20 @@ def _post(path, payload):
             data = json.load(response, parse_float=Decimal)
         if isinstance(data, dict) and 'error_code' not in data:
             return data
+    except HTTPError as exc:
+        # Plaid's free-text message can echo request data; expose only its diagnostic identifiers.
+        with exc:
+            try:
+                details = json.loads(exc.read(16384))
+            except (OSError, HTTPException, ValueError):
+                details = None
+        message = f'Plaid returned HTTP {exc.code}.'
+        if isinstance(details, dict):
+            for field, pattern in [('error_code', r'[A-Z][A-Z0-9_]{0,79}'), ('request_id', r'[A-Za-z0-9_-]{1,80}')]:
+                value = details.get(field)
+                if isinstance(value, str) and re.fullmatch(pattern, value):
+                    message += f' {field}: {value}.'
+        raise ConnectionError(message) from None
     except (OSError, HTTPException, ValueError):
         pass
     raise ConnectionError('The institution request failed. Please try again later.')
