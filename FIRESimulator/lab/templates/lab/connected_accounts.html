@@ -1,0 +1,142 @@
+{% extends "FIRE/base.html" %}
+{% block title %}michifi | Connected accounts{% endblock %}
+{% block content %}
+<div class="container py-4" style="max-width:52rem" hx-history="false">
+  <h1>Connected accounts</h1>
+  <p>Link an institution through Plaid to check account balances. These are snapshots, not live balances.
+    A balance is marked stale if a check failed or it was last checked more than seven days ago.
+    Refreshing also updates plan accounts you’ve chosen to keep linked.</p>
+  <form id="link-form" method="post" action="{% url 'connected_link_token' %}" class="mb-4"
+        data-exchange="{% url 'connected_exchange' %}" data-page="{% url 'connected_accounts' %}"
+        data-scope="{{ resume_key }}">
+    {% csrf_token %}
+    <button class="btn btn-success" id="link-start" type="button" disabled>Link an institution</button>
+    <noscript>Turn on JavaScript to link an institution.</noscript>
+    <p id="link-status" class="mt-2 mb-0" role="status" aria-live="polite"></p>
+  </form>
+
+  {% for connection in connections %}
+  <section class="card p-3 mb-3">
+    <h2 class="h4">{{ connection.institution_name|default:"Linked institution" }}</h2>
+    <p class="text-muted">Last successful check: {{ connection.last_success_at|date:"M j, Y, P T"|default:"Never" }}</p>
+    <ul class="list-group list-group-flush mb-3">
+      {% for account in connection.accounts.all %}
+      <li class="list-group-item px-0">
+        <strong>{{ account.name }}</strong>
+        {% if account.balance != None %}
+          <span>{{ account.currency }} {{ account.balance|floatformat:"2g" }}</span>
+          {% if connection.stale or not account.checked_at or account.checked_at < stale_before %}
+            <span class="badge text-bg-warning">Stale balance</span>
+          {% endif %}
+        {% else %}
+          <span>Balance unavailable</span>
+        {% endif %}
+        <small class="d-block text-muted">Last checked: {{ account.checked_at|date:"M j, Y, P T"|default:"Never" }}</small>
+      </li>
+      {% empty %}<li class="list-group-item px-0">No connected accounts available.</li>{% endfor %}
+    </ul>
+    <form method="post" action="{% url 'connected_refresh' connection.pk %}">
+      {% csrf_token %}<button class="btn btn-outline-success btn-sm">Refresh balances</button>
+    </form>
+    <details class="mt-3">
+      <summary>Disconnect institution</summary>
+      <form class="mt-2" method="post" action="{% url 'connected_disconnect' connection.pk %}">
+        {% csrf_token %}
+        <p>Disconnecting stops future checks and removes these linked accounts. Amounts already in your plans are retained.</p>
+        <label class="d-block mb-2"><input type="checkbox" name="confirm" value="yes" required>
+          I want to disconnect {{ connection.institution_name|default:"this institution" }}.</label>
+        <button class="btn btn-outline-danger btn-sm">Confirm disconnect</button>
+      </form>
+    </details>
+  </section>
+  {% empty %}
+  <p class="text-muted">You haven’t linked any institutions yet.</p>
+  {% endfor %}
+</div>
+<script>
+(() => {
+  const form = document.getElementById('link-form');
+  const button = document.getElementById('link-start');
+  const status = document.getElementById('link-status');
+  const storageKey = 'michifi:pending-plaid-link';
+  const returnUrl = new URL(location.href);
+  const resuming = returnUrl.searchParams.has('oauth_state_id');
+  if (resuming) history.replaceState(null, '', form.dataset.page);
+
+  let handler;
+  class LinkMessage extends Error {}
+  const forget = () => { try { sessionStorage.removeItem(storageKey); } catch (_) {} };
+  function finish(message) {
+    forget();
+    if (handler) handler.destroy();
+    handler = null;
+    status.textContent = message;
+    button.disabled = false;
+  }
+  async function post(url, body) {
+    const response = await fetch(url, {
+      method: 'POST', credentials: 'same-origin', cache: 'no-store', body,
+      headers: {'X-CSRFToken': form.elements.csrfmiddlewaretoken.value},
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new LinkMessage(data.error || 'Request failed. Reload the page and try again.');
+    return data;
+  }
+  async function loadPlaid() {
+    if (window.Plaid) return;
+    await new Promise((resolve, reject) => {
+      const script = document.createElement('script');
+      script.src = 'https://cdn.plaid.com/link/v2/stable/link-initialize.js';
+      script.onload = resolve;
+      script.onerror = () => { script.remove(); reject(new LinkMessage('Could not load Plaid. Please try again.')); };
+      document.head.appendChild(script);
+    });
+  }
+  async function openLink(resume) {
+    button.disabled = true;
+    status.textContent = 'Opening Plaid…';
+    try {
+      let token;
+      if (resume) {
+        const saved = JSON.parse(sessionStorage.getItem(storageKey));
+        if (!saved || saved.scope !== form.dataset.scope || saved.until <= Date.now() || !saved.token) {
+          throw new LinkMessage('Your Link session has expired. Start a new connection.');
+        }
+        token = saved.token;
+      } else {
+        forget();
+        token = (await post(form.action, new URLSearchParams())).link_token;
+        if (!token) throw new LinkMessage('Could not start Link. Reload the page and try again.');
+        // Only the short-lived Link token survives a bank's same-tab OAuth redirect.
+        sessionStorage.setItem(storageKey, JSON.stringify({
+          token, scope: form.dataset.scope, until: Date.now() + 30 * 60 * 1000,
+        }));
+      }
+      await loadPlaid();
+      handler = window.Plaid.create({
+        token,
+        ...(resume ? {receivedRedirectUri: returnUrl.href} : {}),
+        onSuccess: async (publicToken, metadata) => {
+          forget();
+          status.textContent = 'Saving selected accounts…';
+          const body = new URLSearchParams({public_token: publicToken, institution_name: metadata.institution?.name || ''});
+          for (const account of metadata.accounts || []) body.append('account_ids', account.id);
+          try {
+            await post(form.dataset.exchange, body);
+            location.replace(form.dataset.page);
+          } catch (error) { finish(error instanceof LinkMessage ? error.message : 'Could not save your accounts. Please try again.'); }
+        },
+        onExit: error => finish(error ? 'Plaid could not finish linking. Please try again.' : 'Link canceled.'),
+      });
+      handler.open();
+      status.textContent = '';
+    } catch (error) {
+      finish(error instanceof LinkMessage ? error.message : 'Could not open Plaid. Allow session storage and try again.');
+    }
+  }
+  button.addEventListener('click', () => openLink(false));
+  if (resuming) openLink(true);
+  else { forget(); button.disabled = false; }
+})();
+</script>
+{% endblock %}

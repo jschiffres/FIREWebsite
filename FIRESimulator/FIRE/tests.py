@@ -344,6 +344,20 @@ class SurveyAndPermissionTests(TestCase):
             client.return_value.Subscription.cancel.assert_called_once_with('sub_1')
         self.assertFalse(User.objects.filter(pk=self.owner.pk).exists())
 
+    def test_delete_keeps_account_if_plaid_revocation_fails(self):
+        from unittest.mock import patch
+        from lab.models import PlaidConnection
+
+        conn = PlaidConnection.objects.create(owner=self.owner, institution_id='sandbox-bank',
+                                              encrypted_token='test-ciphertext', environment='sandbox')
+        self.client.force_login(self.owner)
+        with patch('lab.connections.disconnect', side_effect=ConnectionError) as remove:
+            response = self.client.post(reverse('myaccount'), {'action': 'delete', 'password': 'pw-12345-xyz'})
+        remove.assert_called_once_with(conn)
+        self.assertContains(response, 'disconnect all linked institutions')
+        self.assertTrue(User.objects.filter(pk=self.owner.pk).exists())
+        self.assertTrue(PlaidConnection.objects.filter(pk=conn.pk).exists())
+
     def test_delete_blocked_if_stripe_cancel_fails(self):
         from unittest import mock
         profile = Profile.objects.get_or_create(user=self.owner)[0]

@@ -49,6 +49,32 @@ class PlanVariant(models.Model):
         ordering = ['created', 'id']
 
 
+class PlaidConnection(models.Model):
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='plaid_connections')
+    institution_id = models.CharField(max_length=128)
+    institution_name = models.CharField(max_length=128)
+    encrypted_token = models.TextField(editable=False)
+    environment = models.CharField(max_length=10)
+    last_attempt_at = models.DateTimeField(null=True)
+    last_success_at = models.DateTimeField(null=True)
+    stale = models.BooleanField(default=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['owner', 'institution_id'], name='lab_one_institution')]
+
+
+class ConnectedAccount(models.Model):
+    connection = models.ForeignKey(PlaidConnection, on_delete=models.CASCADE, related_name='accounts')
+    plaid_account_id = models.CharField(max_length=128)
+    name = models.CharField(max_length=128)
+    currency = models.CharField(max_length=32, blank=True)
+    balance = models.DecimalField(max_digits=14, decimal_places=2, null=True)
+    checked_at = models.DateTimeField(null=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['connection', 'plaid_account_id'], name='lab_one_plaid_account')]
+
+
 class Item(models.Model):
     INCOME, EXPENSE, ACCOUNT = 'income', 'expense', 'account'
     KINDS = [(INCOME, 'Income'), (EXPENSE, 'Expense'), (ACCOUNT, 'Account')]
@@ -63,6 +89,7 @@ class Item(models.Model):
     CONTRIBUTION_TYPES = [('pretax', 'Pre-tax'), ('posttax', 'Post-tax'), ('none', 'N/A'), ('dormant', 'Dormant')]
 
     scenario = models.ForeignKey(Scenario, on_delete=models.CASCADE, related_name='items')
+    connected_account = models.ForeignKey(ConnectedAccount, null=True, blank=True, on_delete=models.SET_NULL)
     kind = models.CharField(max_length=8, choices=KINDS)
     name = models.CharField(max_length=60)
     # Income/expense: amount per period. Account: current balance.

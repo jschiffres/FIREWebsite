@@ -422,6 +422,23 @@
         <h5 id="formTitle"></h5>
         <div class="row g-2">
           <div class="col-12 form-sec first">Basics</div>
+          {% if balance_picker %}
+          <div class="col-12 grp g-account">
+            <label class="form-label small" for="balanceMode">Balance source</label>
+            <select class="form-select" id="balanceMode">
+              <option value="manual">Enter manually</option>
+              <option value="copy">Copy once from a connected account</option>
+              <option value="sync">Keep in sync with a connected account</option>
+            </select>
+            <div id="balanceChoice" hidden>
+              <label class="form-label small mt-2" for="balanceAccount">Connected account</label>
+              <select class="form-select" id="balanceAccount"></select>
+            </div>
+            <p class="form-text mb-1" role="status" id="balancePreview"></p>
+            {% if share_url %}<p class="form-text mb-1">This plan is shared. Viewers can see the saved amount, including future synced updates, but not your institution details.</p>{% endif %}
+            <a class="small" href="{% url 'connected_accounts' %}">Manage connected accounts</a>
+          </div>
+          {% endif %}
           <div class="col-md-5"><label class="form-label small">Name</label><input class="form-control" name="name" maxlength="60"></div>
           <div class="col-md-3"><label class="form-label small"><span id="amountLabel">Amount</span></label><div class="input-group"><span class="input-group-text">$</span><input class="form-control" type="number" step="0.01" min="0" name="amount"></div></div>
           <div class="col-md-4 grp g-flow"><label class="form-label small">Frequency</label>
@@ -725,12 +742,51 @@
       if (!el.name || item[el.name]===undefined || item[el.name]===null) continue;
       const v = item[el.name]; el.value = typeof v==='boolean' ? (v?'1':'0') : (el.name==='contribution_type' && v==='none' ? 'dormant' : v);
     }
+    {% if balance_picker %}openBalancePicker(f, k, item);{% endif %}
     $('#del').style.display = item ? 'inline-block' : 'none';
     fillIncomes(f.linked_income);
     if (item && item.linked_income) f.linked_income.value = item.linked_income;
     if (item) $('#startMode').value = item.start_at_fi ? 'fi' : item.start_age != null ? 'age' : 'now';
     syncToggles(); f.scrollIntoView({behavior:'smooth', block:'nearest'}); f.name.focus();
   }
+  {% if balance_picker %}
+  function openBalancePicker(f, k, item){
+    const mode = $('#balanceMode'), select = $('#balanceAccount');
+    let manualAmount = f.amount.value;
+    f.amount.readOnly = false;
+    if (k !== 'account') return;
+    const sources = S.balance_sources || {accounts: [], links: {}};
+    const linked = item && sources.links[item.id];
+    mode.value = linked ? 'sync' : 'manual';
+    const available = a => a.currency === 'USD' && a.balance != null && Number(a.balance) >= 0;
+    select.replaceChildren(new Option('Choose an account…', ''));
+    for (const a of sources.accounts){
+      const option = new Option(`${a.institution} — ${a.name}${available(a) ? '' : ' (balance unavailable)'}`, a.id);
+      option.disabled = !available(a);
+      select.add(option);
+    }
+    select.value = linked || '';
+    function preview(){
+      const manual = mode.value === 'manual';
+      const account = sources.accounts.find(a => a.id === select.value);
+      $('#balanceChoice').hidden = manual;
+      if (!f.amount.readOnly) manualAmount = f.amount.value;
+      f.amount.readOnly = !manual;
+      f.amount.value = manual ? manualAmount : account && available(account) ? account.balance : '';
+      let note = manual ? (linked ? 'Saving will stop syncing this plan account.' : 'Enter a balance below.') :
+        mode.value === 'copy' ? 'Save copies the latest balance once. Later refreshes won’t change it.' :
+        'Save links this balance. Successful refreshes will update it without changing your other plan settings.';
+      if (!manual && !sources.accounts.some(available)) note += ' No available USD balances.';
+      if (!manual && account){
+        if (account.checked) note += ' Last checked: ' + new Date(account.checked).toLocaleString() + '.';
+        if (account.stale) note += ' The last refresh failed; this balance may be stale.';
+      }
+      $('#balancePreview').textContent = note;
+    }
+    mode.onchange = select.onchange = preview;
+    preview();
+  }
+  {% endif %}
   function syncToggles(){
     const f = $('#itemForm');
     $('#startAgeBox').style.display = kind!=='account' && $('#startMode').value==='age' ?     'block':'none';
@@ -1023,6 +1079,17 @@
       if (['taxed','payroll_taxed','tax_deferred','fixed_growth'].includes(el.name)) v = v==='1';
       body[el.name] = v;
     }
+    {% if balance_picker %}
+    if (kind === 'account'){
+      body.balance_mode = $('#balanceMode').value;
+      if (body.balance_mode !== 'manual'){
+        body.connected_account = $('#balanceAccount').value;
+        if (!body.connected_account || f.amount.value === ''){
+          $('#formErr').textContent = 'Choose an account with an available USD balance.'; return;
+        }
+      }
+    }
+    {% endif %}
     const r = await post(editing ? urls.edit(editing.id) : urls.add, body);
     if (!r.ok){
       $('#formErr').textContent = r.data.error || Object.values(r.data.errors||{}).flat().join(' ');

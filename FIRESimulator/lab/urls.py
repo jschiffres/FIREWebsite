@@ -1,10 +1,11 @@
-from django.urls import path
+from django.urls import include, path
 
 from . import views
 
 urlpatterns = [
     path('', views.home, name='lab_home'),
     path('<uuid:pk>/', views.scenario, name='lab_scenario'),
+    path('connected/', include('lab.connected_urls')),
     path('mine/', views.mine, name='lab_mine'),
     path('compare/', views.compare, name='lab_compare'),
     path('<uuid:pk>/scenarios/', views.variant_save, name='lab_variant_add'),

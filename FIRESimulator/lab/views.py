@@ -17,9 +17,9 @@ from django.views.decorators.http import require_POST
 from FIRE import taxes
 from FIRE.models import user_is_premium
 
-from . import exports, nlp, simulation, starters
+from . import connections, exports, nlp, simulation, starters
 from .forms import item_form
-from .models import Item, PlanVariant, Scenario
+from .models import ConnectedAccount, Item, PlanVariant, Scenario
 
 NUM = ('amount', 'growth_pct', 'bonus_pct', 'contribution_limit', 'fixed_growth_pct', 'employer_match_pct',
        'volatility_pct', 'return_pct')
@@ -109,8 +109,29 @@ def state(sc, premium=False, *, retirement_table=False):
             'nl_left': None if premium else max(0, FREE_NL_USES - sc.nl_uses)}
 
 
+def _can_map(user, sc):
+    return user.is_authenticated and sc.owner_id == user.pk and connections.enabled(user)
+
+
+def _balance_sources(sc):
+    accounts = ConnectedAccount.objects.filter(connection__owner_id=sc.owner_id).select_related('connection')
+    return {
+        'accounts': [{
+            'id': str(a.pk), 'name': a.name, 'institution': a.connection.institution_name,
+            'balance': a.balance, 'currency': a.currency, 'checked': a.checked_at,
+            'stale': a.connection.stale,
+        } for a in accounts.order_by('connection__institution_name', 'name', 'pk')],
+        'links': {str(item): str(account) for item, account in
+                  sc.items.filter(kind='account', connected_account__connection__owner_id=sc.owner_id)
+                  .values_list('pk', 'connected_account_id')},
+    }
+
+
 def _state(request, sc):
-    return state(sc, user_is_premium(request.user))
+    result = state(sc, user_is_premium(request.user))
+    if _can_map(request.user, sc):
+        result['balance_sources'] = _balance_sources(sc)
+    return result
 
 
 def _body(request):
@@ -234,8 +255,12 @@ def _dashboard(request, sc, *, readonly=False):
     others = not readonly and user.is_authenticated and Scenario.objects.filter(owner=user).exclude(pk=sc.pk).exists()
     mine = not readonly and user.is_authenticated and sc.owner_id == user.id
     share_url = request.build_absolute_uri(reverse('lab_shared', args=[sc.share_token])) if mine and sc.share_token else ''
+    picker = mine and connections.enabled(user)
+    dashboard_state = state(sc, premium)
+    if picker:
+        dashboard_state['balance_sources'] = _balance_sources(sc)
     return render(request, 'lab/scenario.html', {
-        'sc': sc, 'state': state(sc, premium), 'states': taxes.state_choices(),
+        'sc': sc, 'state': dashboard_state, 'states': taxes.state_choices(),
                 'state_rates': {code: {'name': name, 'rate': rate, 'structure': taxes.state_structure(code)} for code, (name, rate) in taxes.STATE_RATES.items()},
         'detail_tabs': [('income', 'Incomes'), ('expense', 'Expenses'), ('account', 'Accounts')],
         'orders': Scenario.ORDERS,
@@ -247,6 +272,8 @@ def _dashboard(request, sc, *, readonly=False):
         'limit': scenario_limit(user) if user.is_authenticated else None,
         'guide': not readonly and not others and (sc.sample_data or not sc.items.exists()),
         'sample': sc.sample_data and not readonly,
+        'balance_picker': picker,
+        **({'ga_measurement_id': ''} if picker else {}),
     })
 
 
@@ -337,7 +364,7 @@ def duplicate(request, pk):
         made = {}
         for old in sc.items.all():
             fields = {f.name: getattr(old, f.name) for f in Item._meta.concrete_fields
-                      if f.name not in ('id', 'scenario', 'linked_income', 'created')}
+                      if f.name not in ('id', 'scenario', 'linked_income', 'connected_account', 'created')}
             made[old.pk] = Item.objects.create(scenario=copy, **fields)
         for old in sc.items.exclude(linked_income=None):
             new = made[old.pk]
@@ -408,27 +435,50 @@ def save_item(request, pk, item_pk=None):
     sc = get_scenario(request, pk)
     data = _body(request)
     kind = data.get('kind')
-    inst = get_object_or_404(Item, pk=item_pk, scenario=sc) if item_pk else None
-    if inst:
-        kind = inst.kind
-    if kind not in ('income', 'expense', 'account'):
-        return JsonResponse({'errors': {'kind': ['Unknown item type.']}}, status=400)
     premium = user_is_premium(request.user)
-    if not inst and not premium and sc.items.count() >= FREE_ITEM_LIMIT:
+    if not item_pk and not premium and sc.items.count() >= FREE_ITEM_LIMIT:
         return JsonResponse({'error': _item_cap_message(), 'upgrade': True}, status=403)
     for opt, label in (('volatility_pct', 'volatility'), ('return_pct', 'average return')):
         if not premium and data.get(opt) not in (None, ''):
             return JsonResponse({'errors': {opt: [f'Custom {label} is a Premium feature.']}}, status=403)
-    form = item_form(kind, data, inst, sc)
-    if not form.is_valid():
-        return JsonResponse({'errors': form.errors}, status=400)
-    obj = form.save(commit=False)
-    obj.scenario, obj.kind = sc, kind
-    if kind == 'account' and obj.contribution_type not in ('pretax', 'posttax'):
-        obj.allocation_pct, obj.savings_level = 0, 'none'
-    if not inst:
-        obj.priority = sc.items.count()
-    obj.save()
+    mode = data.get('balance_mode', 'manual')
+    if mode not in ('manual', 'copy', 'sync'):
+        return JsonResponse({'error': 'Choose a valid account balance source.'}, status=400)
+    if mode != 'manual' and not _can_map(request.user, sc):
+        return JsonResponse({'error': 'Connected balances are unavailable for this plan.'}, status=403)
+    with transaction.atomic():
+        account = None
+        if mode != 'manual':
+            source_id = data.get('connected_account')
+            if type(source_id) in (str, int):
+                try:
+                    account = ConnectedAccount.objects.select_for_update(of=('self',)).get(
+                        pk=source_id, connection__owner=request.user)
+                except (ConnectedAccount.DoesNotExist, ValidationError, ValueError, OverflowError):
+                    pass
+            if account is None or account.currency != 'USD' or account.balance is None or account.balance < 0:
+                return JsonResponse({'error': 'Choose an account with an available USD balance.'}, status=400)
+            data['amount'] = account.balance
+        inst = get_object_or_404(Item.objects.select_for_update(), pk=item_pk, scenario=sc) if item_pk else None
+        if inst:
+            kind = inst.kind
+            if inst.connected_account_id and 'balance_mode' not in data:
+                return JsonResponse({'error': 'Choose a balance source before changing a synced account.'}, status=409)
+        if kind not in ('income', 'expense', 'account'):
+            return JsonResponse({'errors': {'kind': ['Unknown item type.']}}, status=400)
+        if kind != 'account' and mode != 'manual':
+            return JsonResponse({'error': 'Only a plan account can use a connected balance.'}, status=400)
+        form = item_form(kind, data, inst, sc)
+        if not form.is_valid():
+            return JsonResponse({'errors': form.errors}, status=400)
+        obj = form.save(commit=False)
+        obj.scenario, obj.kind = sc, kind
+        obj.connected_account = account if mode == 'sync' else None
+        if kind == 'account' and obj.contribution_type not in ('pretax', 'posttax'):
+            obj.allocation_pct, obj.savings_level = 0, 'none'
+        if not inst:
+            obj.priority = sc.items.count()
+        obj.save()
     rebalance(sc)
     return JsonResponse(_state(request, sc))
 

@@ -29,6 +29,8 @@ from .articles import ARTICLES, ARTICLES_BY_SLUG
 from . import emails
 from . import auth_flows, billing, pdf_report
 from .ratelimit import ratelimit
+from lab import connections
+from lab.models import PlaidConnection
 
 import math
 import csv
@@ -504,6 +506,13 @@ def myaccount(request):
             if confirmed:
                 user = request.user
                 try:
+                    for connection in PlaidConnection.objects.filter(owner=user):
+                        connections.disconnect(connection)
+                except ConnectionError:
+                    errors['delete'] = "We couldn't disconnect all linked institutions. Your account was not deleted; please retry."
+                    confirmed = False
+            if confirmed:
+                try:
                     billing.cancel_subscriptions(profile)
                 except Exception:
                     logger.exception("Could not cancel Stripe subscription during account deletion")
@@ -518,6 +527,7 @@ def myaccount(request):
 
     plan_count, plan_limit = _life_plan_usage(request.user)
     return render(request, 'FIRE/account/myaccount.html', {
+        'connected_pilot': settings.LAB_ENABLED and connections.enabled(request.user),
         'profile': profile,
         'errors': errors,
         'plan_count': plan_count,
