@@ -203,6 +203,7 @@
       <input class="visually-hidden" type="radio" name="pricing-interval" id="price-year">
       <label for="price-year">Annual</label>
     </fieldset>
+    <p class="small fw-semibold text-success mt-2">Annual billing: {{ plan_pricing.annual_note }}</p>
   </header>
   <div class="pricing-grid">
     <article class="pricing-card">
@@ -221,8 +222,8 @@
       <span class="pricing-badge">Featured plan</span>
       <h3>Premium</h3>
       <p class="text-muted">Test the decisions that shape your timeline.</p>
-      <p class="price-month"><strong class="pricing-amount">$4.99</strong> / month{% if 'month' not in premium_intervals %}<small>Monthly billing unavailable</small>{% endif %}</p>
-      <p class="price-year"><strong class="pricing-amount">$19.99</strong> / year{% if 'year' not in premium_intervals %}<small>Annual billing unavailable</small>{% endif %}</p>
+      <p class="price-month"><strong class="pricing-amount">{{ plan_pricing.premium.month }}</strong> / month{% if 'month' not in premium_intervals %}<small>Monthly billing unavailable</small>{% endif %}</p>
+      <p class="price-year"><strong class="pricing-amount">{{ plan_pricing.premium.year }}</strong> / year{% if 'year' not in premium_intervals %}<small>Annual billing unavailable</small>{% endif %}</p>
       <ul>
         <li>Save up to {{ premium_plan_limit }} plans with unlimited items</li>
         <li>Save what-if scenarios and compare plans</li>
@@ -235,8 +236,8 @@
     <article class="pricing-card">
       <h3>Connected</h3>
       <p class="text-muted">Plan with balances from your institutions.</p>
-      <p class="price-month pricing-status">{% if 'month' in connected_billing_intervals %}See price at checkout<small>Billed monthly</small>{% else %}Monthly billing unavailable{% endif %}</p>
-      <p class="price-year pricing-status">{% if 'year' in connected_billing_intervals %}See price at checkout<small>Billed annually</small>{% else %}Annual billing unavailable{% endif %}</p>
+      <p class="price-month"><strong class="pricing-amount">{{ plan_pricing.connected.month }}</strong> / month{% if 'month' not in connected_billing_intervals %}<small>Monthly billing unavailable</small>{% endif %}</p>
+      <p class="price-year"><strong class="pricing-amount">{{ plan_pricing.connected.year }}</strong> / year{% if 'year' not in connected_billing_intervals %}<small>Annual billing unavailable</small>{% endif %}</p>
       <ul>
         <li>Everything in Premium</li>
         <li>Link read-only account balances through Plaid</li>

@@ -80,7 +80,7 @@
                         </li>
                         {% endfor %}
                     </ul>
-                    {% if not profile.is_premium %}<p class="fw-semibold mb-3">$4.99/month or $19.99/year <span class="text-muted fw-normal small">(save about 67% with yearly)</span></p>{% endif %}
+                    <p class="fw-semibold mb-3">{{ plan_pricing.premium.month }}/month or {{ plan_pricing.premium.year }}/year. <span class="text-success small">{{ plan_pricing.annual_note }}</span></p>
                     {% if profile.is_premium %}
                     <p class="fw-semibold">Included in your membership.</p>
                     {% if not stripe_enabled and not profile.stripe_subscription_id %}
@@ -93,8 +93,8 @@
                     {% elif stripe_enabled and billing_intervals %}
                     <form method="POST" action="{% url 'start_checkout' %}" class="d-flex flex-wrap gap-2">
                         {% csrf_token %}
-                        {% if 'month' in billing_intervals %}<button type="submit" name="interval" value="month" class="btn btn-action-filled"><i class="bi bi-star" aria-hidden="true"></i> Upgrade &ndash; $4.99/month</button>{% endif %}
-                        {% if 'year' in billing_intervals %}<button type="submit" name="interval" value="year" class="btn btn-action-empty"><i class="bi bi-star" aria-hidden="true"></i> Upgrade &ndash; $19.99/year</button>{% endif %}
+                        {% if 'month' in billing_intervals %}<button type="submit" name="interval" value="month" class="btn btn-action-filled"><i class="bi bi-star" aria-hidden="true"></i> Upgrade &ndash; {{ plan_pricing.premium.month }}/month</button>{% endif %}
+                        {% if 'year' in billing_intervals %}<button type="submit" name="interval" value="year" class="btn btn-action-empty"><i class="bi bi-star" aria-hidden="true"></i> Upgrade &ndash; {{ plan_pricing.premium.year }}/year</button>{% endif %}
                     </form>
                     <p class="text-muted small mt-2 mb-0">Secure checkout by Stripe. Cancel anytime.</p>
                     {% elif can_upgrade %}
@@ -116,14 +116,15 @@
                 <div class="card-body">
                     <h2 class="fs-5" id="connected-heading">michifi Connected</h2>
                     <p>All Premium features, plus the option to link supported financial accounts and update balances in your life plans.</p>
+                    <p class="fw-semibold mb-3">{{ plan_pricing.connected.month }}/month or {{ plan_pricing.connected.year }}/year. <span class="text-success small">{{ plan_pricing.annual_note }}</span></p>
                     {% if profile.is_connected %}
                     <p class="fw-semibold">Your current membership.</p>
                     {% elif connected_billing_intervals %}
                     <form method="POST" action="{% url 'start_checkout' %}" class="d-flex flex-wrap gap-2">
                         {% csrf_token %}
                         <input type="hidden" name="tier" value="connected">
-                        {% if 'month' in connected_billing_intervals %}<button name="interval" value="month" class="btn btn-action-filled">Upgrade to Connected &ndash; monthly</button>{% endif %}
-                        {% if 'year' in connected_billing_intervals %}<button name="interval" value="year" class="btn btn-action-empty">Upgrade to Connected &ndash; yearly</button>{% endif %}
+                        {% if 'month' in connected_billing_intervals %}<button name="interval" value="month" class="btn btn-action-filled">Upgrade to Connected &ndash; {{ plan_pricing.connected.month }}/month</button>{% endif %}
+                        {% if 'year' in connected_billing_intervals %}<button name="interval" value="year" class="btn btn-action-empty">Upgrade to Connected &ndash; {{ plan_pricing.connected.year }}/year</button>{% endif %}
                     </form>
                     <p class="small text-muted mt-2">Review the price in Stripe before confirming.{% if profile.is_premium %} Change your existing subscription in the billing portal.{% endif %}</p>
                     {% else %}<p class="text-muted">Connected upgrades are not available right now.</p>{% endif %}

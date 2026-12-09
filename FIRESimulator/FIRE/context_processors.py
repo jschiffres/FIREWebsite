@@ -8,6 +8,11 @@ from .models import Profile
 
 _CSS_PATH = os.path.join(os.path.dirname(__file__), 'static', 'main.css')
 
+PLAN_PRICING = {
+    'premium': {'month': '$2.99', 'year': '$17.99'},
+    'connected': {'month': '$5.99', 'year': '$35.99'},
+    'annual_note': 'Save about 50% compared with 12 monthly payments.',
+}
 
 def _css_version():
     try:
@@ -25,6 +30,7 @@ def premium(request):
         'ga_measurement_id': settings.GA_MEASUREMENT_ID,
         'is_premium': bool(profile and profile.is_premium),
         'is_connected': bool(profile and profile.is_connected),
+        'plan_pricing': PLAN_PRICING,
         'connected_billing_intervals': billing.available_intervals('connected'),
         'lab_enabled': settings.LAB_ENABLED,
         'can_use_connections': settings.LAB_ENABLED and user.is_authenticated and connections.enabled(user),

@@ -671,14 +671,21 @@ class LegalAndEmailTemplateTests(TestCase):
     @override_settings(STRIPE_ENABLED=True, STRIPE_MONTHLY_PRICE_ID='', STRIPE_MONTHLY_PRODUCT_ID='',
                        STRIPE_YEARLY_PRICE_ID='price_y')
     def test_pricing_distinguishes_unavailable_intervals(self):
-        from django.template.loader import render_to_string
-        response = self.client.get(reverse('landing'))
-        self.assertContains(response, 'Monthly billing unavailable')
-        self.assertContains(response, '$19.99</strong> / year</p>')
-        self.assertContains(response, '<h3>Connected</h3>')
-        html = render_to_string('FIRE/landing.html', {'connected_billing_intervals': ['year']})
-        self.assertIn('See price at checkout<small>Billed annually', html)
-        self.assertNotIn('Billed monthly', html)
+        with mock.patch('lab.connections.member_access_configured', return_value=True), self.settings(
+            STRIPE_WEBHOOK_SECRET='test', STRIPE_CONNECTED_YEARLY_PRICE_ID='price_connected_year',
+            STRIPE_CONNECTED_MONTHLY_PRICE_ID='',
+        ):
+            home = self.client.get(reverse('landing'))
+            for price in ('$2.99', '$5.99'):
+                self.assertContains(home, f'{price}</strong> / month<small>Monthly billing unavailable')
+            for price in ('$17.99', '$35.99'):
+                self.assertContains(home, f'{price}</strong> / year</p>')
+            self.client.force_login(User.objects.create_user('pricing-reader'))
+            account = self.client.get(reverse('myaccount'))
+            self.assertContains(account, '$2.99/month or $17.99/year')
+            self.assertContains(account, '$5.99/month or $35.99/year')
+            for response in (home, account):
+                self.assertContains(response, 'Save about 50% compared with 12 monthly payments.')
 
     @override_settings(GOOGLE_CLIENT_ID='client', GOOGLE_CLIENT_SECRET='secret')
     def test_signup_preserves_connected_destination(self):
