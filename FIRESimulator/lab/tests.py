@@ -1,7 +1,7 @@
 import json
 
 from django.test import SimpleTestCase, TestCase, override_settings
-from django.urls import reverse
+from django.urls import resolve, reverse
 
 from . import nlp, simulation
 from .models import Item, Scenario
@@ -526,7 +526,7 @@ class TourSampleTests(TestCase):
         c = client or self.client
         r = c.post(reverse('lab_home'), {'age': age})
         self.assertEqual(r.status_code, 302)
-        return Scenario.objects.latest('created')
+        return Scenario.objects.get(pk=resolve(r.url).kwargs['pk'])
 
     def test_first_visit_gets_sample_items_and_guide(self):
         sc = self._new()

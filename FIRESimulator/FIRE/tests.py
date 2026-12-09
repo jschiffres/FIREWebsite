@@ -2,7 +2,7 @@ from types import SimpleNamespace
 
 from django.contrib.auth.models import User
 from django.test import TestCase, override_settings
-from django.urls import reverse
+from django.urls import resolve, reverse
 from unittest import mock
 
 from django.test import client as _test_client
@@ -235,7 +235,7 @@ class SurveyAndPermissionTests(TestCase):
     def create_plan(self):
         response = self.client.post(reverse('newplan'), survey_post())
         self.assertEqual(response.status_code, 302)
-        return Plan.objects.latest('created_at')
+        return Plan.objects.get(pk=resolve(response.url).kwargs['plan_id'])
 
     def test_survey_creates_plan_and_dashboard_renders(self):
         plan = self.create_plan()

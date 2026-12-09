@@ -1,6 +1,7 @@
 from django.contrib import admin
 
-from .models import Item, Scenario
+from FIRE.admin_helpers import ReadOnlyModelAdmin
+from .models import BalanceRefreshWindow, ConnectedAccount, Item, PlaidConnection, Scenario
 
 
 class ItemInline(admin.TabularInline):
@@ -26,3 +27,30 @@ class ItemAdmin(admin.ModelAdmin):
     list_filter = ('kind', 'frequency')
     search_fields = ('name', 'scenario__name', 'scenario__owner__username')
     raw_id_fields = ('scenario', 'linked_income')
+    readonly_fields = ('connected_account',)
+
+
+@admin.register(PlaidConnection)
+class PlaidConnectionAdmin(ReadOnlyModelAdmin):
+    list_display = fields = ('institution_name', 'owner', 'environment', 'stale', 'last_attempt_at', 'last_success_at')
+    list_filter = ('environment', 'stale')
+    search_fields = ('institution_name', 'owner__username')
+
+
+@admin.register(ConnectedAccount)
+class ConnectedAccountAdmin(ReadOnlyModelAdmin):
+    list_display = ('name', 'institution', 'currency', 'checked_at')
+    fields = ('name', 'institution', 'currency', 'balance', 'checked_at')
+    search_fields = ('name', 'connection__institution_name', 'connection__owner__username')
+    list_select_related = ('connection',)
+
+    @admin.display(ordering='connection__institution_name')
+    def institution(self, obj):
+        return obj.connection.institution_name
+
+
+@admin.register(BalanceRefreshWindow)
+class BalanceRefreshWindowAdmin(ReadOnlyModelAdmin):
+    list_display = fields = ('owner', 'last_attempt_at')
+    search_fields = ('owner__username',)
+    ordering = ('-last_attempt_at',)
