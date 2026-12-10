@@ -10,6 +10,8 @@
         data-exchange="{% url 'connected_exchange' %}" data-page="{% url 'connected_accounts' %}"
         data-scope="{{ resume_key }}">
     {% csrf_token %}
+    <p>To link a partner's login at the same institution, have them authorize it through Plaid.
+      Select only new accounts; leave any already-linked joint accounts unchecked. You can label each connection below.</p>
     <button class="btn btn-success" id="link-start" type="button" disabled>Link an institution</button>
     <noscript>Turn on JavaScript to link an institution.</noscript>
     <p id="link-status" class="mt-2 mb-0" role="status" aria-live="polite"></p>
@@ -26,10 +28,20 @@
   {% endif %}
   {% for connection in connections %}
   <section class="card p-3 mb-3">
-    <h2 class="h4">{{ connection.institution_name|default:"Linked institution" }}</h2>
+    <h2 class="h4">{{ connection.display_name|default:"Linked institution" }}</h2>
+    {% if connection.label %}<p class="text-muted">{{ connection.institution_name }}</p>{% endif %}
+    <details class="mb-2">
+      <summary>Edit connection label</summary>
+      <form class="mt-2" method="post" action="{% url 'connected_label' connection.pk %}">
+        {% csrf_token %}
+        <label for="label-{{ connection.pk }}">Label (optional)</label>
+        <input id="label-{{ connection.pk }}" name="label" maxlength="80" value="{{ connection.label }}" placeholder="e.g. Partner's Vanguard">
+        <button class="btn btn-outline-success btn-sm">Save label</button>
+      </form>
+    </details>
     <div class="table-responsive">
     <table class="table align-middle mb-0">
-      <caption class="visually-hidden">Account balances at {{ connection.institution_name }}</caption>
+      <caption class="visually-hidden">Account balances for {{ connection.display_name }}</caption>
       <thead><tr><th scope="col">Account</th><th scope="col">Balance</th><th scope="col">Last refreshed</th></tr></thead>
       <tbody>
       {% for account in connection.accounts.all %}
@@ -57,7 +69,7 @@
         {% csrf_token %}
         <p>Disconnecting stops future checks and removes these linked accounts. Amounts already in your plans are retained.</p>
         <label class="d-block mb-2"><input type="checkbox" name="confirm" value="yes" required>
-          I want to disconnect {{ connection.institution_name|default:"this institution" }}.</label>
+          I want to disconnect {{ connection.display_name|default:"this institution" }}.</label>
         <button class="btn btn-outline-danger btn-sm">Confirm disconnect</button>
       </form>
     </details>

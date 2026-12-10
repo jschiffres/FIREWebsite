@@ -97,6 +97,23 @@ def refresh(request):
 @_private
 @require_POST
 @csrf_protect
+def label(request, pk):
+    connection = PlaidConnection.objects.filter(pk=pk, owner=request.user).first()
+    if connection is None:
+        return HttpResponseNotFound()
+    value = request.POST.get('label', '').strip()
+    if len(value) > 80 or '\x00' in value:
+        messages.error(request, 'Use a connection label of up to 80 characters without null characters.')
+    else:
+        connection.label = value
+        connection.save(update_fields=['label'])
+        messages.success(request, 'Connection label saved.')
+    return redirect('connected_accounts')
+
+
+@_private
+@require_POST
+@csrf_protect
 def disconnect(request, pk):
     connection = PlaidConnection.objects.filter(pk=pk, owner=request.user).first()
     if connection is None:

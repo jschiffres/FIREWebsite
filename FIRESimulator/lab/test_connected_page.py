@@ -31,6 +31,7 @@ class ConnectedPageTests(TestCase):
         self.mutations = [
             reverse('connected_link_token'), reverse('connected_exchange'),
             reverse('connected_refresh'), reverse('connected_disconnect', args=[self.mine.pk]),
+            reverse('connected_label', args=[self.mine.pk]),
         ]
 
     def test_all_routes_require_authenticated_allowed_user(self):
@@ -88,6 +89,13 @@ class ConnectedPageTests(TestCase):
             })
             self.assertEqual(response.json(), {'ok': True})
             exchange.assert_called_once_with(self.owner, 'one-time', 'Bank', ['account-1', 'account-2'])
+
+    def test_label_is_owner_only_and_can_be_cleared(self):
+        path = reverse('connected_label', args=[self.mine.pk])
+        self.assertEqual(self.client.post(reverse('connected_label', args=[self.foreign.pk]),
+                                          {'label': 'Partner'}).status_code, 404)
+        self.assertContains(self.client.post(path, {'label': 'Partner'}, follow=True), '<h2 class="h4">Partner</h2>')
+        self.assertContains(self.client.post(path, {'label': ''}, follow=True), '<h2 class="h4">My Institution</h2>')
 
     def test_refresh_failure_and_disconnect_confirmation(self):
         with patch.object(connections, 'refresh_all', return_value=(0, ['My Institution: Unavailable'])):

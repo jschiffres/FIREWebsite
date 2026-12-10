@@ -551,7 +551,7 @@ def myaccount(request):
     return render(request, 'FIRE/account/myaccount.html', {
         'connected_pilot': use_connections,
         'revocable_connections': [] if use_connections else PlaidConnection.objects.filter(
-            owner=request.user).values('pk', 'institution_name').order_by('pk'),
+            owner=request.user).only('pk', 'institution_name', 'label').order_by('pk'),
         'ga_measurement_id': '',
         'profile': profile,
         'errors': errors,

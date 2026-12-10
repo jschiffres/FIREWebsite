@@ -184,6 +184,36 @@ class BalanceRefreshTests(TestCase):
         self.assertEqual(post.call_args.args, ('/item/remove', {'access_token': 'access-sandbox-new'}))
         self.assertFalse(PlaidConnection.objects.filter(institution_id='ins_new').exists())
 
+    def test_household_can_link_and_revoke_second_login_independently(self):
+        partner = {'account_id': 'partner', 'mask': '4321', 'name': 'IRA',
+                   'balances': {'iso_currency_code': 'USD', 'current': 20}}
+        with patch.object(connections, '_post', side_effect=[
+                {'access_token': 'partner-token'}, {'item': {'institution_id': 'ins_test'}},
+                {'accounts': [partner]}, {'accounts': [{'account_id': 'acct-test', 'mask': '1234'}]},
+                {'accounts': [partner]}, {}]) as post:
+            conn = connections.exchange(self.owner, 'public-partner', 'Test institution', ['partner'])
+            self.assertEqual(conn.accounts.get().balance, 20)
+            connections.disconnect(conn)
+            self.assertEqual(post.call_args.args, ('/item/remove', {'access_token': 'partner-token'}))
+        self.synced.refresh_from_db()
+        self.assertEqual(self.synced.connected_account_id, self.account.pk)
+        self.assertEqual(list(self.owner.plaid_connections.all()), [self.conn])
+
+    def test_overlapping_or_unverifiable_accounts_revoke_only_the_new_item(self):
+        for new, old, reason in [
+                ({'persistent_account_id': 'shared'}, {'persistent_account_id': 'shared'}, 'already linked'),
+                ({'mask': '1234'}, {'mask': '1234'}, 'already linked'),
+                ({'mask': '34'}, {'mask': '1234'}, 'already linked'),
+                ({'mask': '1234'}, {}, 'distinguish')]:
+            with self.subTest(reason=reason), patch.object(connections, '_post', side_effect=[
+                    {'access_token': 'new-token'}, {'item': {'institution_id': 'ins_test'}},
+                    {'accounts': [{'account_id': 'new-id', **new}, {'account_id': 'other', 'mask': '5678'}]},
+                    {'accounts': [{'account_id': 'acct-test', **old}]}, {}]) as post:
+                with self.assertRaisesRegex(connections.ConnectionError, reason):
+                    connections.exchange(self.owner, 'public', 'Different display name', ['new-id', 'other'])
+                self.assertEqual(post.call_args.args, ('/item/remove', {'access_token': 'new-token'}))
+                self.assertEqual(list(self.owner.plaid_connections.all()), [self.conn])
+
 
 class ConcurrentRefreshTests(TransactionTestCase):
     def test_another_worker_cannot_claim_a_batch_while_provider_request_is_running(self):

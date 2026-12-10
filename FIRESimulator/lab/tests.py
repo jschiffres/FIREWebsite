@@ -37,6 +37,20 @@ class SimulationTests(TestCase):
         r = simulation.run(SC, [])
         self.assertEqual(r['status'], 'empty')
         self.assertIsNone(r['fi_age'])
+        self.assertIsNone(r['rule_success_pct'])
+
+    def test_timeline_odds_model_retirement_at_each_milestone(self):
+        items = [inc(), inc(id=2, kind='expense', amount=2500, end_mode='life', growth_pct=2.5),
+                 inc(id=3, kind='account', amount=50000, account_type='taxable', allocation_pct=100)]
+        r = simulation.run(SC, items, extras=False)
+        self.assertNotEqual(r['fi_age'], r['rule_age'])
+        for age, pct in [('fi_age', 'success_pct'), ('rule_age', 'rule_success_pct')]:
+            ruin = simulation.simulate(SC, items, r[age], 1000, SC['seed'])['ruin']
+            self.assertEqual(r[pct], round(100 * (1 - ruin)))
+        items[-1]['amount'] = 2000000
+        r = simulation.run(SC, items, extras=False)
+        self.assertEqual(r['fi_age'], r['rule_age'])
+        self.assertEqual(r['success_pct'], r['rule_success_pct'])
 
     def test_saver_reaches_fi_and_sankey_balances(self):
         items = [inc(), inc(id=2, kind='expense', name='Rent', amount=2500, end_mode='life', growth_pct=2.5),

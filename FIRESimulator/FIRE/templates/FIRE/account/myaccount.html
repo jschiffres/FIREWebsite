@@ -136,7 +136,7 @@
                         {% csrf_token %}
                         <input type="hidden" name="action" value="disconnect">
                         <input type="hidden" name="connection_id" value="{{ connection.pk }}">
-                        <button type="submit" class="btn btn-action-empty" name="confirm" value="yes">Disconnect {{ connection.institution_name|default:"institution" }}</button>
+                        <button type="submit" class="btn btn-action-empty" name="confirm" value="yes">Disconnect {{ connection.display_name|default:"institution" }}</button>
                     </form>
                     {% endfor %}
                     {% endif %}

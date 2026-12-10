@@ -117,7 +117,7 @@ def _balance_sources(sc):
     accounts = ConnectedAccount.objects.filter(connection__owner_id=sc.owner_id).select_related('connection')
     return {
         'accounts': [{
-            'id': str(a.pk), 'name': a.name, 'institution': a.connection.institution_name,
+            'id': str(a.pk), 'name': a.name, 'institution': a.connection.display_name,
             'balance': a.balance, 'currency': a.currency, 'checked': a.checked_at,
             'stale': a.connection.stale,
         } for a in accounts.order_by('connection__institution_name', 'name', 'pk')],

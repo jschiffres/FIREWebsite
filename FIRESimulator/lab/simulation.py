@@ -510,7 +510,7 @@ def run(sc, items, extras=True, *, retirement_table=False, retire_age=None):
     seed = sc['seed']
     base = {
         'status': 'empty', 'net_worth_now': sum(a['amount'] for a in accounts), 'fi_age': None,
-        'coast_age': None, 'rule_age': None, 'success_pct': None, 'fi_number': None, 'unallocated_pct': 100, 'unallocated_now': 0,
+        'coast_age': None, 'rule_age': None, 'rule_success_pct': None, 'success_pct': None, 'fi_number': None, 'unallocated_pct': 100, 'unallocated_now': 0,
         'ages': [], 'notes': [],
     }
     if not items:
@@ -582,6 +582,9 @@ def run(sc, items, extras=True, *, retirement_table=False, retire_age=None):
 
     # First age the plan's net worth reaches the 4% rule number (a quicker, rougher test than the FI age).
     rule_age = next((int(a) for a, n, m in zip(ages, plan_nw, magic) if m > 0 and n >= m), None)
+    if rule_age is not None:
+        rule_success = success if rule_age == show_age else 1 - simulate(sc, items, rule_age, N_FINAL, seed)['ruin']
+        base['rule_success_pct'] = round(rule_success * 100)
 
     notes = []
     if fi is not None and not plan_funded:

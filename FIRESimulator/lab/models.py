@@ -58,14 +58,16 @@ class PlaidConnection(models.Model):
     owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='plaid_connections')
     institution_id = models.CharField(max_length=128)
     institution_name = models.CharField(max_length=128)
+    label = models.CharField(max_length=80, blank=True)
     encrypted_token = models.TextField(editable=False)
     environment = models.CharField(max_length=10)
     last_attempt_at = models.DateTimeField(null=True)
     last_success_at = models.DateTimeField(null=True)
     stale = models.BooleanField(default=True)
 
-    class Meta:
-        constraints = [models.UniqueConstraint(fields=['owner', 'institution_id'], name='lab_one_institution')]
+    @property
+    def display_name(self):
+        return self.label or self.institution_name
 
 
 class ConnectedAccount(models.Model):

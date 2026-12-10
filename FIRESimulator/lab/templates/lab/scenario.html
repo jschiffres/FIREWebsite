@@ -522,7 +522,7 @@
             <h6 class="mb-0"><i class="bi bi-graph-up card-title-ico" aria-hidden="true"></i>Your financial timeline</h6>
             <div class="form-check form-switch small"><input class="form-check-input" type="checkbox" id="real"><label class="form-check-label" for="real">Today's dollars</label></div>
           </div>
-          <p class="small mb-2" id="timelineOdds"></p>
+          <div class="small mb-2" id="timelineOdds"></div>
           <div class="chart-box"><canvas id="timeline"></canvas></div>
           <p class="small text-muted mb-0 mt-2">The line is your plan at average returns; the band is the 10th to 90th percentile of 1,000 Monte Carlo simulations. Bars show yearly savings (up) and withdrawals (down).</p>
         </div>
@@ -1457,8 +1457,15 @@
   }
   function renderTimeline(){
     const {data, opts} = buildTimeline(S.results, {line:'Net worth (plan)'});
-    const odds = $('#timelineOdds'), pct = S.results.success_pct;
-    odds.innerHTML = pct == null ? '' : `<strong>${pct}% chance</strong> your plan holds until age ${S.scenario.plan_to_age}, tested against 1,000 Monte Carlo simulations.`;
+    const {fi_age, rule_age, success_pct, rule_success_pct} = S.results;
+    const horizon = S.scenario.plan_to_age;
+    const oddsLine = (label, age, pct) => age == null || pct == null
+      ? `<p class="mb-1 text-muted">${label} is not reached by age ${horizon}.</p>`
+      : `<p class="mb-1">If you retire at <strong>age ${age}</strong> (your ${label}), there is a <strong>${pct}% chance</strong> your plan holds until age ${horizon}.</p>`;
+    const showNote = (fi_age != null && success_pct != null) || (rule_age != null && rule_success_pct != null);
+    $('#timelineOdds').innerHTML = S.results.status === 'empty' ? '' :
+      oddsLine('FI age', fi_age, success_pct) + oddsLine('4% rule age', rule_age, rule_success_pct) +
+      (showNote ? '<small class="text-muted"><em>Tested against 1,000 Monte Carlo simulations.</em></small>' : '');
     if (tl){ tl.data = data; tl.options = opts; tl.update(); }
     else tl = new Chart($('#timeline'), {data, options:opts, plugins:[fiMarker, crosshair]});
   }

@@ -12,7 +12,8 @@ from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 from cryptography.fernet import Fernet, InvalidToken
 from django.conf import settings
-from django.db import DatabaseError, IntegrityError, transaction
+from django.contrib.auth import get_user_model
+from django.db import DatabaseError, transaction
 from django.utils import timezone
 from django.views.decorators.debug import sensitive_variables
 
@@ -201,6 +202,43 @@ def _fetch(token, ids):
 
 
 @sensitive_variables()
+def _account_identifiers(token, ids):
+    rows = _post('/accounts/get', {'access_token': token, 'options': {'account_ids': sorted(ids)}}).get('accounts')
+    if not isinstance(rows, list):
+        raise ConnectionError('Could not verify the selected accounts. No connection was added.')
+    result = {}
+    for row in rows:
+        if isinstance(row, dict) and _text(row.get('account_id'), 128) and row['account_id'] in ids:
+            result[row['account_id']] = (row.get('persistent_account_id'), row.get('mask'))
+    if result.keys() != ids:
+        raise ConnectionError('Could not verify the selected accounts. No connection was added.')
+    return result
+
+
+@sensitive_variables()
+def _check_overlap(existing, token, ids):
+    selected = _account_identifiers(token, ids)
+    for conn in existing:
+        prior_ids = set(conn.accounts.values_list('plaid_account_id', flat=True))
+        if ids & prior_ids:
+            raise ConnectionError('An account is already linked. Start again and select only unlinked accounts.')
+        prior = _account_identifiers(_access_token(conn), prior_ids)
+        for stable, mask in selected.values():
+            for other_stable, other_mask in prior.values():
+                if _text(stable, 256) and _text(other_stable, 256):
+                    if stable != other_stable:
+                        continue
+                elif not (isinstance(mask, str) and re.fullmatch(r'[0-9]{2,5}', mask) and
+                          isinstance(other_mask, str) and re.fullmatch(r'[0-9]{2,5}', other_mask)):
+                    raise ConnectionError('Plaid did not provide enough information to distinguish these accounts. '
+                                          'Keep the existing connection and enter the other balance manually.')
+                elif not (mask.endswith(other_mask) or other_mask.endswith(mask)):
+                    continue
+                raise ConnectionError('A selected account appears to be already linked. '
+                                      'Start again and select only unlinked accounts.')
+
+
+@sensitive_variables()
 def exchange(user, public_token, institution_name, account_ids):
     _require_enabled(user)
     cipher = _cipher()
@@ -217,9 +255,13 @@ def exchange(user, public_token, institution_name, account_ids):
         item = _post('/item/get', {'access_token': token}).get('item')
         if not isinstance(item, dict) or not _text(item.get('institution_id'), 128):
             raise ConnectionError('Could not verify the linked institution.')
-        # Reserve by Plaid's authoritative institution ID, not the browser's display name.
-        # Concurrent duplicate Links fail the unique insert before the billable request.
         with transaction.atomic():
+            # Serialize even the first two simultaneous Links, when no connection row exists to lock.
+            get_user_model().objects.select_for_update().only('pk').get(pk=user.pk)
+            existing = list(PlaidConnection.objects.filter(owner=user, institution_id=item['institution_id'],
+                                                          environment=_environment()))
+            if existing:
+                _check_overlap(existing, token, ids)
             conn = PlaidConnection.objects.create(owner=user, institution_id=item['institution_id'],
                 institution_name=institution_name.strip(), encrypted_token=cipher.encrypt(token.encode()).decode(),
                 environment=_environment(), last_attempt_at=timezone.now())
@@ -235,8 +277,6 @@ def exchange(user, public_token, institution_name, account_ids):
         _post('/item/remove', {'access_token': token})
         if isinstance(exc, ConnectionError):
             raise
-        if isinstance(exc, IntegrityError):
-            raise ConnectionError('This institution is already linked or could not be saved.') from None
         raise ConnectionError('Could not save this connection.') from None
 
 
@@ -270,7 +310,7 @@ def refresh_all(user):
         try:
             _refresh_institution(connection, now)
         except ConnectionError as exc:
-            errors.append(f'{connection.institution_name}: {exc}')
+            errors.append(f'{connection.display_name}: {exc}')
     return len(institutions) - len(errors), errors
 
 
