@@ -19,18 +19,14 @@
 
 <form onsubmit="return false;">
     <div>
-        {% if error %}
-            <div class="alert alert-danger alert-dismissible fade show mb-0" role="alert">
-                <i class="bi bi-exclamation-circle-fill" aria-hidden="true"></i> {{ error }}
-                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-            </div>
+        {% if request.META.HTTP_HX_REQUEST %}
+        <div hx-swap-oob="beforeend:#notifications">
+            {% if error %}{% include 'FIRE/partials/notification.html' with body=error variant='error' only %}{% endif %}
+            {% for message in messages %}
+              {% include 'FIRE/partials/notification.html' with body=message variant=message.level_tag only %}
+            {% endfor %}
+        </div>
         {% endif %}
-        {% for message in messages %}
-            <div class="alert alert-success alert-dismissible fade show mb-0" role="status">
-                <i class="bi bi-check-circle-fill" aria-hidden="true"></i> {{ message }}
-                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-            </div>
-        {% endfor %}
     </div>
     <nav id="app-navbar" class="navbar sticky-top mt-0 mb-3 shadow-lg navbar-expand-lg" aria-label="Plan actions">
         <div class="container flex-wrap">

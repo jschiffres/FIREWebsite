@@ -1,12 +1,8 @@
 {% extends 'FIRE/base.html' %}
 {% block title %}michifi | Find your FI number{% endblock %}
 
+{% block page_notification %}{% if error %}{% include 'FIRE/partials/notification.html' with body=error variant='error' only %}{% endif %}{% endblock %}
 {% block content %}
-{% if error %}
-    <div class="alert alert-danger alert-dismissible fade show mb-0" role="alert">
-        <i class="bi bi-exclamation-circle-fill"></i> {{ error }} <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-    </div>
-{% endif %}
 <div class="container" style="max-width:720px">
     <h1 class="mt-4 fs-3 fw-bold">Find your FI number</h1>
     <p class="text-muted">Five quick answers give you your FI age, Coast FI age and funded %. Taxes are estimated for you. You can refine everything on the dashboard, or take it into the Lab for the full picture.</p>

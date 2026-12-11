@@ -2,6 +2,7 @@ from django.conf import settings
 from django.http import HttpResponsePermanentRedirect
 
 PRIVATE_PREFIXES = (
+    '/community/profile/',
     '/plan/', '/myplans/', '/account/', '/new/', '/compare/', '/downloadplan/', '/downloadpdf/',
     '/copyplan/', '/renameplan/', '/deleteplan/', '/billing/', '/admin/',     '/password-change/', '/lab/',
 )

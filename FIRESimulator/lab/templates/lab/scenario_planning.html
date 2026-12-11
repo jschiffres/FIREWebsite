@@ -1,0 +1,135 @@
+﻿{% extends 'FIRE/base.html' %}
+{% block title %}Scenario Planning | michifi{% endblock %}
+{% block content %}
+<style>
+  .scenario-card{border:1px solid #cfe0d8;border-left:.4rem solid #285C53;border-radius:.75rem;background:#fff;box-shadow:0 .35rem 1rem rgba(40,92,83,.12)}
+  .scenario-card .card-eyebrow{font-size:.75rem;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:#285C53}
+  .scenario-card.new-scenario{border-left-color:#4F378A;background:linear-gradient(135deg,#fff 0%,#f4f0fb 100%)}
+  .scenario-card.new-scenario .card-eyebrow{color:#4F378A}
+  .scenario-table td,.scenario-table th{vertical-align:middle}
+  .scenario-table-wrap{border:1px solid #cfe0d8;border-radius:.75rem;overflow:hidden;background:#fff;box-shadow:0 .35rem 1rem rgba(40,92,83,.12)}
+  .scenario-table{margin:0}
+  .scenario-table thead th{background:#285C53;color:#fff;border-color:#285C53;padding:.75rem}
+  .scenario-table tbody tr:hover>*{background:#eef5f2}
+</style>
+
+<nav id="app-navbar" class="navbar mt-0 sticky-top page-header" aria-label="Page header">
+  <div class="container">
+    <div class="d-flex align-items-center gap-3">
+      <span class="page-header-icon" aria-hidden="true"><i class="bi bi-signpost-split"></i></span>
+      <h1 class="m-0 fs-4 fw-bold" id="nav-header">Scenario Planning</h1>
+    </div>
+  </div>
+</nav>
+
+<section class="container py-4">
+  <p>Try a different version of your main plan. Changes stay in the scenario; connected balances you keep in sync can still refresh.</p>
+  {% if main %}
+  <div class="row g-3 mb-4">
+    <div class="col-lg-6">
+      <article class="scenario-card p-3 h-100">
+        <p class="card-eyebrow mb-1"><i class="bi bi-house-heart-fill" aria-hidden="true"></i> Main plan</p>
+        <h2 class="h5 fw-bold">{{ main.name }}</h2>
+        {% if main.variants.all %}<a class="small d-block mb-2" href="{% url 'lab_scenario' main.pk %}?whatifs=1#saved-whatifs">Previously saved what-ifs</a>{% endif %}
+        <a class="btn btn-sm btn-action-filled mb-2" href="{% url 'lab_scenario' main.pk %}"><i class="bi bi-play-fill" aria-hidden="true"></i> Open main plan</a>
+        <div class="form-check mt-2">
+          <input class="form-check-input" id="compare-main" type="checkbox" form="compareScenarios" name="plans" value="{{ main.pk }}">
+          <label class="form-check-label" for="compare-main">Include in comparison</label>
+        </div>
+      </article>
+    </div>
+    <div class="col-lg-6">
+      <form method="post" action="{% url 'lab_duplicate' main.pk %}" class="scenario-card new-scenario p-3 h-100">
+        {% csrf_token %}
+        <p class="card-eyebrow mb-1"><i class="bi bi-plus-circle-fill" aria-hidden="true"></i> New scenario</p>
+        <label class="form-label fw-bold" for="scenarioName">Copy of {{ main.name }}</label>
+        <div class="d-flex flex-wrap gap-2"><input class="form-control w-auto flex-grow-1" id="scenarioName" name="name" maxlength="60" placeholder="e.g. Downsize at 55" required>
+        <button class="btn btn-action-filled"><i class="bi bi-plus-circle" aria-hidden="true"></i> Create scenario</button></div>
+      </form>
+    </div>
+  </div>
+  <form id="compareScenarios" method="get" action="{% url 'lab_compare' %}"></form>
+  <h2 class="h5">Alternate scenarios</h2>
+  {% if scenarios %}
+  <div class="table-responsive scenario-table-wrap">
+    <table class="table table-hover table-striped scenario-table">
+      <caption class="visually-hidden">Your alternate scenarios</caption>
+      <thead><tr>
+        <th scope="col">Compare</th><th scope="col">Name</th><th scope="col">Date created</th>
+        <th scope="col">Age</th><th scope="col">Plan to</th><th scope="col">Items</th><th scope="col">Actions</th>
+      </tr></thead>
+      <tbody>
+        {% for plan in scenarios %}
+        <tr>
+          <td><input class="form-check-input" type="checkbox" form="compareScenarios" name="plans" value="{{ plan.pk }}" aria-label="Compare {{ plan.name }}"></td>
+          <th scope="row">{{ plan.name }}
+            {% if plan.variants.all %}<a class="d-block small fw-normal" href="{% url 'lab_scenario' plan.pk %}?whatifs=1#saved-whatifs">Previously saved what-ifs</a>{% endif %}
+          </th>
+          <td>{{ plan.created|date:"M j, Y" }}</td><td>{{ plan.age }}</td><td>{{ plan.plan_to_age }}</td><td>{{ plan.item_count }}</td>
+          <td><div class="d-flex gap-1">
+            <a class="btn btn-sm btn-edit-savings" href="{% url 'lab_scenario' plan.pk %}" title="Run scenario" aria-label="Run {{ plan.name }}"><i class="bi bi-play-fill" aria-hidden="true"></i></a>
+            <button type="button" class="btn btn-sm btn-action-empty" data-bs-toggle="modal" data-bs-target="#renameScenario" data-url="{% url 'lab_rename' plan.pk %}" data-name="{{ plan.name }}" title="Edit scenario name" aria-label="Edit name of {{ plan.name }}"><i class="bi bi-pencil-square" aria-hidden="true"></i></button>
+            <button type="button" class="btn btn-sm btn-outline-danger" data-bs-toggle="modal" data-bs-target="#deleteScenario" data-url="{% url 'lab_remove' plan.pk %}" data-name="{{ plan.name }}" title="Delete scenario" aria-label="Delete {{ plan.name }}"><i class="bi bi-trash" aria-hidden="true"></i></button>
+          </div></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <button id="compareBtn" class="btn btn-action-filled mt-3" form="compareScenarios" disabled><i class="bi bi-bar-chart" aria-hidden="true"></i> Compare 2 or 3 selected plans</button>
+  <span class="small text-muted ms-2" id="compareHint">Select at least 2 plans (main plan included).</span>
+
+  <div class="modal fade" id="renameScenario" tabindex="-1" aria-labelledby="renameTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <form class="modal-content back-modal" method="post">{% csrf_token %}
+        <div class="modal-header">
+          <h5 class="modal-title" id="renameTitle"><i class="bi bi-pencil-square" aria-hidden="true"></i> Edit scenario name</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body"><label class="form-label" for="editScenarioName">Name</label><input class="form-control" id="editScenarioName" name="name" maxlength="60" required></div>
+        <div class="modal-footer" style="background: #FCFBF9;"><button class="btn btn-action-filled">Save</button></div>
+      </form>
+    </div>
+  </div>
+  <div class="modal fade" id="deleteScenario" data-bs-backdrop="delete" tabindex="-1" aria-labelledby="deleteTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content back-modal">
+        <div class="modal-header">
+          <h5 class="modal-title" id="deleteTitle"><i class="bi-exclamation-circle-fill"></i> <span id="deleteScenarioName"></span></h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body">Are you sure you want to <b style="color:red">DELETE</b> this scenario? Your main plan will be kept.</div>
+        <div class="modal-footer" style="background: #FCFBF9;">
+          <form method="post" id="deleteScenarioForm">{% csrf_token %}<button class="btn btn-danger"><i class="bi bi-x-circle-fill"> </i>Delete</button></form>
+        </div>
+      </div>
+    </div>
+  </div>
+  <script>
+    const compareBoxes = document.querySelectorAll('input[name=plans][form=compareScenarios]');
+    const syncCompare = () => {
+      const n = [...compareBoxes].filter(b => b.checked).length;
+      document.getElementById('compareBtn').disabled = n < 2 || n > 3;
+      document.getElementById('compareHint').textContent = n > 3 ? 'Choose at most 3 plans.' : 'Select at least 2 plans (main plan included).';
+    };
+    compareBoxes.forEach(b => b.addEventListener('change', syncCompare));
+    syncCompare();
+    ['renameScenario', 'deleteScenario'].forEach(id => document.body.appendChild(document.getElementById(id)));
+    document.getElementById('renameScenario').addEventListener('show.bs.modal', event => {
+      const form = event.currentTarget.querySelector('form');
+      form.action = event.relatedTarget.dataset.url;
+      form.elements.namedItem('name').value = event.relatedTarget.dataset.name;
+    });
+    document.getElementById('deleteScenario').addEventListener('show.bs.modal', event => {
+      document.getElementById('deleteScenarioForm').action = event.relatedTarget.dataset.url;
+      document.getElementById('deleteScenarioName').textContent = event.relatedTarget.dataset.name;
+    });
+  </script>
+  {% else %}
+  <p>No alternate scenarios yet. Create one above to compare it with your main plan.</p>
+  {% endif %}
+  {% else %}
+  <p>Create your main plan before making a scenario.</p><a class="btn btn-action-filled" href="{% url 'lab_home' %}">Start main plan</a>
+  {% endif %}
+</section>
+{% endblock %}

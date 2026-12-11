@@ -1,28 +1,47 @@
 {% extends 'FIRE/base.html' %}
+{% load static %}
 {% block title %}michifi | My Account{% endblock %}
+{% block head_extra %}
+<link rel="stylesheet" href="{% static 'FIRE/account-settings.css' %}">
+<script defer src="{% static 'FIRE/account-settings.js' %}"></script>
+{% endblock %}
 {% block content %}
-<div class="account-page col-11 col-lg-9 col-xl-8 mx-auto my-4 mb-5">
-    <header class="account-hero mb-4">
-        <p class="small fw-semibold text-uppercase mb-1">michifi</p>
-        <h1 class="fw-bold mb-2">My account</h1>
-        <p class="mb-0">Manage your profile, membership and saved life plans.</p>
-        {% if connected_pilot %}<a class="btn btn-light btn-sm mt-2" href="{% url 'connected_accounts' %}">Manage connected accounts</a>{% endif %}
-    </header>
-
-    <div class="row g-4">
-        <div class="col-md-6">
-            <section class="card account-panel h-100" aria-labelledby="details-heading">
+<div class="settings-workspace container-xxl my-4 mb-5" data-error-panel="{{ error_panel }}">
+    <aside class="settings-rail">
+        <p class="settings-eyebrow">Account workspace</p>
+        <h1 class="h3 fw-bold">My account</h1>
+        <nav class="mt-3" aria-label="Account settings">
+            <a href="#info"><i class="bi bi-person-circle" aria-hidden="true"></i> Your info</a>
+            <a href="#community"><i class="bi bi-chat-square-text" aria-hidden="true"></i> Community profile</a>
+            <a href="#privacy"><i class="bi bi-shield-lock" aria-hidden="true"></i> Privacy settings</a>
+            <a href="#membership"><i class="bi bi-wallet2" aria-hidden="true"></i> Your membership</a>
+            <a class="text-danger" href="#delete"><i class="bi bi-trash3" aria-hidden="true"></i> Delete account</a>
+        </nav>
+        <p class="settings-eyebrow border-top pt-3 mt-3">Life plan</p>
+        <nav aria-label="Plan shortcuts">
+            {% if lab_enabled %}
+            <a href="{% url 'lab_home' %}"><i class="bi bi-house" aria-hidden="true"></i> My plan</a>
+            <a href="{% if profile.is_premium %}{% url 'lab_mine' %}{% else %}#premium{% endif %}"><i class="bi bi-signpost-split" aria-hidden="true"></i> Scenario planning{% if not profile.is_premium %} <span class="badge text-bg-warning">Premium</span>{% endif %}</a>
+            <a href="{% if profile.is_premium %}{% url 'lab_coast' %}{% else %}#premium{% endif %}"><i class="bi bi-compass" aria-hidden="true"></i> Coast FI{% if not profile.is_premium %} <span class="badge text-bg-warning">Premium</span>{% endif %}</a>
+            {% else %}
+            <a href="{% url 'legacy_plans' %}"><i class="bi bi-house" aria-hidden="true"></i> My plan</a>
+            {% endif %}
+        </nav>
+    </aside>
+    <div class="settings-cards">
+            <section id="info" tabindex="-1" class="card account-panel" aria-labelledby="details-heading">
                 <div class="card-body">
-                    <h2 class="fs-5 mb-3" id="details-heading"><i class="bi bi-person-circle me-1" aria-hidden="true"></i> Your details</h2>
+                    <h2 class="fs-5 mb-2" id="details-heading"><i class="bi bi-person-circle me-1" aria-hidden="true"></i> Your info</h2>
+                    <p class="text-muted">These details are for your account only. They are never used as your community display name.</p>
                     <form method="POST" novalidate>
                         {% csrf_token %}
                         <input type="hidden" name="action" value="profile">
                         <div class="form-floating mb-3">
-                            <input type="text" class="form-control" id="id_first_name" name="first_name" value="{{ user.first_name }}" placeholder="First name" maxlength="150" autocomplete="given-name">
+                            <input type="text" class="form-control" id="id_first_name" name="first_name" value="{% if errors.email %}{{ request.POST.first_name }}{% else %}{{ user.first_name }}{% endif %}" placeholder="First name" maxlength="150" autocomplete="given-name">
                             <label for="id_first_name">First name (optional)</label>
                         </div>
                         <div class="form-floating mb-1">
-                            <input type="email" class="form-control{% if errors.email %} is-invalid{% endif %}" id="id_email" name="email" value="{{ user.email }}" placeholder="Email" autocomplete="email" required{% if errors.email %} aria-invalid="true" aria-describedby="email-error"{% endif %}>
+                            <input type="email" class="form-control{% if errors.email %} is-invalid{% endif %}" id="id_email" name="email" value="{% if errors.email %}{{ request.POST.email }}{% else %}{{ user.email }}{% endif %}" placeholder="Email" autocomplete="email" required{% if errors.email %} aria-invalid="true" aria-describedby="email-error"{% endif %}>
                             <label for="id_email">Email</label>
                         </div>
                         {% if errors.email %}<div class="form-text text-danger mb-2" id="email-error" role="alert">{{ errors.email }}</div>{% endif %}
@@ -33,12 +52,26 @@
                         <p class="text-muted small mt-2 mb-3">Member since {{ user.date_joined|date:"F j, Y" }}</p>
                         <button type="submit" class="btn btn-action-filled">Save details</button>
                     </form>
+                    <hr>
+                    {% if user.has_usable_password %}<a class="btn btn-action-empty" href="{% url 'password_change' %}"><i class="bi bi-key" aria-hidden="true"></i> Change password</a>{% else %}<a class="btn btn-action-empty" href="{% url 'password_reset' %}"><i class="bi bi-key" aria-hidden="true"></i> Set a password</a>{% endif %}
                 </div>
             </section>
-        </div>
 
-        <div class="col-md-6">
-            <section class="card account-panel h-100" aria-labelledby="plan-heading">
+            <section id="community" tabindex="-1" class="card account-panel" aria-labelledby="community-heading">
+                <div class="card-body">
+                    <h2 class="fs-5" id="community-heading"><i class="bi bi-chat-square-text" aria-hidden="true"></i> Community profile</h2>
+                    {% include 'FIRE/community/profile_form.html' %}
+                </div>
+            </section>
+
+            <section id="privacy" tabindex="-1" class="card account-panel" aria-labelledby="privacy-heading">
+                <div class="card-body">
+                    <h2 class="fs-5" id="privacy-heading"><i class="bi bi-shield-lock" aria-hidden="true"></i> Privacy settings</h2>
+                    {% include 'FIRE/community/privacy_form.html' %}
+                </div>
+            </section>
+
+            <section id="membership" tabindex="-1" class="card account-panel" aria-labelledby="plan-heading">
                 <div class="card-body">
                     <h2 class="fs-5 mb-3" id="plan-heading"><i class="bi bi-wallet2 me-1" aria-hidden="true"></i> Your membership</h2>
                     <p class="mb-1">
@@ -55,8 +88,6 @@
                     <div class="progress mb-3" role="progressbar" aria-label="Saved life plans used" aria-valuenow="{{ plan_count }}" aria-valuemin="0" aria-valuemax="{{ plan_limit }}">
                         <div class="progress-bar" style="width: {% widthratio plan_count plan_limit 100 %}%"></div>
                     </div>
-                    {% if user.has_usable_password %}<a class="btn btn-action-empty me-2 mb-2" href="{% url 'password_change' %}"><i class="bi bi-key" aria-hidden="true"></i> Change password</a>{% else %}<a class="btn btn-action-empty me-2 mb-2" href="{% url 'password_reset' %}"><i class="bi bi-key" aria-hidden="true"></i> Set a password</a>{% endif %}
-                    <a class="btn btn-action-empty mb-2" href="{% url 'userplans' %}"><i class="bi bi-list-ul" aria-hidden="true"></i> My Life Plans</a>
                     {% if stripe_enabled and has_customer %}
                     <form method="POST" action="{% url 'billing_portal' %}">
                         {% csrf_token %}
@@ -65,22 +96,31 @@
                     </form>
                     {% endif %}
                 </div>
-            </section>
-        </div>
-
-        <div class="col-12">
-            <section class="card account-panel account-premium" aria-labelledby="premium-heading" id="premium">
-                <div class="card-body">
-                    <h2 class="fs-5" id="premium-heading"><i class="bi bi-star-fill text-warning" aria-hidden="true"></i> michifi Premium</h2>
-                    <ul class="account-features list-unstyled my-3">
-                        {% for name, description in premium_features %}
-                        <li>
-                            <i class="bi {% if profile.is_premium %}bi-check-circle-fill text-success{% else %}bi-lock-fill text-muted{% endif %}" aria-hidden="true"></i>
-                            <span><strong class="d-block">{{ name }}</strong><span class="text-muted small">{{ description }}</span></span>
-                        </li>
-                        {% endfor %}
-                    </ul>
-                    <p class="fw-semibold mb-3">{{ plan_pricing.premium.month }}/month or {{ plan_pricing.premium.year }}/year. <span class="text-success small">{{ plan_pricing.annual_note }}</span></p>
+            <div class="card-body pt-0">
+                <div class="table-responsive">
+                    <table class="table align-middle plan-table mb-0">
+                        <thead>
+                            <tr>
+                                <th scope="col" class="w-25"><span class="visually-hidden">Feature</span></th>
+                                <th scope="col" class="text-center plan-head{% if not profile.is_premium %} is-current{% endif %}"><i class="bi bi-person" aria-hidden="true"></i> michifi Free<span class="d-block fw-normal small text-muted">Free</span>{% if not profile.is_premium %}<span class="badge text-bg-success"><i class="bi bi-check-circle-fill" aria-hidden="true"></i> Your current plan</span>{% endif %}</th>
+                                <th scope="col" class="text-center plan-head{% if profile.is_premium and not profile.is_connected %} is-current{% endif %}"><i class="bi bi-star-fill text-warning" aria-hidden="true"></i> michifi Premium<span class="d-block fw-normal small text-muted">{{ plan_pricing.premium.month }}/month or {{ plan_pricing.premium.year }}/year</span>{% if profile.is_premium and not profile.is_connected %}<span class="badge text-bg-success"><i class="bi bi-check-circle-fill" aria-hidden="true"></i> Your current plan</span>{% endif %}</th>
+                                <th scope="col" class="text-center plan-head{% if profile.is_connected %} is-current{% endif %}"><i class="bi bi-link-45deg" aria-hidden="true"></i> michifi Connected<span class="d-block fw-normal small text-muted">{{ plan_pricing.connected.month }}/month or {{ plan_pricing.connected.year }}/year</span>{% if profile.is_connected %}<span class="badge text-bg-success"><i class="bi bi-check-circle-fill" aria-hidden="true"></i> Your current plan</span>{% endif %}</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr><th scope="row" class="fw-normal">Main life plan with Monte Carlo odds</th><td class="text-center"><i class="bi bi-check-circle-fill text-success" role="img" aria-label="Included"></i></td><td class="text-center"><i class="bi bi-check-circle-fill text-success" role="img" aria-label="Included"></i></td><td class="text-center"><i class="bi bi-check-circle-fill text-success" role="img" aria-label="Included"></i></td></tr>
+                            {% for name, description in premium_features %}
+                            <tr><th scope="row" class="fw-normal" title="{{ description }}">{{ name }}</th><td class="text-center"><i class="bi bi-dash-lg text-muted" role="img" aria-label="Not included"></i></td><td class="text-center"><i class="bi bi-check-circle-fill text-success" role="img" aria-label="Included"></i></td><td class="text-center"><i class="bi bi-check-circle-fill text-success" role="img" aria-label="Included"></i></td></tr>
+                            {% endfor %}
+                            <tr><th scope="row" class="fw-normal">Linked financial accounts</th><td class="text-center"><i class="bi bi-dash-lg text-muted" role="img" aria-label="Not included"></i></td><td class="text-center"><i class="bi bi-dash-lg text-muted" role="img" aria-label="Not included"></i></td><td class="text-center"><i class="bi bi-check-circle-fill text-success" role="img" aria-label="Included"></i></td></tr>
+                            <tr><th scope="row" class="fw-normal">Automatic balance updates</th><td class="text-center"><i class="bi bi-dash-lg text-muted" role="img" aria-label="Not included"></i></td><td class="text-center"><i class="bi bi-dash-lg text-muted" role="img" aria-label="Not included"></i></td><td class="text-center"><i class="bi bi-check-circle-fill text-success" role="img" aria-label="Included"></i></td></tr>
+                        </tbody>
+                    </table>
+                </div>
+                <p class="small text-success mt-2 mb-3">{{ plan_pricing.annual_note }}</p>
+                <div class="row g-3">
+                    <div class="col-lg-6" id="premium" tabindex="-1">
+                        <h3 class="fs-6">Premium</h3>
                     {% if profile.is_premium %}
                     <p class="fw-semibold">Included in your membership.</p>
                     {% if not stripe_enabled and not profile.stripe_subscription_id %}
@@ -107,16 +147,10 @@
                     {% else %}
                     <p class="mb-0 text-muted">Premium upgrades are coming soon.</p>
                     {% endif %}
-                </div>
-            </section>
-        </div>
-
-        <div class="col-12">
-            <section class="card account-panel" id="connected" aria-labelledby="connected-heading">
-                <div class="card-body">
-                    <h2 class="fs-5" id="connected-heading">michifi Connected</h2>
-                    <p>All Premium features, plus the option to link supported financial accounts and update balances in your life plans.</p>
-                    <p class="fw-semibold mb-3">{{ plan_pricing.connected.month }}/month or {{ plan_pricing.connected.year }}/year. <span class="text-success small">{{ plan_pricing.annual_note }}</span></p>
+                    </div>
+                    <div class="col-lg-6" id="connected" tabindex="-1">
+                        <h3 class="fs-6">Connected</h3>
+                        {% if connected_pilot %}<a class="btn btn-action-empty mb-2" href="{% url 'connected_accounts' %}">Manage connected accounts</a>{% endif %}
                     {% if profile.is_connected %}
                     <p class="fw-semibold">Your current membership.</p>
                     {% elif connected_billing_intervals %}
@@ -128,6 +162,8 @@
                     </form>
                     <p class="small text-muted mt-2">Review the price in Stripe before confirming.{% if profile.is_premium %} Change your existing subscription in the billing portal.{% endif %}</p>
                     {% else %}<p class="text-muted">Connected upgrades are not available right now.</p>{% endif %}
+                    </div>
+                </div>
                     {% if revocable_connections %}
                     <h3 class="fs-6">Disconnect an institution</h3>
                     <p>Your institutions can no longer refresh. Disconnect to revoke access; amounts already saved in plans are kept.</p>
@@ -140,19 +176,16 @@
                     </form>
                     {% endfor %}
                     {% endif %}
-                </div>
+            </div>
             </section>
-        </div>
-
-        <div class="col-12">
-            <section class="card account-panel account-danger" aria-labelledby="delete-heading">
+            <section class="card account-panel account-danger" tabindex="-1" id="delete" aria-labelledby="delete-heading">
                 <div class="card-body">
                     <h2 class="fs-5 text-danger" id="delete-heading">Delete account</h2>
                     <p class="text-muted">Permanently deletes your account and all saved plans. This cannot be undone.</p>
                     <form method="POST" class="row g-2 align-items-start" onsubmit="return confirm('Permanently delete your account and all plans?');">
                         {% csrf_token %}
                         <input type="hidden" name="action" value="delete">
-                        <div class="col-sm-6 col-md-4">
+                        <div class="col-sm-7">
                             <div class="form-floating">
                                 {% if user.has_usable_password %}
                                 <input type="password" class="form-control{% if errors.delete %} is-invalid{% endif %}" id="id_delete_password" name="password" placeholder="Password" autocomplete="current-password" required>
@@ -168,7 +201,6 @@
                     </form>
                 </div>
             </section>
-        </div>
     </div>
 </div>
 {% endblock %}

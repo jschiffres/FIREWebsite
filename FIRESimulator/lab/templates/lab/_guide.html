@@ -12,6 +12,7 @@
 </style>
 <div id="guideBubble" role="status" aria-live="polite">
   <strong id="guideTitle"></strong><span id="guideText"></span>
+  <span id="guideError" class="text-danger" role="alert"></span>
   <div id="guideActions"><button type="button" class="primary" id="guideKeep">Got it</button><button type="button" id="guideClear">Remove examples</button><button type="button" class="primary" id="guideDone">Got it</button></div>
   <button type="button" class="btn-close" id="guideClose" aria-label="Dismiss tip"></button>
 </div>
@@ -21,6 +22,7 @@
   const kinds = ['income', 'expense', 'account'], names = {income: 'income', expense: 'expense', account: 'account'};
   const saved = new Set();
   const SAMPLE = {{ sample|yesno:"true,false" }}, SAMPLE_URL = "{% url 'lab_sample' sc.pk %}", CSRF = "{{ csrf_token }}";
+  let usingExamples = SAMPLE;
   let prefsOn = false, prefs = ['alloc', 'tax'], active = true, timer = null, sampleNote = SAMPLE, shown = null;
   const dismissed = new Set();
   function endSample(action){
@@ -48,11 +50,11 @@
         title: p === 'alloc' ? 'Review your savings preferences' : 'Review your tax preferences',
         text: p === 'alloc' ? 'Choose which accounts your savings go to first.' : 'Set your filing status and state so taxes are estimated for you.'};
     }
-    if (prefsOn && !prefs.length && (SAMPLE || kinds.every(k => saved.has(k)))){
+    if (prefsOn && !prefs.length && (usingExamples || kinds.every(k => saved.has(k)))){
       return {target: $('#toolsSection'), side: 'right', fallback: 'above', done: true, title: 'Plan tools',
         text: 'Settings sets your current age and planning age. Take the tour walks through the dashboard. Tips lists things to remember, like Social Security and health care. FAQ / Logic explains how projections are calculated.'};
     }
-    if (SAMPLE) return null;
+    if (usingExamples) return null;
     const next = kinds.find(k => !saved.has(k));
     if (!next) return null;
     return {target: $('[data-add="' + next + '"]'), side: 'right',
@@ -84,12 +86,27 @@
     active = false; bubble.style.display = 'none'; clearInterval(timer);
     removeEventListener('scroll', tick, true); removeEventListener('resize', tick);
     markDone();
-    if (SAMPLE) endSample('keep');
+    if (sampleNote) endSample('keep');
     if (fromTour !== true) document.dispatchEvent(new CustomEvent('lab-onboarding-done'));
   }
   $('#guideDone').onclick = stop;
   $('#guideKeep').onclick = () => { sampleNote = false; prefsOn = true; endSample('keep'); markDone(); tick(); };
-  $('#guideClear').onclick = async () => { await endSample('clear'); markDone(); location.reload(); };
+  $('#guideClear').onclick = async () => {
+    const clear = $('#guideClear'), keep = $('#guideKeep');
+    clear.disabled = keep.disabled = true;
+    $('#guideError').textContent = '';
+    try {
+      const response = await endSample('clear');
+      if (!response.ok) throw new Error('Sample removal failed');
+      const state = await response.json();
+      usingExamples = sampleNote = prefsOn = false;
+      prefs = ['alloc', 'tax']; saved.clear(); dismissed.clear();
+      document.dispatchEvent(new CustomEvent('lab-examples-cleared', {detail: state}));
+      tick();
+    } catch (error) {
+      $('#guideError').textContent = 'Could not remove the examples. Please try again.';
+    } finally { clear.disabled = keep.disabled = false; }
+  };
   document.addEventListener('lab-item-saved', e => {
     saved.add(e.detail.kind);
     if (e.detail.kind === 'account') prefsOn = true;

@@ -7,6 +7,8 @@ urlpatterns = [
     path('<uuid:pk>/', views.scenario, name='lab_scenario'),
     path('connected/', include('lab.connected_urls')),
     path('mine/', views.mine, name='lab_mine'),
+    path('coast/', views.coast, name='lab_coast'),
+    path('achievements/', views.achievement_page, name='lab_achievements'),
     path('compare/', views.compare, name='lab_compare'),
     path('<uuid:pk>/scenarios/', views.variant_save, name='lab_variant_add'),
     path('<uuid:pk>/scenarios/<int:vid>/', views.variant_save, name='lab_variant_edit'),

@@ -166,6 +166,15 @@
   {% if readonly %}
   <div class="alert alert-info py-2 small d-flex flex-wrap align-items-center justify-content-between gap-2" role="status"><span><i class="bi bi-eye" aria-hidden="true"></i> <strong>Shared plan</strong> &middot; You are viewing {{ sc.name }} in read-only mode. Changes are disabled.</span><a class="btn btn-sm btn-action-filled" href="{% url 'lab_home' %}">Make my own plan</a></div>
   {% elif not user.is_authenticated %}
+  <dialog id="guestLeave" class="border-0 rounded-3 shadow p-4" style="max-width:min(28rem, 94vw)" aria-labelledby="guestLeaveTitle" aria-describedby="guestLeaveHelp">
+    <h2 class="h5" id="guestLeaveTitle">Leave your dashboard?</h2>
+    <p id="guestLeaveHelp">Your saved changes will stay in this browser. Sign up to keep this plan on your account and open it on other devices.</p>
+    <div class="d-flex flex-wrap gap-2">
+      <form method="dialog"><button class="btn btn-action-empty" autofocus>Stay here</button></form>
+      <a class="btn btn-action-filled" href="{% url 'signupuser' %}">Sign up and keep my plan</a>
+      <a class="btn btn-link" id="guestLeaveContinue">Leave anyway</a>
+    </div>
+  </dialog>
   <div class="alert alert-info py-2 small">This life plan is only saved in this browser link. <a href="{% url 'signupuser' %}">Sign up free</a> or <a href="{% url 'loginuser' %}">log in</a> to keep it on your account (free accounts keep {{ free_plan_limit }} life plan{{ free_plan_limit|pluralize }}).</div>
   <style>
     #signupPromptModal .modal-content{border:0;border-radius:16px;overflow:hidden;box-shadow:0 18px 48px rgba(13,61,48,.35)}
@@ -206,14 +215,32 @@
   </div>
   <script>
   (function(){
+    const leave = document.getElementById('guestLeave');
+    const proceed = document.getElementById('guestLeaveContinue');
+    document.addEventListener('click', event => {
+      const link = event.target.closest('a[href]');
+      if (!link || leave.contains(link) || event.defaultPrevented || event.button !== 0 ||
+          event.metaKey || event.ctrlKey || event.shiftKey || event.altKey ||
+          (link.target && link.target !== '_self') || link.hasAttribute('download')) return;
+      const url = new URL(link.href, location.href);
+      if (!['http:', 'https:'].includes(url.protocol)) return;
+      if (url.origin === location.origin && (
+          (url.pathname === location.pathname && url.search === location.search) ||
+          ['{% url "signupuser" %}', '{% url "loginuser" %}'].includes(url.pathname))) return;
+      event.preventDefault();
+      proceed.href = url.href;
+      leave.showModal();
+    });
+    proceed.addEventListener('click', () => leave.close());
     let done = false;
     function show(){
       if (done) return;
-      try { if (sessionStorage.getItem('signupPromptSeen')) return; } catch(e) {}
+      const seen = 'signupPromptSeen:{{ sc.pk }}';
+      try { if (sessionStorage.getItem(seen)) return; } catch(e) {}
       const el = document.getElementById('signupPromptModal');
-      if (!el || !window.bootstrap || document.querySelector('.modal.show')) return;
+      if (!el || leave.open || !window.bootstrap || document.querySelector('.modal.show')) return;
       done = true;
-      try { sessionStorage.setItem('signupPromptSeen', '1'); } catch(e) {}
+      try { sessionStorage.setItem(seen, '1'); } catch(e) {}
       bootstrap.Modal.getOrCreateInstance(el).show();
     }
     document.addEventListener('lab-onboarding-done', function(){ setTimeout(show, 600); });
@@ -287,7 +314,7 @@
         <h6>Withdrawal preferences and RMDs</h6>
         <p>Open Withdrawal preferences under Plan settings to choose which accounts fund spending before and after FI, and whether required minimum distributions are taken. Tax-deferred-first can lower later RMDs, while the standard order lets pre-tax accounts grow longer.</p>
         <h6>Test your assumptions</h6>
-        <p>Premium accounts can save scenarios on the Scenario Planning tab. Each one can change your retirement age, income, spending and account returns, or add one-time events, then run to show the chance your money lasts.</p>
+        <p>Open Life Plan &rarr; Scenario Planning to try different income, spending or account assumptions in a copy of your main plan.</p>
       </div>
       <div class="modal-footer"><button type="button" class="btn btn-action-empty" data-bs-dismiss="modal">Close</button></div>
     </div></div>
@@ -509,7 +536,6 @@
           <button class="nav-link active" id="overview-tab" data-bs-toggle="pill" data-bs-target="#overview-panel" type="button" role="tab" aria-controls="overview-panel" aria-selected="true">Overview</button>
           <button class="nav-link" id="cashflow-tab" data-bs-toggle="pill" data-bs-target="#cashflow-panel" type="button" role="tab" aria-controls="cashflow-panel" aria-selected="false">Cash Flow</button>
           <button class="nav-link" id="tax-tab" data-bs-toggle="pill" data-bs-target="#tax-panel" type="button" role="tab" aria-controls="tax-panel" aria-selected="false">Tax Analysis{% if not premium %} <span aria-hidden="true">&#128274;</span>{% endif %}</button>
-          <button class="nav-link" id="scenario-tab" data-bs-toggle="pill" data-bs-target="#scenario-panel" type="button" role="tab" aria-controls="scenario-panel" aria-selected="false">Scenario Planning{% if not premium %} <span aria-hidden="true">&#128274;</span>{% endif %}</button>
           {% for kind, label in detail_tabs %}
           <button class="nav-link" id="{{ kind }}-tab" data-bs-toggle="pill" data-bs-target="#{{ kind }}-panel" type="button" role="tab" aria-controls="{{ kind }}-panel" aria-selected="false">{{ label }}{% if not premium and kind == 'account' %} <span aria-hidden="true">&#128274;</span>{% endif %}</button>
           {% endfor %}
@@ -555,7 +581,8 @@
           <p id="taxNote" class="small text-muted mb-0 mt-3">Yearly amounts in nominal dollars. Percentages are shares of taxable income before deferrals. Tax-deferred contributions are pre-tax savings into accounts such as a 401(k); tax-deferred expenses are items you flagged as deductible.</p>
         </div>{% endif %}
         </div>
-        <div class="tab-pane" id="scenario-panel" role="tabpanel" aria-labelledby="scenario-tab" tabindex="0">
+        {% if legacy_whatifs %}
+        <div id="saved-whatifs" aria-label="Previously saved what-if scenarios">
         {% if readonly %}
         <div class="card card-body mb-3"><h6 class="mb-1"><i class="bi bi-sliders card-title-ico" aria-hidden="true"></i>Scenarios</h6><p class="small text-muted mb-0">Scenarios are private to the plan's owner.</p></div>
         {% elif not premium %}
@@ -563,10 +590,9 @@
         {% else %}
         <div class="card card-body mb-3" id="scList">
           <div class="d-flex justify-content-between align-items-center gap-2 flex-wrap mb-1">
-            <h6 class="mb-0"><i class="bi bi-sliders card-title-ico" aria-hidden="true"></i>Scenarios</h6>
-            <button type="button" class="btn btn-action-filled" id="scNew"><i class="bi bi-plus-lg" aria-hidden="true"></i> New scenario</button>
+            <h6 class="mb-0"><i class="bi bi-sliders card-title-ico" aria-hidden="true"></i>Previously saved what-ifs</h6>
           </div>
-          <p class="small text-muted">Save a different retirement age, different income, spending or returns, or one-time events, then run it to compare with your plan. Nothing changes in your plan itself.</p>
+          <p class="small text-muted">These older what-ifs still follow the plan they were saved with. Create independent copies under <a href="{% url 'lab_mine' %}">Scenario Planning</a>.</p>
           <div id="scRows"></div>
         </div>
         <form class="card card-body mb-3" id="scForm" hidden novalidate aria-labelledby="scFormTitle">
@@ -597,6 +623,7 @@
         </div>
         {% endif %}
         </div>
+        {% endif %}
         {% for kind, label in detail_tabs %}
         <div class="tab-pane" id="{{ kind }}-panel" role="tabpanel" aria-labelledby="{{ kind }}-tab" tabindex="0">
           <div class="card card-body mb-3">
@@ -693,7 +720,11 @@
     if (showSave){ pending++; clearTimeout(savedTimer); saveBadge('Saving\u2026', true); }
     try {
       const r = await fetch(url, {method:'POST', headers:{'Content-Type':'application/json','X-CSRFToken':csrf}, body:JSON.stringify(body||{})});
-      return {ok:r.ok, data:await r.json()};
+      const data = await r.json();
+      if (r.ok) for (const detail of data.achievements || []) {
+        document.dispatchEvent(new CustomEvent('plan-achievement', {detail}));
+      }
+      return {ok:r.ok, data};
     } finally {
       if (showSave && --pending === 0){
         saveBadge('\u2713 Saved', false);
@@ -719,7 +750,7 @@
         note.textContent = 'No '+k+' items yet.'; el.appendChild(note);
       }
     }
-    S.items.forEach(i=>{
+    [...S.items].sort((a,b) => a.name.localeCompare(b.name, undefined, {sensitivity:'base', numeric:true})).forEach(i=>{
       const k = i.kind;
       const d = document.createElement('div'); d.className = 'lab-item '+k; d.tabIndex = 0;
       d.innerHTML = `<div class="d-flex align-items-center justify-content-between gap-1"><strong></strong>
@@ -1485,7 +1516,7 @@
 
     function renderVariants(){
       scEl.rows.replaceChildren();
-      if (!V.length){ scEl.rows.innerHTML = '<p class="small text-muted mb-0">No scenarios yet. Click New scenario to try a different retirement age or a change to your income, spending or returns.</p>'; return; }
+      if (!V.length){ scEl.rows.innerHTML = '<p class="small text-muted mb-0">No previously saved what-ifs.</p>'; return; }
       V.forEach(v => {
         const n = changeCount(v), row = document.createElement('div');
         row.className = 'd-flex align-items-center gap-2 flex-wrap border-top py-2';
@@ -1560,7 +1591,6 @@
     }
     function closeScForm(){ scEl.form.hidden = true; scEditing = null; }
 
-    $('#scNew').onclick = () => openScForm(null);
     $('#scCancel').onclick = closeScForm;
     $('#scAddInc').onclick = () => addOneTime({kind:'income'});
     $('#scAddExp').onclick = () => addOneTime({kind:'expense'});
@@ -1790,7 +1820,6 @@
     if (tab === 'overview'){ renderTimeline(); renderCashLines(); }
     else if (tab === 'cashflow'){ renderSankey(); renderCategories(); }
     else if (tab === 'tax'){ if (PREMIUM) renderTax(); }
-    else if (tab === 'scenario') return;
     else if (PREMIUM || tab !== 'account') renderBreakdown(tab);
   }
   $('#chartTabs').addEventListener('shown.bs.tab', renderChartTab);
@@ -1801,6 +1830,7 @@
     $('#charts').style.display = has ? 'block' : 'none';
     if (has) renderChartTab();
   }
+  document.addEventListener('lab-examples-cleared', event => { S = event.detail; render(); });
   $('#real').onchange = () => { if (S.results.status==='ok'){ renderTimeline(); if (window.redrawScenario) window.redrawScenario(); } };
   $('#yearSlider').oninput = () => { renderSankey(); renderCategories(); };
   if (PREMIUM) $('#taxSlider').oninput = renderTax;

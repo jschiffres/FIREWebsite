@@ -1,5 +1,6 @@
 {% extends 'FIRE/base.html' %}
 {% block title %}michifi | Log in{% endblock %}
+{% block page_notification %}{% if error %}{% include 'FIRE/partials/notification.html' with body=error variant='error' only %}{% endif %}{% endblock %}
 
 {% block content %}
 
@@ -20,9 +21,6 @@
       <h1>Log in</h1>
       <p class="auth-sub">Enter your details to continue.</p>
 
-      {% if error %}
-      <div class="alert alert-danger" role="alert">{{ error }}</div>
-      {% endif %}
 
       <form method="POST">
         {% csrf_token %}
@@ -44,10 +42,10 @@
 
       {% if google_enabled %}
       <div class="auth-divider">or</div>
-      <a class="btn btn-action-empty" href="{% url 'google_login' %}"><i class="bi bi-google" aria-hidden="true"></i> Continue with Google</a>
+      <a class="btn btn-action-empty" href="{% url 'google_login' %}{% if request.GET.next %}?next={{ request.GET.next|urlencode:'' }}{% endif %}"><i class="bi bi-google" aria-hidden="true"></i> Continue with Google</a>
       {% endif %}
 
-      <p class="auth-alt mb-0">New here? <a class="link-success fw-semibold" href="{% url 'signupuser' %}">Create a free account</a></p>
+      <p class="auth-alt mb-0">New here? <a class="link-success fw-semibold" href="{% url 'signupuser' %}{% if request.GET.next %}?next={{ request.GET.next|urlencode:'' }}{% endif %}">Create a free account</a></p>
     </div>
 
   </div>

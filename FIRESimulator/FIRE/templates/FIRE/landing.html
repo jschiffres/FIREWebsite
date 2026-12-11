@@ -36,7 +36,7 @@
         {% if latest_life_plan %}
         <div class="card plan-summary-card my-3">
           <div class="card-body">
-            <p class="plan-summary-eyebrow mb-1">Your most recent life plan</p>
+            <p class="plan-summary-eyebrow mb-1">Your main plan</p>
             <h2 class="plan-summary-title mb-3">{{ latest_life_plan.name }}</h2>
             <div class="row g-2 text-center mb-4">
               <div class="col"><div class="plan-kpi"><div class="fs-3 fw-bold">{{ latest_life_fi_age|default:"N/A" }}</div><div class="small">FI age</div></div></div>
@@ -44,10 +44,10 @@
               <div class="col"><div class="plan-kpi"><div class="fs-3 fw-bold">{{ lab_count }}{% if lab_limit %}/{{ lab_limit }}{% endif %}</div><div class="small">Life plans</div></div></div>
             </div>
             <a href="{% url 'lab_scenario' latest_life_plan.pk %}" class="btn plan-summary-primary"><i class="bi bi-speedometer2"></i> Open life plan</a>
-            <a href="{% url 'userplans' %}" class="btn btn-outline-light">All life plans</a>
+            <a href="{% url 'userplans' %}" class="btn btn-outline-light">Scenario Planning</a>
           </div>
         </div>
-        {% if lab_at_limit %}<p class="small text-muted">You have used all of your saved life plans.{% if not is_premium %} <a href="{% url 'myaccount' %}#premium">Upgrade to Premium</a> to save up to {{ premium_plan_limit }}.{% endif %}</p>{% endif %}
+        {% if not is_premium %}<p class="small text-muted"><a href="{% url 'myaccount' %}#premium">Upgrade to Premium</a> to compare alternate scenarios without changing your main plan.</p>{% endif %}
         {% if email_unverified %}<p class="small text-muted"><i class="bi bi-envelope-exclamation"></i> Verify your email to unlock Premium upgrades.</p>{% endif %}
         {% elif latest_plan %}
         <div class="card plan-summary-card my-3">
@@ -60,7 +60,7 @@
               <div class="col"><div class="plan-kpi"><div class="fs-3 fw-bold">{{ plan_count }}{% if not is_premium %}/{{ free_plan_limit }}{% endif %}</div><div class="small">Plans</div></div></div>
             </div>
             <a href="{% url 'runplan' latest_plan.id %}" class="btn plan-summary-primary"><i class="bi bi-speedometer2"></i> Open dashboard</a>
-            <a href="{% url 'userplans' %}" class="btn btn-outline-light">All plans</a>
+            <a href="{% url 'legacy_plans' %}" class="btn btn-outline-light">Previously saved quick plans</a>
           </div>
         </div>
         {% if at_limit %}<p class="small text-muted">Free accounts can save {{ free_plan_limit }} plan{{ free_plan_limit|pluralize }}. <a href="{% url 'myaccount' %}">Upgrade to Premium</a> to save up to {{ premium_plan_limit }}.</p>{% endif %}
@@ -215,7 +215,7 @@
         <li>Model up to 12 items per plan</li>
         <li>See your projected FI age and chance of success</li>
       </ul>
-      {% if user.is_authenticated %}<a href="{% url 'userplans' %}" class="btn btn-action-empty">Open my plans</a>
+      {% if user.is_authenticated %}<a href="{% if lab_enabled %}{% url 'lab_home' %}{% else %}{% url 'userplans' %}{% endif %}" class="btn btn-action-empty">Open my main plan</a>
       {% else %}<a href="{% url 'signupuser' %}" class="btn btn-action-empty">Sign up free</a>{% endif %}
     </article>
     <article class="pricing-card pricing-featured">
@@ -225,7 +225,7 @@
       <p class="price-month"><strong class="pricing-amount">{{ plan_pricing.premium.month }}</strong> / month{% if 'month' not in premium_intervals %}<small>Monthly billing unavailable</small>{% endif %}</p>
       <p class="price-year"><strong class="pricing-amount">{{ plan_pricing.premium.year }}</strong> / year{% if 'year' not in premium_intervals %}<small>Annual billing unavailable</small>{% endif %}</p>
       <ul>
-        <li>Save up to {{ premium_plan_limit }} plans with unlimited items</li>
+        <li>One main plan and up to 49 alternate scenarios with unlimited items</li>
         <li>Save what-if scenarios and compare plans</li>
         <li>Review taxes and export CSV or PDF reports</li>
       </ul>

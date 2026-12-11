@@ -88,64 +88,50 @@
     <header>
       <nav id="navbar-main" class="navbar navbar-expand-lg mb-0 rounded-top" data-bs-theme="dark" aria-label="Main">
         <div class="container-fluid">
-          <a class="appname ms-3" href="{% url 'landing' %}" aria-label="michifi home"><span class="brand-mark">{% include 'FIRE/partials/michifi_mark.html' with uid='n' variant='dark' %}</span><span class="brand-word">michifi</span></a>
+          {% include 'FIRE/partials/home_link.html' with uid='n' brand_class='appname ms-3' %}
           <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarText" aria-controls="navbarText" aria-expanded="false" aria-label="Toggle navigation">
             <span class="navbar-toggler-icon"></span>
           </button>
-        {% if user.is_authenticated %}
           <div class="collapse navbar-collapse" id="navbarText">
-            <ul class="nav ms-auto me-2">
-              {% if lab_enabled %}<li class="nav-item">
-                <a class="nav-link link-light" href="{% url 'lab_home' %}">New Life Plan</a>
-              </li>{% endif %}
-              <li class="nav-item">
-                <a class="nav-link link-light" href="{% url 'userplans' %}">My Life Plans</a>
-              </li>
-              {% if can_use_connections %}<li class="nav-item">
-                <a class="nav-link link-light" href="{% url 'connected_accounts' %}"{% if request.resolver_match.url_name == 'connected_accounts' %} aria-current="page"{% endif %}>Connected accounts</a>
-              </li>{% endif %}
-              <li class="nav-item">
-                <a class="nav-link link-light" href="{% url 'myaccount' %}">My Account{% if is_premium %} <i class="bi bi-star-fill text-warning" aria-label="Premium"></i>{% endif %}</a>
-              </li>
-              {% if not is_premium %}
-              <li class="nav-item d-flex align-items-center">
-                <a class="nav-link nav-premium" href="{% url 'myaccount' %}#premium"><i class="bi bi-star-fill" aria-hidden="true"></i> Go Premium</a>
-              </li>
+            <ul class="navbar-nav ms-auto me-2">
+              {% if user.is_authenticated %}
+              {% if not is_connected %}
+              <li class="nav-item"><a class="nav-link nav-cta nav-upgrade me-lg-2" href="{% url 'myaccount' %}#membership"><i class="bi bi-star-fill" aria-hidden="true"></i> Upgrade</a></li>
               {% endif %}
-              <li class="nav-item">
-                <form action="{% url 'logoutuser' %}" method="POST">
-                  {% csrf_token %}
-                  <button type="submit" class="nav-link link-light bg-transparent border-0">Logout</button>
-                </form>
-              </li>
-            </ul>
-          </div>
-        {% else %}
-          <div class="collapse navbar-collapse" id="navbarText">
-            <ul class="nav ms-auto me-2">
-              {% if lab_enabled %}<li class="nav-item">
-                <a class="nav-link link-light" href="{% url 'lab_home' %}">New Life Plan</a>
-              </li>{% endif %}
-              <li class="nav-item">
-                <a class="nav-link link-light" href="{% url 'loginuser' %}">Login</a>
-              </li>
-              <li class="nav-item">
-                <a class="nav-link nav-cta" href="{% url 'signupuser' %}">Sign-up</a>
-              </li>
-            </ul>
-            <!-- <ul class="nav ms-auto me-5">
               <li class="nav-item dropdown">
-                <a class="nav-link link-light dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">
-                  Welcome
-                </a>
-                <ul class="dropdown-menu me-5">
-                  <li><a class="dropdown-item" href="{% url 'loginuser' %}">Login</a></li>
-                  <li><a class="dropdown-item" href="{% url 'signupuser' %}">Sign-up</a></li>
+                <button class="nav-link link-light dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">Life Plan</button>
+                <ul class="dropdown-menu dropdown-menu-end">
+                  {% if lab_enabled %}
+                  <li><a class="dropdown-item" href="{% url 'lab_home' %}">Dashboard</a></li>
+                  <li><a class="dropdown-item" href="{% if is_premium %}{% url 'lab_mine' %}{% else %}{% url 'myaccount' %}#premium{% endif %}">Scenario Planning{% if not is_premium %} {% include 'FIRE/partials/tier_lock.html' with tier='Premium' %}{% endif %}</a></li>
+                  <li><a class="dropdown-item" href="{% if is_premium %}{% url 'lab_coast' %}{% else %}{% url 'myaccount' %}#premium{% endif %}">Coast FI{% if not is_premium %} {% include 'FIRE/partials/tier_lock.html' with tier='Premium' %}{% endif %}</a></li>
+                  <li><a class="dropdown-item" href="{% if can_use_connections %}{% url 'connected_accounts' %}{% else %}{% url 'myaccount' %}#connected{% endif %}"{% if request.resolver_match.url_name == 'connected_accounts' %} aria-current="page"{% endif %}>Connected Accounts{% if not is_connected %} {% include 'FIRE/partials/tier_lock.html' with tier='Connected' %}{% endif %}</a></li>
+                  <li><a class="dropdown-item" href="{% url 'lab_achievements' %}">Achievements</a></li>
+                  {% else %}<li><a class="dropdown-item" href="{% url 'userplans' %}">Dashboard</a></li>{% endif %}
                 </ul>
               </li>
-            </ul> -->
+              {% endif %}
+              <li class="nav-item dropdown">
+                <button class="nav-link link-light dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">Community</button>
+                <ul class="dropdown-menu dropdown-menu-end">
+                  <li><a class="dropdown-item" href="{% url 'community_forum' %}">Forums</a></li>
+                  {% if user.is_authenticated %}<li><a class="dropdown-item" href="{% url 'community_profile' %}">My Profile</a></li>{% endif %}
+                </ul>
+              </li>
+              {% if user.is_authenticated %}
+              <li class="nav-item dropdown">
+                <button class="nav-link link-light dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">Account</button>
+                <ul class="dropdown-menu dropdown-menu-end">
+                  <li><a class="dropdown-item" href="{% url 'myaccount' %}">Settings</a></li>
+                  <li><form action="{% url 'logoutuser' %}" method="post">{% csrf_token %}<button class="dropdown-item">Logout</button></form></li>
+                </ul>
+              </li>
+              {% else %}
+              <li class="nav-item"><a class="nav-link link-light" href="{% url 'loginuser' %}">Log in</a></li>
+              <li class="nav-item"><a class="nav-link nav-cta" href="{% url 'signupuser' %}">Sign-up</a></li>
+              {% endif %}
+            </ul>
           </div>
-        {% endif %}
         </div>
       </nav>
     </header>
@@ -159,15 +145,29 @@
         if (window.ResizeObserver) new ResizeObserver(set).observe(top);
       })();
     </script>
+    <aside id="notifications" class="no-print" aria-label="Notifications">
+      {% for message in messages %}
+        {% include 'FIRE/partials/notification.html' with body=message variant=message.level_tag only %}
+      {% endfor %}
+      {% block page_notification %}{% endblock %}
+    </aside>
+    <template id="achievement-notice">{% include 'FIRE/partials/notification.html' with variant='success' only %}</template>
+    <script>
+      (() => {
+        const stack = document.getElementById('notifications');
+        stack.addEventListener('click', event => {
+          const button = event.target.closest('.notice .btn-close');
+          if (button) button.closest('.notice').remove();
+        });
+        document.addEventListener('plan-achievement', event => {
+          const notice = document.getElementById('achievement-notice').content.cloneNode(true);
+          notice.querySelector('.notice-title').textContent = event.detail.title;
+          notice.querySelector('.notice-body').textContent = event.detail.body;
+          stack.append(notice);
+        });
+      })();
+    </script>
     <main id="main" tabindex="-1">
-      {% if messages %}
-        {% for message in messages %}
-          <div class="alert alert-info alert-dismissible fade show mb-0" role="alert">
-            {{ message }}
-            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-          </div>
-        {% endfor %}
-      {% endif %}
       {% if email_unverified %}
         <div class="alert alert-warning mb-0 d-flex flex-wrap align-items-center justify-content-between gap-2 no-print" role="status">
           <span><i class="bi bi-envelope-exclamation" aria-hidden="true"></i> Please confirm your email address ({{ user.email }}).</span>
@@ -185,13 +185,13 @@
       <div class="footer-inner container">
         <div class="row gy-4 text-start">
           <div class="col-12 col-md-5">
-            <a class="footer-brand" href="{% url 'landing' %}" aria-label="michifi home"><span class="brand-mark">{% include 'FIRE/partials/michifi_mark.html' with uid='f' variant='dark' %}</span><span class="brand-word">michifi</span></a>
+            {% include 'FIRE/partials/home_link.html' with uid='f' brand_class='footer-brand' %}
             <p class="footer-slogan mt-2 mb-1">plan your path. live your way.</p><p class="footer-tagline mb-0">Clear projections and a timeline you can act on to reach financial independence.</p>
           </div>
           <div class="col-6 col-md-3 offset-md-1">
             <h2 class="footer-heading">Product</h2>
             <ul class="list-unstyled mb-0">
-              {% if lab_enabled %}<li><a href="{% url 'lab_home' %}">New life plan</a></li>{% endif %}
+              {% if lab_enabled %}<li><a href="{% url 'lab_home' %}">Dashboard</a></li>{% endif %}
               <li><a href="{% url 'learn' %}">Learn</a></li>
               <li><a href="{% url 'fire_calculator' %}">FIRE calculator</a></li>
               <li><a href="{% url 'coast_fire_calculator' %}">Coast FIRE calculator</a></li>

@@ -12,6 +12,8 @@ class Scenario(models.Model):
     owner = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.CASCADE,
                               related_name='lab_scenarios')
     name = models.CharField(max_length=60, default='My Plan')
+    is_alternate = models.BooleanField(default=False)
+    simulation_seed = models.PositiveBigIntegerField(null=True, editable=False)
     age = models.PositiveSmallIntegerField()
     plan_to_age = models.PositiveSmallIntegerField(default=95)
     filing_status = models.CharField(max_length=10, choices=FILING, default='single')
@@ -31,6 +33,18 @@ class Scenario(models.Model):
     sample_data = models.BooleanField(default=False)
     # Random token for the read-only share link; null while sharing is off.
     share_token = models.CharField(max_length=32, unique=True, null=True, blank=True, editable=False)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['owner'], condition=models.Q(is_alternate=False),
+                                               name='lab_one_main_plan')]
+
+
+class PlanAchievement(models.Model):
+    scenario = models.ForeignKey(Scenario, on_delete=models.CASCADE)
+    code = models.CharField(max_length=32)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=('scenario', 'code'), name='lab_unique_plan_achievement')]
 
 
 class PlanVariant(models.Model):
@@ -96,6 +110,7 @@ class Item(models.Model):
     CONTRIBUTION_TYPES = [('pretax', 'Pre-tax'), ('posttax', 'Post-tax'), ('none', 'N/A'), ('dormant', 'Dormant')]
 
     scenario = models.ForeignKey(Scenario, on_delete=models.CASCADE, related_name='items')
+    added_in_plan = models.BooleanField(default=False, editable=False)
     connected_account = models.ForeignKey(ConnectedAccount, null=True, blank=True, on_delete=models.SET_NULL)
     kind = models.CharField(max_length=8, choices=KINDS)
     name = models.CharField(max_length=60)

@@ -206,7 +206,7 @@ class PremiumFeatureTests(TestCase):
         self.assertEqual(r.json()['variants'], [])
 
     def test_compare_is_premium_and_owner_only(self):
-        other = Scenario.objects.create(age=35, owner=self.u, name='Second')
+        other = Scenario.objects.create(age=35, owner=self.u, name='Second', is_alternate=True)
         stranger = Scenario.objects.create(age=40, owner=User.objects.create_user('zz', 'z@example.com', 'pw-12345-xyz'),
                                            name='Stranger')
         for sc in (self.sc, other, stranger):

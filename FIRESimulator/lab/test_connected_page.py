@@ -1,4 +1,4 @@
-from datetime import timedelta
+﻿from datetime import timedelta
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
@@ -62,7 +62,7 @@ class ConnectedPageTests(TestCase):
         self.assertIn('private', response['Cache-Control'])
         self.assertEqual(response['Referrer-Policy'], 'same-origin')
         for text in ('My Institution', 'Checking', 'USD 0.00', 'Last refreshed', '<table', '<time datetime=',
-                     'aria-current="page">Connected accounts'):
+                     'aria-current="page">Connected Accounts'):
             self.assertContains(response, text)
         for text in ('Other Institution', 'private-test-ciphertext', 'internal-id', 'G-TESTPRIVATE', 'googletagmanager', 'Stale balance'):
             self.assertNotContains(response, text)

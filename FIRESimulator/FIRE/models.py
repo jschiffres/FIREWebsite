@@ -5,7 +5,24 @@ from django.core.validators import MaxValueValidator, MinValueValidator
 import uuid
 
 class Profile(models.Model):
+    class Avatar(models.TextChoices):
+        COMPASS = 'compass', 'Compass'
+        TREE = 'tree', 'Pine tree'
+        SUN = 'sun', 'Sun'
+        WAVES = 'water', 'Waves'
+
     user = models.OneToOneField(User, on_delete=models.CASCADE, related_name='profile')
+    display_name = models.CharField(max_length=40, blank=True, default='')
+    bio = models.CharField(max_length=240, blank=True, default='')
+    avatar = models.CharField(max_length=12, choices=Avatar.choices, default=Avatar.COMPASS)
+    profile_visible = models.BooleanField(default=False)
+    share_achievement_badges = models.BooleanField(default=False)
+    link = models.URLField(max_length=200, blank=True, default='')
+    share_bio = models.BooleanField(default=True)
+    share_posts = models.BooleanField(default=False)
+    share_comments = models.BooleanField(default=False)
+    share_net_worth = models.BooleanField(default=False)
+    share_fi_age = models.BooleanField(default=False)
     is_premium = models.BooleanField(default=False)
     premium_since = models.DateTimeField(null=True, blank=True)
     email_verified = models.BooleanField(default=False)

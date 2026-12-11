@@ -9,8 +9,9 @@ from django.contrib import messages
 from django.db import IntegrityError
 from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
-from django.http import HttpResponse, Http404, JsonResponse
-from django.views.decorators.http import require_POST
+from django.http import HttpResponse, Http404, HttpResponseBadRequest, HttpResponseNotAllowed, JsonResponse
+from django.views.decorators.http import require_POST, require_safe, require_http_methods
+from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import csrf_exempt
 import logging
 import json
@@ -21,7 +22,7 @@ import uuid
 from .models import Plan, Feedback, Profile, user_is_premium
 from django.conf import settings
 from django.utils import timezone
-from .forms import CreateUserForm, FeedbackForm, PlanForm, EditPlanForm
+from .forms import CommunityProfileForm, CreateUserForm, FeedbackForm, PlanForm, EditPlanForm
 from .engine import PlanObject
 from .plan_input import saveplan, savequickplan, savequickedit, quick_values, MAX_CUSTOM_ACCOUNTS
 from .emails import welcome_email
@@ -90,11 +91,11 @@ FAQ_SECTIONS = [
         ('Does michifi account for inflation and taxes?',
          'Yes. The Life Plan grows spending and income with the rates you enter and estimates yearly US federal, payroll and state taxes, including taxes on retirement withdrawals and required minimum distributions. Changes to tax law are not modeled. See the Assumptions and Disclaimer page for the full list.'),
         ('How accurate are the projections?',
-         'Projections are only as good as the numbers you enter. The Life Plan runs your plan at each account\'s average return and also runs 1,000 randomised markets (Monte Carlo) to show a range of outcomes and the chance your money lasts, so real results will differ. Save scenarios on the Scenario Planning tab to see how sensitive your plan is.'),
+         'Projections are only as good as the numbers you enter. The Life Plan runs your plan at each account\'s average return and also runs 1,000 randomised markets (Monte Carlo) to show a range of outcomes and the chance your money lasts, so real results will differ. Use Life Plan > Scenario Planning to compare different assumptions.'),
         ('What are withdrawal preferences?',
          'In the Life Plan you can choose which accounts cover spending before and after you reach financial independence, and whether required minimum distributions from tax-deferred accounts are taken. The charts, tax figures and success rate all follow those choices.'),
         ('Can I compare different scenarios?',
-         'Yes. Create more than one plan, or copy an existing plan and change a few inputs, then use Compare to view them side by side. Premium accounts can also save scenarios on the Scenario Planning tab to test changes without editing your plan.'),
+         'Yes. Premium and Connected members can copy their main plan under Life Plan > Scenario Planning, change inputs, and compare the results without changing the main plan.'),
     ]),
     ('Your account and privacy', [
         ('Do I need an account to use michifi?',
@@ -172,8 +173,12 @@ def _can_access_plan(request, plan):
     return plan.user is None or plan.user == request.user
 
 def _post_signup_redirect(destination):
-    section = {'upgrade': 'premium', 'connected': 'connected'}.get(destination)
-    return redirect(reverse('myaccount') + '#' + section) if section else redirect('userplans')
+    account = reverse('myaccount')
+    targets = {'upgrade': account + '#premium', 'connected': account + '#connected',
+               account + '?section=premium': account + '#premium',
+               account + '?section=connected': account + '#connected',
+               account: account, reverse('community_profile'): reverse('community_profile')}
+    return redirect(targets.get(destination, 'lab_home' if settings.LAB_ENABLED else 'userplans'))
 
 def _create_account(request, plan=None):
     """Shared signup logic; returns (redirect_response, None) or (None, error_response)."""
@@ -328,7 +333,7 @@ def landing(request):
     if request.user.is_authenticated:
         plans = Plan.objects.filter(user=request.user).order_by('-id')
         latest = plans.first()
-        latest_life = request.user.lab_scenarios.order_by('-created').first() if settings.LAB_ENABLED else None
+        latest_life = request.user.lab_scenarios.filter(is_alternate=False).first() if settings.LAB_ENABLED else None
         if latest_life:
             from lab.views import state as lab_state
             res = lab_state(latest_life)['results']
@@ -375,7 +380,7 @@ def signupsave(request, plan_id):
 def loginuser(request):
     if request.method == "GET":
         if request.user.is_authenticated:
-            return redirect('userplans')
+            return _post_signup_redirect(request.GET.get('next'))
         else:
             return render(request, 'FIRE/loginuser.html', {'form':AuthenticationForm()})
     else:
@@ -387,7 +392,7 @@ def loginuser(request):
         else:
             login(request, user)
             messages.success(request, "Logged in successfully!")
-            return redirect('userplans')
+            return _post_signup_redirect(request.GET.get('next'))
 
 # USER: Logout     
 @login_required
@@ -442,24 +447,94 @@ PLAN_SORTS = {
 }
 
 PREMIUM_FEATURES = [
-    ('Unlimited items in a life plan', 'Free life plans hold 12 items. Premium has no limit on incomes, expenses, accounts and life events.'),
     ('Tax and account analysis', 'See an itemized tax receipt for every year and how each account balance changes over time.'),
-    ('Saved scenarios', 'Save named what-ifs with a different retirement age, income, spending, returns or one-time events, and run each to see the chance your money lasts.'),
     ('Plan comparison', 'Compare up to three life plans side by side with a table and an overlay chart.'),
-    ('Plain English, unlimited', 'Describe your finances in a sentence and have them added to your plan. Free accounts get 2 uses per life plan.'),
     ('Returns & volatility by account', 'Set the average return and how much each account swings from year to year instead of using the defaults.'),
     ('CSV & PDF downloads', 'Export the full year-by-year projection to a spreadsheet, or download a polished PDF report of your plan to save or share.'),
-    ('More saved plans', 'Save up to 50 life plans instead of just 1.'),
+    ('Coast FI calculator', 'Enter a target retirement age to see how far you are from Coast FI and the amount you need to get there.'),
+    ('Scenario Planning', 'Keep one main plan and explore up to 49 independent alternate scenarios.'),
 ]
 
+@require_safe
+def community_forum(request):
+    return render(request, 'FIRE/community/forum.html')
+
+
+def _save_community_profile(request, form):
+    if not form.is_valid():
+        return False
+    form.save(commit=False).save(update_fields=form.Meta.fields)
+    messages.success(request, "Your community profile was updated.")
+    return True
+
+
+PRIVACY_SHARES = ['share_bio', 'share_achievement_badges', 'share_posts', 'share_comments', 'share_net_worth', 'share_fi_age']
+
+
+def _save_profile_privacy(request, profile):
+    profile.profile_visible = request.POST.get('profile_visible') == 'on'
+    for field in PRIVACY_SHARES:
+        setattr(profile, field, profile.profile_visible and request.POST.get(field) == 'on')
+    profile.save(update_fields=['profile_visible', *PRIVACY_SHARES])
+    messages.success(request, "Your privacy settings were updated.")
+
+
+@never_cache
+@login_required(login_url='loginuser')
+@require_http_methods(['GET', 'HEAD', 'POST'])
+def community_profile(request, profile_id=None):
+    owner_context = {}
+    if profile_id is None:
+        profile, _ = Profile.objects.get_or_create(user=request.user)
+        form = CommunityProfileForm(instance=profile)
+        if request.method == 'POST':
+            action = request.POST.get('action')
+            if action == 'privacy':
+                _save_profile_privacy(request, profile)
+                return redirect('community_profile')
+            if action != 'community_profile':
+                return HttpResponseBadRequest('Unknown profile action.')
+            form = CommunityProfileForm(request.POST, instance=profile)
+            if _save_community_profile(request, form):
+                return redirect('community_profile')
+            profile.refresh_from_db()
+        owner_context = {'profile': profile, 'community_form': form}
+    else:
+        if request.method == 'POST':
+            return HttpResponseNotAllowed(['GET', 'HEAD'])
+        profile = get_object_or_404(Profile, pk=profile_id, profile_visible=True, user__is_active=True)
+    from lab.views import profile_stats
+    return render(request, 'FIRE/community/profile.html', {
+        **owner_context,
+        'display_name': profile.display_name or 'Community member',
+        'bio': profile.bio if profile.share_bio else '',
+        'link': profile.link if profile.share_bio else '',
+        'shown': {'achievements': profile.share_achievement_badges, 'posts': profile.share_posts,
+                  'comments': profile.share_comments},
+        'stats': profile_stats(profile.user, net_worth=profile.share_net_worth, fi_age=profile.share_fi_age,
+                               achievements=profile.share_achievement_badges),
+        'avatar': profile.avatar,
+        'avatar_label': profile.get_avatar_display(),
+        'is_self_profile': profile_id is None,
+        'member_link': reverse('community_member_profile', args=[profile.pk]) if profile.profile_visible else '',
+        # A profile preview should not display the viewer's email-confirmation banner.
+        'email_unverified': False,
+        'ga_measurement_id': '',
+    })
+
+
 # USER: My Account
-@login_required
+@never_cache
+@login_required(login_url='loginuser')
 def myaccount(request):
     profile, _ = Profile.objects.get_or_create(user=request.user)
+    community_form = CommunityProfileForm(instance=profile)
     errors = {}
+    error_panel = ''
     if request.method == 'POST':
         action = request.POST.get('action')
         if action == 'profile':
+            error_panel = 'info'
             email = (request.POST.get('email') or '').strip()
             first_name = (request.POST.get('first_name') or '').strip()[:150]
             try:
@@ -482,6 +557,14 @@ def myaccount(request):
                 else:
                     messages.success(request, "Your details were updated.")
                 return redirect('myaccount')
+        elif action == 'community_profile':
+            error_panel = 'community'
+            community_form = CommunityProfileForm(request.POST, instance=profile)
+            if _save_community_profile(request, community_form):
+                return redirect(reverse('myaccount') + '#community')
+        elif action == 'privacy':
+            _save_profile_privacy(request, profile)
+            return redirect(reverse('myaccount') + '#privacy')
         elif action == 'upgrade':
             if settings.STRIPE_ENABLED or not settings.PREMIUM_DEMO_UPGRADE:
                 messages.error(request, "Online upgrades are not available yet.")
@@ -490,20 +573,20 @@ def myaccount(request):
             elif not profile.is_premium:
                 profile.is_premium = True
                 profile.premium_since = timezone.now()
-                profile.save()
+                profile.save(update_fields=['is_premium', 'premium_since'])
                 messages.success(request, "Welcome to Premium! All premium features are now unlocked.")
-            return redirect('myaccount')
+            return redirect(reverse('myaccount') + '#premium')
         elif action == 'downgrade':
             if settings.STRIPE_ENABLED:
                 messages.info(request, "Use 'Manage billing' to cancel your subscription.")
             elif profile.is_premium and not profile.stripe_subscription_id:
                 profile.is_premium = False
                 profile.premium_since = None
-                profile.save()
+                profile.save(update_fields=['is_premium', 'premium_since'])
                 messages.success(request, "Your account is back on the Free plan. Your saved plans are untouched.")
             elif profile.stripe_subscription_id:
                 messages.error(request, "Billing is unavailable. Your Stripe subscription has not been changed.")
-            return redirect('myaccount')
+            return redirect(reverse('myaccount') + '#premium')
         elif action == 'disconnect':
             pk = request.POST.get('connection_id', '')
             if not pk.isascii() or not pk.isdecimal() or len(pk) > 18:
@@ -518,12 +601,14 @@ def myaccount(request):
                     messages.error(request, str(exc))
                 else:
                     messages.success(request, "Institution disconnected. Your saved plan amounts were retained.")
-            return redirect('myaccount')
+            return redirect(reverse('myaccount') + '#connected')
         elif action == 'delete':
+            error_panel = 'delete'
             if request.user.has_usable_password():
                 confirmed = request.user.check_password(request.POST.get('password', ''))
             else:
-                confirmed = request.POST.get('password', '').strip().lower() == request.user.email.lower()
+                confirmation = request.POST.get('password', '').strip().lower()
+                confirmed = bool(confirmation) and confirmation == request.user.email.lower()
             if confirmed:
                 user = request.user
                 try:
@@ -554,6 +639,8 @@ def myaccount(request):
             owner=request.user).only('pk', 'institution_name', 'label').order_by('pk'),
         'ga_measurement_id': '',
         'profile': profile,
+        'community_form': community_form,
+        'error_panel': error_panel,
         'errors': errors,
         'plan_count': plan_count,
         'plan_limit': plan_limit,
@@ -624,6 +711,13 @@ def stripe_webhook(request):
 
 # USER: Plans
 def userplans(request):
+    if settings.LAB_ENABLED:
+        from lab.views import mine
+        return mine(request)
+    return legacy_plans(request)
+
+
+def legacy_plans(request):
     if request.user.is_authenticated:
         query = request.GET.get('q', '').strip()
         sort = request.GET.get('sort', 'created')
@@ -645,13 +739,6 @@ def userplans(request):
             'total_plans': Plan.objects.filter(user=request.user).count(),
             'sort_columns': [('name', 'Name'), ('created', 'Date Created'), ('retirement', 'Retirement Age'), ('fi_age', 'FI Age'), ('funded', 'Funded')],
         }
-        if settings.LAB_ENABLED:
-            from django.db.models import Count
-            labs = list(request.user.lab_scenarios.annotate(item_count=Count('items')).order_by('-created'))
-            context.update(_lab_context(request))
-            context['labs'] = labs
-            if not labs and not context['total_plans']:
-                return redirect('lab_home')
         return render(request, 'FIRE/userplans.html', context)
     else:
         messages.warning(request, "You must be logged in to view your plans.")
@@ -670,7 +757,7 @@ def compareplans(request):
     plans = list(Plan.objects.filter(user=request.user, pk__in=[i for i in ids if _is_uuid(i)]))
     if not 2 <= len(plans) <= 3:
         messages.warning(request, "Select two or three plans to compare.")
-        return redirect('userplans')
+        return redirect('legacy_plans')
 
     rows, series = [], []
     max_age = max(plan.retirement_age for plan in plans)
@@ -678,7 +765,7 @@ def compareplans(request):
         fi = _summarize(plan)
         if fi is None:
             messages.warning(request, f"Could not generate {plan.plan_name}.")
-            return redirect('userplans')
+            return redirect('legacy_plans')
         rows.append({'plan': plan, 'fi': fi})
         series.append({
             'name': plan.plan_name,
@@ -700,7 +787,7 @@ def runplan(request, plan_id):
     # Ensure plan belongs to requesting user
     if not _can_access_plan(request, plan):
         messages.warning(request, "You are not authorized to view that plan.")
-        return redirect('userplans' if request.user.is_authenticated else 'loginuser')
+        return redirect('legacy_plans' if request.user.is_authenticated else 'loginuser')
 
     error = None
     form = None
@@ -804,7 +891,7 @@ def templateplan(request):
     limit_error = _plan_limit_error(request)
     if limit_error:
         messages.warning(request, limit_error)
-        return redirect('userplans' if request.user.is_authenticated else 'newplan')
+        return redirect('legacy_plans' if request.user.is_authenticated else 'newplan')
     plan = Plan.objects.create(
         user=request.user if request.user.is_authenticated else None,
         **copy.deepcopy(TEMPLATE_PLAN))
@@ -885,7 +972,7 @@ def renameplan(request, plan_id):
         plan.plan_name = name
         plan.save(update_fields=['plan_name'])
         messages.success(request, f"Plan renamed to {name}.")
-    return redirect('userplans')
+    return redirect('legacy_plans')
 
 # PLANS: Delete        
 @login_required
@@ -898,7 +985,7 @@ def deleteplan(request, plan_id):
         messages.success(request, f"{name} deleted successfully!")
     except Exception as e:
         messages.warning(request, f"Error deleting {name}.")
-    return redirect('userplans')
+    return redirect('legacy_plans')
     
 # PLANS: Copy
 @login_required
@@ -908,7 +995,7 @@ def copyplan(request, plan_id):
     limit_error = _plan_limit_error(request)
     if limit_error:
         messages.warning(request, limit_error)
-        return redirect('userplans')
+        return redirect('legacy_plans')
     try:
         plan.pk = None
         plan.id = uuid.uuid4()
@@ -919,7 +1006,7 @@ def copyplan(request, plan_id):
     except Exception as e:
         print(f"copyplan: {e}")
         messages.warning(request, f"Error copying {plan_name}.")
-    return redirect('userplans')
+    return redirect('legacy_plans')
 
 
 # PLANS: Download PDF (Premium)
@@ -998,7 +1085,7 @@ def downloadplan(request, plan_id):
     except Exception as e:
         print(f"downloadplan: {e}")
         messages.warning(request, f"Error downloading {plan.plan_name}.")
-        return redirect('userplans')
+        return redirect('legacy_plans')
     
 
 # HTMX: Add Section

@@ -33,7 +33,7 @@ def send_templated_email(subject, template, user, extra=None):
         'user': user,
         'site_url': _site_url(),
         'support_email': SUPPORT_EMAIL,
-        'landing_url': _site_url() + reverse('userplans'),
+        'landing_url': _site_url() + reverse('lab_home' if settings.LAB_ENABLED else 'userplans'),
         'account_url': _site_url() + reverse('myaccount'),
     }
     context.update(extra or {})

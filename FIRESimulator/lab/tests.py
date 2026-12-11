@@ -1,4 +1,4 @@
-import json
+﻿import json
 
 from django.test import SimpleTestCase, TestCase, override_settings
 from django.urls import resolve, reverse
@@ -243,10 +243,47 @@ class ViewTests(TestCase):
         return self.client.post(reverse(name, kwargs={'pk': self.sc.pk, **kw}), json.dumps(body),
                                 content_type='application/json')
 
+    @override_settings(ACHIEVEMENTS_PREVIEW=True)
+    def test_account_milestones_use_current_balances_and_do_not_repeat(self):
+        account = dict(kind='account', name='Cash', amount='1000', account_type='cash', contribution_type='dormant')
+        data = self.post('lab_item_add', account).json()
+        self.assertEqual([a['title'] for a in data['achievements']], ['Fresh Start!'])
+        pk = data['items'][0]['id']
+        data = self.post('lab_item_edit', dict(account, amount='500000.01'), item_pk=pk).json()
+        self.assertEqual([a['title'] for a in data['achievements']],
+                         ['First Steps!', 'Double Digits!', 'Six Digits', 'Halfway There'])
+        self.post('lab_item_delete', {}, item_pk=pk)
+        self.assertEqual(self.post('lab_item_add', dict(account, amount='600000')).json()['achievements'], [])
+        self.sc = Scenario.objects.create(age=30)
+        self.assertEqual(len(self.post('lab_item_add', account).json()['achievements']), 1)
+
+    @override_settings(ACHIEVEMENTS_PREVIEW=True)
+    def test_bulk_add_crosses_item_milestones_without_counting_income_as_wealth(self):
+        from unittest.mock import patch
+        job = dict(kind='income', name='Job', amount='110000', frequency='yearly', end_mode='fi',
+                   growth_pct=0, bonus_pct=0)
+        with patch('lab.views.user_is_premium', return_value=True):
+            preview = self.post('lab_quick_add', {'text': 'I earn $50,000 a year.'}).json()
+            self.assertNotIn('achievements', preview)
+            for added, expected in [(10, [1, 5, 10]), (10, [20]), (5, [25])]:
+                data = self.post('lab_quick_add', {'items': [job] * added}).json()
+                self.assertEqual([a['body'].split()[2] for a in data['achievements']], list(map(str, expected)))
+
+    @override_settings(ACHIEVEMENTS_PREVIEW=True)
+    def test_tour_examples_do_not_count_as_user_additions(self):
+        response = self.client.post(reverse('lab_home'), {'age': 35})
+        self.sc = Scenario.objects.get(pk=resolve(response.url).kwargs['pk'])
+        self.assertTrue(self.sc.sample_data)
+        data = self.post('lab_item_add', dict(kind='account', name='Savings', amount='1001',
+                                             account_type='cash', contribution_type='dormant')).json()
+        self.assertEqual([a['title'] for a in data['achievements']], ['Fresh Start!', 'First Steps!'])
+
     def test_flow(self):
+        self.client.cookies['labTourDone'] = '1'
         r = self.client.post(reverse('lab_home'), {'age': 35})
         self.assertEqual(r.status_code, 302)
-        self.assertEqual(self.client.get(reverse('lab_scenario', args=[self.sc.pk])).status_code, 200)
+        self.sc = Scenario.objects.get(pk=resolve(r.url).kwargs['pk'])
+        self.assertEqual(self.client.get(r.url).status_code, 200)
         r = self.post('lab_item_add', {'kind': 'income', 'name': 'Job', 'amount': '5000', 'frequency': 'monthly',
                                        'growth_pct': '2', 'bonus_pct': '0', 'taxed': True, 'payroll_taxed': True,
                                        'end_mode': 'fi'})
@@ -397,17 +434,18 @@ class OwnershipAndPremiumTests(TestCase):
         self.client.force_login(self.u)
         self.assertEqual(self.client.post(reverse('lab_home'), {'age': 30}).status_code, 302)
         r = self.client.post(reverse('lab_home'), {'age': 30})
-        self.assertEqual(r.status_code, 200)
+        self.assertRedirects(r, reverse('lab_scenario', args=[self.u.lab_scenarios.get().pk]), fetch_redirect_response=False)
         self.assertEqual(self.u.lab_scenarios.count(), 1)
         self.premium(self.u)
-        self.assertEqual(self.client.post(reverse('lab_home'), {'age': 30}).status_code, 302)
+        self.assertEqual(self.client.post(reverse('lab_home'), {'age': 30}).url, r.url)
+        self.assertEqual(self.u.lab_scenarios.count(), 1)
 
     def test_claim_session_scenario_on_login(self):
         self.client.post(reverse('lab_home'), {'age': 33})
         sc = Scenario.objects.get()
         self.assertIsNone(sc.owner)
         self.client.force_login(self.u)
-        self.assertEqual(self.client.get(reverse('userplans')).status_code, 200)
+        self.assertRedirects(self.client.get(reverse('lab_home')), reverse('lab_scenario', args=[sc.pk]))
         sc.refresh_from_db()
         self.assertEqual(sc.owner, self.u)
 
@@ -418,9 +456,9 @@ class OwnershipAndPremiumTests(TestCase):
         self.client.force_login(self.u)
         self.client.get(reverse('userplans'))
         response = self.client.post(reverse('lab_remove', args=[owned.pk]), follow=True)
-        self.assertContains(response, '0 of 1 life plans used')
+        self.assertContains(response, 'Start your main plan here')
         self.assertFalse(Scenario.objects.filter(pk=owned.pk).exists())
-        self.assertRedirects(self.client.get(reverse('userplans')), reverse('lab_home'))
+        self.assertRedirects(self.client.get(reverse('userplans')), reverse('myaccount') + '#premium', fetch_redirect_response=False)
         draft.refresh_from_db()
         self.assertIsNone(draft.owner)
         self.client.post(reverse('lab_home'), {'age': 42})
@@ -436,16 +474,71 @@ class OwnershipAndPremiumTests(TestCase):
         self.premium(self.u)
         self.client.post(reverse('lab_duplicate', args=[sc.pk]))
         copy = self.u.lab_scenarios.exclude(pk=sc.pk).get()
+        self.assertTrue(copy.is_alternate)
         self.assertEqual(copy.name, 'Base (copy)')
         acct = copy.items.get(kind='account')
         self.assertEqual(copy.items.count(), 2)
         self.assertEqual(acct.linked_income.scenario_id, copy.pk)
         self.assertEqual(sc.items.count(), 2)
+        self.assertContains(self.client.get(reverse('lab_mine')), 'Base (copy)')
+        alt_url = reverse('lab_scenario', args=[copy.pk])
+        self.assertContains(self.client.get(alt_url), 'Scenario workspace')
+        self.assertNotContains(self.client.get(alt_url), 'id="scenario-tab"')
+        self.assertRedirects(self.client.get(reverse('lab_home')), reverse('lab_scenario', args=[sc.pk]))
+        self.client.post(reverse('lab_settings', args=[copy.pk]), {'age': 40}, content_type='application/json')
+        sc.refresh_from_db()
+        self.assertEqual(sc.age, 30)
+        self.Profile.objects.filter(user=self.u).update(is_premium=False)
+        self.assertRedirects(self.client.get(alt_url), reverse('myaccount') + '#premium', fetch_redirect_response=False)
+        self.assertEqual(self.client.post(reverse('lab_settings', args=[copy.pk]), {'age': 45},
+                                          content_type='application/json').status_code, 404)
         self.client.force_login(self.o)
         self.assertEqual(self.client.post(reverse('lab_duplicate', args=[sc.pk])).status_code, 404)
 
     def test_mine_requires_login(self):
         self.assertEqual(self.client.get(reverse('lab_mine')).status_code, 302)
+
+    def test_scenario_table_keeps_main_separate_and_selectable(self):
+        self.premium(self.u)
+        self.client.force_login(self.u)
+        main = Scenario.objects.create(age=30, owner=self.u, name='Main')
+        url = reverse('lab_mine')
+        self.assertContains(self.client.get(url), 'No alternate scenarios yet')
+        alt = Scenario.objects.create(age=30, owner=self.u, name='Retire early', is_alternate=True)
+        before, table = self.client.get(url).content.decode().split('<table ', 1)
+        self.assertIn(f'name="plans" value="{main.pk}"', before)
+        table = table.split('</table>', 1)[0]
+        self.assertNotIn(str(main.pk), table)
+        self.assertIn(f'name="plans" value="{alt.pk}"', table)
+        for route in ('lab_scenario', 'lab_rename', 'lab_remove'):
+            self.assertIn(reverse(route, args=[alt.pk]), table)
+        self.assertNotIn('confirm(', table)
+        self.assertNotContains(self.client.get(url), 'Previously saved quick plans')
+
+    def test_guest_returns_to_same_main_without_overwriting_existing_account_main(self):
+        guest = self.client.post(reverse('lab_home'), {'age': 38})
+        self.assertContains(self.client.get(guest.url), 'Leave your dashboard?')
+        self.assertEqual(self.client.post(reverse('lab_home'), {'age': 55}).url, guest.url)
+        self.assertEqual(self.client.get(reverse('lab_home')).url, guest.url)
+        main = Scenario.objects.create(owner=self.u, age=45)
+        self.premium(self.u)
+        self.client.force_login(self.u)
+        self.assertRedirects(self.client.get(guest.url), reverse('lab_scenario', args=[main.pk]))
+        self.assertEqual(self.u.lab_scenarios.count(), 1)
+        self.assertEqual(Scenario.objects.filter(owner=None).get().age, 38)
+
+    def test_guest_signup_keeps_the_same_plan_and_dismisses_leave_prompt(self):
+        guest = self.client.post(reverse('lab_home'), {'age': 38})
+        plan = Scenario.objects.get(pk=resolve(guest.url).kwargs['pk'])
+        item = Item.objects.create(scenario=plan, kind='expense', name='Housing', amount=950)
+        self.assertContains(self.client.get(guest.url), 'Sign up and keep my plan')
+        self.client.post(reverse('signupuser'), {'email': 'newowner@example.test',
+                         'password1': 'Str0ng-pass-99!', 'password2': 'Str0ng-pass-99!'})
+        plan.refresh_from_db()
+        self.assertEqual(plan.owner.email, 'newowner@example.test')
+        self.assertEqual(plan.items.get(pk=item.pk).amount, 950)
+        self.assertEqual(self.client.get(reverse('lab_home')).url, guest.url)
+        self.assertNotContains(self.client.get(guest.url), 'id="guestLeave"')
 
     def test_extras_stripped_for_free(self):
         sc = Scenario.objects.create(age=30, owner=self.u)
@@ -519,7 +612,7 @@ class StarterTests(TestCase):
         from . import starters
         from .views import state
         for key in starters.STARTERS:
-            r = self.client.post(reverse('lab_home'), {'template': key})
+            r = self.client_class().post(reverse('lab_home'), {'template': key})
             self.assertEqual(r.status_code, 302, key)
             sc = Scenario.objects.latest('created')
             self.assertTrue(sc.items.exists())
@@ -626,17 +719,36 @@ class IntegrationTests(TestCase):
         Scenario.objects.create(age=30, owner=self.u, name='Early retirement')
         self.client.force_login(self.u)
         body = self.client.get(reverse('landing')).content.decode()
-        self.assertIn('Your most recent life plan', body)
+        self.assertIn('Your main plan', body)
         self.assertIn('Early retirement', body)
         self.assertNotIn("haven't started yet", body)
 
-    def test_my_plans_lists_labs_and_old_page_redirects(self):
+    def test_coast_page_uses_main_plan_and_target_age(self):
+        from FIRE.models import Profile
+        Profile.objects.update_or_create(user=self.u, defaults={'is_premium': True, 'email_verified': True})
+        self.client.force_login(self.u)
+        main = Scenario.objects.create(age=30, owner=self.u, name='Main')
+        Item.objects.create(scenario=main, kind='income', name='Job', amount=9000, frequency='monthly')
+        Item.objects.create(scenario=main, kind='expense', name='Rent', amount=2000, frequency='monthly')
+        Item.objects.create(scenario=main, kind='account', name='Brokerage', amount=150000, account_type='taxable')
+        url = reverse('lab_coast')
+        page = self.client.get(url)
+        self.assertContains(page, 'Target retirement age')
+        self.assertContains(page, '4% rule age')
+        self.assertNotContains(page, 'Coast FI number today')
+        self.assertContains(self.client.get(url, {'retire_age': 10}), 'Enter a retirement age between 31 and 94')
+        result = self.client.get(url, {'retire_age': 60})
+        self.assertContains(result, 'Coast FI number today')
+        self.assertContains(result, 'Year by year to age 60')
+        self.assertEqual(self.client.session['coast_target_age'], 60)
+        self.assertContains(self.client.get(url), 'Coast FI number today')
+
+    def test_scenario_list_is_paid_and_home_returns_main(self):
         sc = Scenario.objects.create(age=30, owner=self.u, name='Early retirement')
         self.client.force_login(self.u)
-        body = self.client.get(reverse('userplans')).content.decode()
-        self.assertIn('Early retirement', body)
-        self.assertIn(reverse('lab_scenario', args=[sc.pk]), body)
-        self.assertRedirects(self.client.get(reverse('lab_mine')), reverse('userplans'), fetch_redirect_response=False)
+        for route in ['userplans', 'lab_mine', 'lab_coast']:
+            self.assertRedirects(self.client.get(reverse(route)), reverse('myaccount') + '#premium', fetch_redirect_response=False)
+        self.assertRedirects(self.client.get(reverse('lab_home')), reverse('lab_scenario', args=[sc.pk]))
         self.client.post(reverse('lab_remove', args=[sc.pk]))
         self.assertEqual(self.u.lab_scenarios.count(), 0)
 

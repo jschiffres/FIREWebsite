@@ -2,7 +2,19 @@ from django.forms import ModelForm
 from django.contrib.auth.forms import UserCreationForm, AuthenticationForm, PasswordResetForm
 from django import forms
 from django.contrib.auth.models import User
-from .models import Feedback, Plan
+from .models import Feedback, Plan, Profile
+
+
+class CommunityProfileForm(ModelForm):
+    class Meta:
+        model = Profile
+        fields = ['display_name', 'bio', 'link', 'avatar']
+        widgets = {
+            'display_name': forms.TextInput(attrs={'class': 'form-control', 'autocomplete': 'nickname'}),
+            'bio': forms.Textarea(attrs={'class': 'form-control', 'rows': 3}),
+            'link': forms.URLInput(attrs={'class': 'form-control', 'placeholder': 'https://', 'autocomplete': 'url'}),
+            'avatar': forms.Select(attrs={'class': 'form-select'}),
+        }
 
 
 class AnyUserPasswordResetForm(PasswordResetForm):

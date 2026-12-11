@@ -1,4 +1,4 @@
-"""Financial-independence simulation for the single-page planner.
+﻿"""Financial-independence simulation for the single-page planner.
 
 Items are plain dicts (see views.serialize_item). All money is nominal. Contributions and withdrawals
 happen at the start of each year, then investments grow once, at the end of the year (annual compounding).
@@ -568,13 +568,14 @@ def run(sc, items, extras=True, *, retirement_table=False, retire_age=None):
         opts_ages = sorted(opts_ages + [fi])
     retire_options = [{'age': a, 'success': round(100 * (1 - simulate(sc, items, a, N_SEARCH, seed)['ruin']))}
                       for a in opts_ages] if extras and retirement_table else []
-    coast = None
+    coast = coast_mu = coast_target = None
     if fi is not None and fi > a0:
         mean = sum(a['amount'] * (a['return_pct'] / 100 if a.get('return_pct') is not None else MARKET[a['account_type']][0])
                    for a in accounts)
         total = sum(a['amount'] for a in accounts)
         mu = mean / total if total > 0 else 0.05
         target = magic[fi - a0]
+        coast_mu, coast_target = mu, float(target)
         for t in range(0, fi - a0):
             if plan_nw[t] * (1 + mu) ** (fi - a0 - t) >= target > 0:
                 coast = int(ages[t])
@@ -616,7 +617,7 @@ def run(sc, items, extras=True, *, retirement_table=False, retire_age=None):
         'magic': [round(float(x)) for x in magic],
         'saved': [round(float(x)) for x in saved], 'withdrawn': [round(float(x)) for x in withdrawn],
         'defl': [round(1 / (1 + GENERAL_INFLATION) ** t, 4) for t in range(len(ages))],
-        'fi_age': fi, 'coast_age': coast, 'rule_age': rule_age, 'success_pct': round(success * 100),
+        'fi_age': fi, 'coast_age': coast, 'coast_mu': coast_mu, 'coast_target': coast_target, 'rule_age': rule_age, 'success_pct': round(success * 100),
         'fi_number': round(float(magic[fi - a0])) if fi is not None and fi - a0 < len(ages) else None,
         'surplus_now': round(float(cf['spendable'][0])),
         'sankey': _sankey(sc, items, cf, out, labels),

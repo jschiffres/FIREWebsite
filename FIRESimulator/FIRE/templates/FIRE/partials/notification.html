@@ -1,0 +1,8 @@
+<div class="notice notice-{{ variant|default:'info' }}" role="{% if variant == 'error' %}alert{% else %}status{% endif %}">
+  <i aria-hidden="true" class="bi {% if variant == 'success' %}bi-check-circle{% elif variant == 'error' %}bi-exclamation-circle{% elif variant == 'warning' %}bi-exclamation-triangle{% else %}bi-info-circle{% endif %}"></i>
+  <div>
+    <strong class="notice-title">{% if variant == 'success' %}Success{% elif variant == 'error' %}Error{% elif variant == 'warning' %}Warning{% else %}Information{% endif %}</strong>
+    <div class="notice-body">{{ body }}</div>
+  </div>
+  <button type="button" class="btn-close" aria-label="Dismiss notification"></button>
+</div>

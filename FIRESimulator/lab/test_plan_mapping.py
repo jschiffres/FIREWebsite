@@ -63,7 +63,7 @@ class PlanMappingTests(TestCase):
             with self.subTest(mode=mode):
                 self.assertEqual(self.save(balance_mode=mode, connected_account=self.foreign.pk).status_code, 400)
                 self.assertEqual(self.save(balance_mode=mode, connected_account=self.source.pk,
-                                           plan=Scenario.objects.create(age=30)).status_code, 403)
+                                           plan=Scenario.objects.create(age=30)).status_code, 404)
         self.assertEqual(self.save(balance_mode='sync', connected_account=self.source.pk, kind='expense').status_code, 400)
         self.enabled.return_value = False
         self.assertEqual(self.save(balance_mode='sync', connected_account=self.source.pk).status_code, 403)
@@ -109,13 +109,13 @@ class PlanMappingTests(TestCase):
         self.assertNotContains(guest, 'balance_sources')
         self.assertEqual(self.save(plan=guest_plan, balance_mode='sync', connected_account=self.source.pk).status_code, 403)
 
-    @override_settings(FREE_PLAN_LIMIT=3)
-    def test_duplicates_variants_and_exports_never_copy_links(self):
+    @patch('lab.views.user_is_premium', return_value=True)
+    def test_connected_copies_keep_sync_but_variants_and_exports_hide_links(self, premium):
         self.assertEqual(self.save(balance_mode='sync', connected_account=self.source.pk).status_code, 200)
         item = self.plan.items.get()
         self.assertEqual(self.client.post(reverse('lab_duplicate', args=[self.plan.pk])).status_code, 302)
         duplicate = Scenario.objects.exclude(pk=self.plan.pk).get().items.get()
-        self.assertEqual((duplicate.amount, duplicate.connected_account_id), (Decimal('1234.56'), None))
+        self.assertEqual((duplicate.amount, duplicate.connected_account_id), (Decimal('1234.56'), self.source.pk))
         with patch('lab.views.user_is_premium', return_value=True):
             exported = self.client.get(reverse('lab_export_csv', args=[self.plan.pk]))
             self.assertContains(exported, '1234.56')

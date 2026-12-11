@@ -1,0 +1,100 @@
+﻿{% extends 'FIRE/base.html' %}
+{% block title %}Coast FI | michifi{% endblock %}
+{% block content %}
+<style>
+  .coast-card{border:1px solid #cfe0d8;border-left:.4rem solid #285C53;border-radius:.75rem;background:#fff;box-shadow:0 .35rem 1rem rgba(40,92,83,.12);padding:1rem 1.25rem}
+  .coast-card.accent{border-left-color:#E0A526}
+  .coast-card.purple{border-left-color:#4F378A;background:linear-gradient(135deg,#fff 0%,#f4f0fb 100%)}
+  .coast-eyebrow{font-size:.75rem;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:#285C53}
+  .coast-big{font-size:1.9rem;font-weight:700;line-height:1.15;color:#1d4640}
+  .coast-status{border-radius:.75rem;padding:1rem 1.25rem;color:#fff;background:linear-gradient(90deg,#1d4640 0%,#285C53 100%);box-shadow:0 .35rem 1rem rgba(40,92,83,.18)}
+  .coast-status.pending{background:linear-gradient(90deg,#8a6410 0%,#E0A526 100%);color:#2b2000}
+  .coast-table-wrap{border:1px solid #cfe0d8;border-radius:.75rem;overflow:auto;max-height:28rem;background:#fff;box-shadow:0 .35rem 1rem rgba(40,92,83,.12)}
+  .coast-table{margin:0}
+  .coast-table thead th{background:#285C53;color:#fff;border-color:#285C53;position:sticky;top:0;z-index:1}
+  .coast-table .coast-row>*{background:#fdf3d9!important;font-weight:600}
+</style>
+
+<nav id="app-navbar" class="navbar mt-0 sticky-top page-header" aria-label="Page header">
+  <div class="container">
+    <div class="d-flex align-items-center gap-3">
+      <span class="page-header-icon" aria-hidden="true"><i class="bi bi-compass"></i></span>
+      <h1 class="m-0 fs-4 fw-bold" id="nav-header">Coast FI</h1>
+    </div>
+  </div>
+</nav>
+
+<section class="container py-4">
+  {% if not main %}
+  <p>Coast FI is calculated from your main plan. Create it first.</p>
+  <a class="btn btn-action-filled" href="{% url 'lab_home' %}">Start main plan</a>
+  {% elif not has_items %}
+  <p>Add your accounts, incomes and expenses to your main plan to calculate Coast FI.</p>
+  <a class="btn btn-action-filled" href="{% url 'lab_home' %}">Go to my plan</a>
+  {% else %}
+  <p class="mb-4">Coast FI is the amount you need invested today so that, with no further savings, growth alone carries it to your full financial independence number by the retirement age you choose.</p>
+
+  <div class="row g-3 mb-4">
+    <div class="col-md-4"><div class="coast-card h-100"><p class="coast-eyebrow mb-1"><i class="bi bi-wallet2" aria-hidden="true"></i> Current net worth</p>
+      <div class="coast-big">${{ overview.net_worth_now|floatformat:"0g" }}</div><div class="small text-muted">From your main plan, age {{ age_now }}</div></div></div>
+    <div class="col-md-4"><div class="coast-card accent h-100"><p class="coast-eyebrow mb-1"><i class="bi bi-flag" aria-hidden="true"></i> FI age</p>
+      <div class="coast-big">{% if overview.fi_age %}{{ overview.fi_age }}{% else %}&mdash;{% endif %}</div>
+      <div class="small text-muted">{% if overview.fi_age %}Earliest age your plan holds in at least 85% of 1,000 simulations{% else %}Your plan doesn't hold up to age {{ plan_to_age }} yet{% endif %}</div></div></div>
+    <div class="col-md-4"><div class="coast-card purple h-100"><p class="coast-eyebrow mb-1" style="color:#4F378A"><i class="bi bi-percent" aria-hidden="true"></i> 4% rule age</p>
+      <div class="coast-big">{% if overview.rule_age %}{{ overview.rule_age }}{% else %}&mdash;{% endif %}</div>
+      <div class="small text-muted">{% if overview.rule_age %}First age your net worth reaches 25&times; your yearly spending{% else %}Not reached within your plan{% endif %}</div></div></div>
+  </div>
+
+  <form method="get" class="coast-card purple mb-4">
+    <label class="form-label fw-bold" for="retireAge"><i class="bi bi-calendar-event" aria-hidden="true"></i> Target retirement age</label>
+    <div class="d-flex flex-wrap gap-2">
+      <input class="form-control w-auto" id="retireAge" name="retire_age" type="number" inputmode="numeric" min="{{ age_now|add:1 }}" max="{{ plan_to_age|add:-1 }}" value="{{ target_input|default:'' }}" placeholder="e.g. 60" required>
+      <button class="btn btn-action-filled"><i class="bi bi-calculator" aria-hidden="true"></i> Calculate</button>
+    </div>
+    {% if error %}<div class="text-danger small mt-2" role="alert">{{ error }}</div>{% endif %}
+  </form>
+
+  {% if result %}
+  <div class="coast-status {% if not result.already %}pending{% endif %} mb-4" role="status">
+    {% if result.already %}
+      <strong><i class="bi bi-check-circle-fill" aria-hidden="true"></i> You've reached Coast FI.</strong>
+      You could stop saving today and your current balances are projected to cover retirement at {{ result.target }}.
+    {% elif result.years_away is not None %}
+      <strong><i class="bi bi-hourglass-split" aria-hidden="true"></i> {{ result.years_away }} year{{ result.years_away|pluralize }} from Coast FI</strong>
+      &mdash; you're projected to reach it at age {{ result.coast_age }}, if you keep following your plan.
+    {% else %}
+      <strong><i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i> Not on track to Coast before {{ result.target }}.</strong>
+      Try a later retirement age or more savings.
+    {% endif %}
+  </div>
+  <div class="row g-3 mb-4">
+    <div class="col-md-6 col-lg-3"><div class="coast-card h-100"><p class="coast-eyebrow mb-1">Coast FI number today</p>
+      <div class="coast-big">${{ result.needed_now|floatformat:"0g" }}</div><div class="small text-muted">Needed now to coast to {{ result.target }}</div></div></div>
+    <div class="col-md-6 col-lg-3"><div class="coast-card h-100"><p class="coast-eyebrow mb-1">Left to reach it</p>
+      <div class="coast-big">${{ result.gap|floatformat:"0g" }}</div><div class="small text-muted">Against ${{ result.net_worth|floatformat:"0g" }} saved</div></div></div>
+    <div class="col-md-6 col-lg-3"><div class="coast-card h-100"><p class="coast-eyebrow mb-1">FI number at {{ result.target }}</p>
+      <div class="coast-big">${{ result.fi_number|floatformat:"0g" }}</div><div class="small text-muted">25&times; spending, less lasting income</div></div></div>
+    <div class="col-md-6 col-lg-3"><div class="coast-card h-100"><p class="coast-eyebrow mb-1">Plan success</p>
+      <div class="coast-big">{{ result.success_pct }}%</div><div class="small text-muted">Chance your plan holds if you retire at {{ result.target }}</div></div></div>
+  </div>
+  <h2 class="h5">Year by year to age {{ result.target }}</h2>
+  <div class="table-responsive coast-table-wrap mb-3">
+    <table class="table table-striped coast-table">
+      <caption class="visually-hidden">Projected net worth, income, expenses and amount invested by age</caption>
+      <thead><tr><th scope="col">Age</th><th scope="col" class="text-end">Net worth</th><th scope="col" class="text-end">Income</th><th scope="col" class="text-end">Expenses</th><th scope="col" class="text-end">Invested</th></tr></thead>
+      <tbody>
+        {% for row in result.rows %}
+        <tr{% if row.coast %} class="coast-row"{% endif %}>
+          <th scope="row">{{ row.age }}{% if row.coast %} <span class="badge text-bg-warning">Coast FI</span>{% endif %}</th>
+          <td class="text-end">${{ row.net_worth|floatformat:"0g" }}</td><td class="text-end">${{ row.income|floatformat:"0g" }}</td>
+          <td class="text-end">${{ row.expenses|floatformat:"0g" }}</td><td class="text-end">${{ row.invested|floatformat:"0g" }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <p class="small text-muted">Based on your main plan's incomes, expenses and account returns, with your balances growing at their blended average return of {{ result.rate_pct|floatformat:1 }}% a year over {{ result.years_to_retire }} years. Success odds use 1,000 Monte Carlo simulations. This is an estimate, not financial advice.</p>
+  {% endif %}
+  {% endif %}
+</section>
+{% endblock %}

@@ -1,0 +1,5 @@
+<a class="{{ brand_class }}"
+   href="{% if not user.is_authenticated %}{% url 'landing' %}{% elif lab_enabled %}{% url 'lab_home' %}{% else %}{% url 'userplans' %}{% endif %}"
+   aria-label="michifi home">
+  <span class="brand-mark">{% include 'FIRE/partials/michifi_mark.html' with variant='dark' %}</span><span class="brand-word">michifi</span>
+</a>

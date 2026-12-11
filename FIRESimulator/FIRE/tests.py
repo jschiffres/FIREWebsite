@@ -150,7 +150,7 @@ class EmailVerificationAndGoogleTests(TestCase):
                                                  'password1': 'Str0ng-pass-99', 'password2': 'Str0ng-pass-99'})
         welcome, confirmation = mail.outbox
         self.assertEqual(welcome.subject, 'Welcome to michifi')
-        self.assertIn(reverse('userplans'), welcome.body)
+        self.assertIn(reverse('lab_home'), welcome.body)
         self.assertEqual(confirmation.subject, 'Confirm your michifi email')
         self.assertIn('expires in 3 days', confirmation.body)
         for message in (welcome, confirmation):
@@ -416,7 +416,7 @@ class SurveyAndPermissionTests(TestCase):
     def test_myplans_redirects_signed_in_user_without_plans(self):
         self.client.force_login(self.owner)
         self.assertEqual(self.client.get(reverse('landing')).status_code, 200)
-        self.assertRedirects(self.client.get(reverse('userplans')), reverse('lab_home'))
+        self.assertRedirects(self.client.get(reverse('userplans')), reverse('myaccount') + '#premium', fetch_redirect_response=False)
 
     def test_legacy_domain_redirects_to_current_site(self):
         response = self.client.get('/faq/?x=1', HTTP_HOST='fiplanner.app')
@@ -430,7 +430,7 @@ class SurveyAndPermissionTests(TestCase):
         page = self.client.get(reverse('runplan', args=[plan.id])).content.decode()
         self.assertIn('id="plan-chart-data"', page)
         self.assertNotIn('data-networths', page)
-        self.assertContains(self.client.get(reverse('userplans')), 'FI Age')
+        self.assertContains(self.client.get(reverse('legacy_plans')), 'FI Age')
 
     def test_about_page_is_public(self):
         self.assertContains(self.client.get(reverse('about')), 'not financial')
@@ -483,10 +483,10 @@ class SurveyAndPermissionTests(TestCase):
         second = self.create_plan()
         second.plan_name = 'Zeta'
         second.save()
-        found = self.client.get(reverse('userplans'), {'q': 'zet'}).content.decode()
+        found = self.client.get(reverse('legacy_plans'), {'q': 'zet'}).content.decode()
         self.assertIn('Zeta', found)
         self.assertNotIn('Alpha', found)
-        ordered = self.client.get(reverse('userplans'), {'sort': 'name', 'dir': 'desc'}).content.decode()
+        ordered = self.client.get(reverse('legacy_plans'), {'sort': 'name', 'dir': 'desc'}).content.decode()
         self.assertLess(ordered.index('Zeta'), ordered.index('Alpha'))
 
     def test_anonymous_plan_limit(self):
@@ -737,7 +737,7 @@ class FaqFeedbackTests(TestCase):
         data = {'email': 'up@example.com', 'password1': 'Str0ng-pass-99!', 'password2': 'Str0ng-pass-99!'}
         r = self.client.post(reverse('signupuser') + '?next=upgrade', data)
         self.assertEqual(r.url, reverse('myaccount') + '#premium')
-        self.assertContains(self.client.get(reverse('myaccount')), 'Go Premium')
+        self.assertContains(self.client.get(reverse('myaccount')), 'id="premium"')
 
     def test_public_learn_and_calculator_pages(self):
         for url in ['/learn/', '/fire-calculator/', '/coast-fire-calculator/', '/learn/what-is-coast-fire/', '/learn/having-kids-on-the-path-to-fire/', '/learn/retirement-expenses-and-healthcare-costs/']:

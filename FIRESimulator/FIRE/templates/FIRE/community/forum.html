@@ -1,0 +1,26 @@
+{% extends 'FIRE/base.html' %}
+{% block title %}michifi | Community forum{% endblock %}
+{% block description %}A first look at the michifi community forum, a space for conversations about financial independence.{% endblock %}
+{% block content %}
+<div class="col-11 col-lg-8 mx-auto my-4 mb-5">
+    <header class="account-hero mb-4">
+        <p class="small fw-semibold text-uppercase mb-1">Community</p>
+        <h1 class="fw-bold">Community forum</h1>
+        <p class="mb-0">A place to ask questions and share what you’re learning on the way to financial independence.</p>
+    </header>
+    <section class="card account-panel" aria-labelledby="forum-status">
+        <div class="card-body">
+            <p class="small fw-semibold text-uppercase text-muted mb-1">Work in progress</p>
+            <h2 class="h4" id="forum-status">Discussions are coming soon</h2>
+            <p>No topics or replies are open yet. Anyone can visit this page, but member profiles are for signed-in members only.</p>
+            {% if user.is_authenticated %}
+            <a class="btn btn-action-filled" href="{% url 'community_profile' %}">View my profile</a>
+            <a class="btn btn-action-empty" href="{% url 'myaccount' %}#privacy">Profile privacy settings</a>
+            {% else %}
+            <a class="btn btn-action-filled" href="{% url 'loginuser' %}">Sign in</a>
+            <a class="btn btn-action-empty" href="{% url 'signupuser' %}">Create an account</a>
+            {% endif %}
+        </div>
+    </section>
+</div>
+{% endblock %}

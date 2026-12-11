@@ -1,0 +1,48 @@
+{% extends 'FIRE/base.html' %}
+{% block title %}michifi | Community profile{% endblock %}
+{% block content %}
+<div class="col-11 col-lg-7 mx-auto my-4 mb-5">
+    <a class="link-success" href="{% url 'community_forum' %}"><i class="bi bi-arrow-left" aria-hidden="true"></i> Community forum</a>
+    <article class="card account-panel mt-3">
+        <div class="card-body text-break">
+            <div class="d-flex align-items-center gap-3 mb-3">
+                <span class="rounded-circle bg-success-subtle text-success p-3 lh-1" role="img" aria-label="{{ avatar_label }} avatar"><i class="bi bi-{{ avatar }} fs-2" aria-hidden="true"></i></span>
+                <div>
+                    <p class="small text-muted fw-semibold text-uppercase mb-1">{% if is_self_profile %}My community profile{% else %}Community profile{% endif %}</p>
+                    <h1 class="h3 fw-bold mb-0">{{ display_name }}</h1>
+                </div>
+            </div>
+            {% if bio %}<p>{{ bio|linebreaksbr }}</p>{% else %}<p class="text-muted">No bio yet.</p>{% endif %}
+            {% if link %}<p><i class="bi bi-link-45deg" aria-hidden="true"></i> <a href="{{ link }}" target="_blank" rel="noopener noreferrer nofollow">{{ link }}</a></p>{% endif %}
+            {% if stats.net_worth is not None or stats.years_to_fi is not None %}
+            <div class="row g-3 my-2">
+                {% if stats.net_worth is not None %}<div class="col-sm-6"><div class="border rounded-3 p-3 h-100"><p class="small text-muted fw-semibold text-uppercase mb-1">Net worth</p><p class="h4 fw-bold text-success mb-0">${{ stats.net_worth|floatformat:"0g" }}</p></div></div>{% endif %}
+                {% if stats.years_to_fi is not None %}<div class="col-sm-6"><div class="border rounded-3 p-3 h-100"><p class="small text-muted fw-semibold text-uppercase mb-1">Years until FI</p><p class="h4 fw-bold text-success mb-0">{% if stats.years_to_fi == 0 %}Reached{% else %}{{ stats.years_to_fi }}{% endif %}</p></div></div>{% endif %}
+            </div>
+            {% endif %}
+            {% if shown.achievements %}
+            <h2 class="h5 mt-4"><i class="bi bi-trophy" aria-hidden="true"></i> Achievements</h2>
+            {% if stats.achievements %}<p>{% for a in stats.achievements %}<span class="badge text-bg-success me-1">{{ a }}</span>{% endfor %}</p>{% else %}<p class="text-muted">No achievements yet.</p>{% endif %}
+            {% endif %}
+            {% if shown.posts %}<h2 class="h5 mt-4"><i class="bi bi-chat-square-text" aria-hidden="true"></i> Posts</h2><p class="text-muted">No posts yet.</p>{% endif %}
+            {% if shown.comments %}<h2 class="h5 mt-4"><i class="bi bi-chat-dots" aria-hidden="true"></i> Comments</h2><p class="text-muted">No comments yet.</p>{% endif %}
+            {% if is_self_profile %}
+            <hr>
+            {% if member_link %}
+            <p><i class="bi bi-people" aria-hidden="true"></i> Visible to signed-in members. <a href="{{ member_link }}">Open your shareable profile</a>.</p>
+            {% else %}
+            <p><i class="bi bi-lock" aria-hidden="true"></i> Private. Only you can see your profile.</p>
+            {% endif %}
+            <details class="mt-3"{% if community_form.errors %} open{% endif %}>
+                <summary class="fw-semibold mb-2">Edit community profile</summary>
+                {% include 'FIRE/community/profile_form.html' %}
+            </details>
+            <details class="mt-3">
+                <summary class="fw-semibold mb-2">Privacy settings</summary>
+                {% include 'FIRE/community/privacy_form.html' %}
+            </details>
+            {% endif %}
+        </div>
+    </article>
+</div>
+{% endblock %}

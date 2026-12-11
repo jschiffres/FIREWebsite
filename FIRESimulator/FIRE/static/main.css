@@ -508,6 +508,24 @@ tr {
 
 #site-top{z-index:1030}
 #app-navbar.sticky-top{top:var(--site-top-h,0)}
+#notifications {
+  position: fixed; top: calc(var(--site-top-h, 4rem) + .5rem); right: .75rem; z-index: 1040;
+  width: min(23rem, calc(100vw - 1.5rem)); max-height: calc(100dvh - var(--site-top-h, 4rem) - 1rem);
+  overflow: auto; display: grid; gap: .5rem; padding: .25rem;
+  pointer-events: none;
+}
+.notice {
+  pointer-events: auto; display: grid; grid-template-columns: auto 1fr auto; gap: .75rem;
+  align-items: start; padding: .9rem; background: var(--bs-body-bg, white); color: var(--bs-body-color);
+  border: 1px solid var(--bs-border-color); border-radius: .75rem; box-shadow: 0 .1rem .25rem #0002;
+}
+.notice i { color: var(--bs-info-text-emphasis); }
+.notice-success i { color: var(--bs-success-text-emphasis); }
+.notice-warning i { color: var(--bs-warning-text-emphasis); }
+.notice-error i { color: var(--bs-danger-text-emphasis); }
+.notice-title { font-size: .95rem; }
+.notice-body { color: var(--bs-secondary-color); font-size: .875rem; overflow-wrap: anywhere; }
+.notice .btn-close { padding: .4rem; font-size: .75rem; }
 @media (max-width:575.98px){.promo-banner{font-size:.8rem;padding:.35rem 2rem}}
 
 .feature-img{display:block;width:100%;aspect-ratio:16/9;object-fit:contain;object-position:center;background:#fff;padding:.75rem;border:1px solid rgba(40,92,83,.15);border-radius:1rem;box-shadow:0 .75rem 2rem rgba(40,92,83,.18)}

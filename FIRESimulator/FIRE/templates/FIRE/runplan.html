@@ -1,5 +1,6 @@
 {% extends 'FIRE/base.html' %}
 {% block title %}michifi | Your Plan{% endblock %}
+{% block page_notification %}{% if error %}{% include 'FIRE/partials/notification.html' with body=error variant='error' only %}{% endif %}{% endblock %}
 
 {% block content %}
 

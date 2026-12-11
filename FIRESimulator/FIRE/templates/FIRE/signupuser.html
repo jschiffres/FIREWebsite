@@ -1,5 +1,6 @@
 {% extends 'FIRE/base.html' %}
 {% block title %}michifi | Sign up{% endblock %}
+{% block page_notification %}{% if error %}{% include 'FIRE/partials/notification.html' with body=error variant='error' only %}{% endif %}{% endblock %}
 
 {% block content %}
 
@@ -20,9 +21,6 @@
       <h1>Create your account</h1>
       <p class="auth-sub">It takes less than a minute.</p>
 
-      {% if error %}
-      <div class="alert alert-danger" role="alert">{{ error }}</div>
-      {% endif %}
     <form method="POST"> 
     {% csrf_token %}
         <div class="form-floating mb-3">
@@ -62,11 +60,11 @@
     {% if google_enabled %}
     <div class="auth-divider">or</div>
     <div>
-        <a class="btn btn-action-empty" href="{% url 'google_login' %}{% if plan %}?plan={{ plan.id }}{% elif request.GET.next == 'upgrade' or request.GET.next == 'connected' %}?next={{ request.GET.next }}{% endif %}"><i class="bi bi-google" aria-hidden="true"></i> Sign up with Google</a>
+        <a class="btn btn-action-empty" href="{% url 'google_login' %}{% if plan %}?plan={{ plan.id }}{% elif request.GET.next %}?next={{ request.GET.next|urlencode:'' }}{% endif %}"><i class="bi bi-google" aria-hidden="true"></i> Sign up with Google</a>
     </div>
     {% endif %}
 
-    <p class="auth-alt mb-0">Already have an account? <a class="link-success fw-semibold" href="{% url 'loginuser' %}">Log in</a></p>
+    <p class="auth-alt mb-0">Already have an account? <a class="link-success fw-semibold" href="{% url 'loginuser' %}{% if request.GET.next %}?next={{ request.GET.next|urlencode:'' }}{% endif %}">Log in</a></p>
 
     </div>
 

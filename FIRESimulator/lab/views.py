@@ -7,8 +7,10 @@ import logging
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.db import transaction
+from django.db.models import Count
 from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -17,7 +19,7 @@ from django.views.decorators.http import require_POST
 from FIRE import taxes
 from FIRE.models import user_is_premium
 
-from . import connections, exports, nlp, simulation, starters
+from . import achievements, connections, exports, nlp, simulation, starters
 from .forms import item_form
 from .models import ConnectedAccount, Item, PlanVariant, Scenario
 
@@ -41,12 +43,30 @@ def scenario_limit(user):
     return PREMIUM_SCENARIO_LIMIT if user_is_premium(user) else settings.FREE_PLAN_LIMIT
 
 
-def get_scenario(request, pk):
+def get_scenario(request, pk, *, for_update=False):
     """Anonymous scenarios are reachable by their link; owned ones only by their owner."""
-    sc = get_object_or_404(Scenario, pk=pk)
+    sc = get_object_or_404(Scenario.objects.select_for_update() if for_update else Scenario, pk=pk)
     if sc.owner_id and sc.owner_id != request.user.id:
         raise Http404
+    if sc.owner_id is None and (request.user.is_authenticated or
+            (request.session.get('lab_ids') and str(sc.pk) not in request.session['lab_ids'])):
+        raise Http404
+    if sc.is_alternate and not user_is_premium(request.user):
+        raise Http404
     return sc
+
+
+def _main_plan(request, *, lock=False):
+    if request.user.is_authenticated:
+        if lock:
+            get_user_model().objects.select_for_update().only('pk').get(pk=request.user.pk)
+        return request.user.lab_scenarios.filter(is_alternate=False).first()
+    return Scenario.objects.filter(pk__in=request.session.get('lab_ids', []), owner=None,
+                                   is_alternate=False).order_by('created', 'pk').first()
+
+
+def _membership():
+    return redirect(reverse('myaccount') + '#premium')
 
 
 def remember(request, sc):
@@ -60,17 +80,20 @@ def claim_on_login(sender, request, user, **kwargs):
         claim_session_scenarios(request, user)
 
 
+@transaction.atomic
 def claim_session_scenarios(request, user, only=None):
-    """Attach scenarios started anonymously in this browser to the signed-in user, up to their plan's limit."""
+    """Claim the browser's main plan only when the account doesn't already have one."""
     ids = request.session.get('lab_ids')
     if not ids or not user.is_authenticated:
         return
-    room = max(0, scenario_limit(user) - user.lab_scenarios.count())
-    pending = Scenario.objects.filter(pk__in=ids, owner__isnull=True).order_by('created')
+    get_user_model().objects.select_for_update().only('pk').get(pk=user.pk)
+    if user.lab_scenarios.filter(is_alternate=False).exists():
+        return
+    pending = Scenario.objects.select_for_update().filter(pk__in=ids, owner__isnull=True).order_by('created', 'pk')
     if only is not None:
         pending = pending.filter(pk=only)
     claimed = set()
-    for sc in pending[:room]:
+    for sc in pending[:1]:
         sc.owner = user
         sc.save(update_fields=['owner'])
         claimed.add(str(sc.pk))
@@ -95,7 +118,7 @@ def serialize_item(it):
 
 def _cfg(sc):
     return {'age': sc.age, 'plan_to_age': sc.plan_to_age, 'filing_status': sc.filing_status,
-            'state': sc.state, 'seed': sc.id.int % (2 ** 32), 'pre_fi_order': sc.pre_fi_order,
+            'state': sc.state, 'seed': sc.simulation_seed if sc.simulation_seed is not None else sc.id.int % (2 ** 32), 'pre_fi_order': sc.pre_fi_order,
             'withdrawal_order': sc.withdrawal_order, 'rmds': sc.rmds, 'rmd_age': sc.rmd_age}
 
 
@@ -144,6 +167,7 @@ def _body(request):
 
 @lab_only
 @require_POST
+@transaction.atomic
 def from_plan(request, plan_id):
     """Carry a quick plan's numbers into a new lab scenario."""
     from FIRE.models import Plan
@@ -153,9 +177,10 @@ def from_plan(request, plan_id):
         raise Http404
     user = request.user
     signed_in = user.is_authenticated
-    if signed_in and user.lab_scenarios.count() >= scenario_limit(user):
-        messages.warning(request, 'You have used all of your life plans. Delete one or upgrade to Premium to start another.')
-        return redirect('userplans')
+    main = _main_plan(request, lock=True)
+    if main:
+        messages.info(request, 'You already have a main plan. Your existing plan has not been changed.')
+        return redirect('lab_scenario', pk=main.pk)
     tax = plan.tax_settings or {}
     sc = Scenario.objects.create(
         owner=user if signed_in else None, name=f'{plan.plan_name}'[:60], age=min(max(plan.current_age, 16), 90),
@@ -217,28 +242,27 @@ def from_plan(request, plan_id):
 
 
 @lab_only
+@transaction.atomic
 def home(request):
+    main = _main_plan(request, lock=request.method == 'POST')
+    if main:
+        return redirect('lab_scenario', pk=main.pk)
     error = ''
     user = request.user
     signed_in = user.is_authenticated
-    owned = user.lab_scenarios.count() if signed_in else 0
-    limit = scenario_limit(user) if signed_in else None
     if request.method == 'POST':
         template = request.POST.get('template', '')
         try:
             age = int(request.POST.get('age', ''))
         except ValueError:
             age = 0
-        if signed_in and owned >= limit:
-            error = (f'You have used all {limit} of your life plans. Delete one'
-                     f'{"" if user_is_premium(user) else " or upgrade to Premium"} to start another.')
-        elif template in starters.STARTERS:
+        if template in starters.STARTERS:
             sc = starters.create_from_starter(template, owner=user if signed_in else None)
             if not signed_in:
                 remember(request, sc)
             return redirect('lab_scenario', pk=sc.pk)
         elif 16 <= age <= 90:
-            first_visit = not request.COOKIES.get('labTourDone') and not (owned if signed_in else request.session.get('lab_ids'))
+            first_visit = not request.COOKIES.get('labTourDone') and not request.session.get('lab_ids')
             owner = user if signed_in else None
             sc = starters.create_tour_sample(age, owner) if first_visit else Scenario.objects.create(age=age, owner=owner)
             if not signed_in:
@@ -246,13 +270,13 @@ def home(request):
             return redirect('lab_scenario', pk=sc.pk)
         else:
             error = 'Enter an age between 16 and 90.'
-    return render(request, 'lab/home.html', {'error': error, 'owned': owned, 'limit': limit, 'starters': starters.STARTERS})
+    return render(request, 'lab/home.html', {'error': error, 'starters': starters.STARTERS})
 
 
 def _dashboard(request, sc, *, readonly=False):
     user = request.user
     premium = user_is_premium(sc.owner if readonly else user)
-    others = not readonly and user.is_authenticated and Scenario.objects.filter(owner=user).exclude(pk=sc.pk).exists()
+    others = sc.is_alternate
     mine = not readonly and user.is_authenticated and sc.owner_id == user.id
     share_url = request.build_absolute_uri(reverse('lab_shared', args=[sc.share_token])) if mine and sc.share_token else ''
     picker = mine and connections.enabled(user)
@@ -267,7 +291,8 @@ def _dashboard(request, sc, *, readonly=False):
         'frequencies': [f for f in Item.FREQUENCIES if f[0] != 'once'], 'account_types': Item.ACCOUNT_TYPES,
         'contribution_types': [c for c in Item.CONTRIBUTION_TYPES if c[0] != 'none'],
         'premium': premium, 'mine': mine, 'readonly': readonly, 'share_url': share_url,
-        'variants': [serialize_variant(v) for v in sc.variants.all()] if mine and premium else [],
+        'legacy_whatifs': mine and premium and request.GET.get('whatifs') == '1',
+        'variants': [serialize_variant(v) for v in sc.variants.all()] if mine and premium and request.GET.get('whatifs') == '1' else [],
         'market_defaults': {k: [round(m * 100, 2), round(v * 100, 2)] for k, (m, v, _) in simulation.MARKET.items()},
         'limit': scenario_limit(user) if user.is_authenticated else None,
         'guide': not readonly and not others and (sc.sample_data or not sc.items.exists()),
@@ -279,10 +304,21 @@ def _dashboard(request, sc, *, readonly=False):
 
 @lab_only
 def scenario(request, pk):
+    if request.user.is_authenticated and not user_is_premium(request.user) and Scenario.objects.filter(
+            pk=pk, owner=request.user, is_alternate=True).exists():
+        return _membership()
+    if request.user.is_authenticated and str(pk) in request.session.get('lab_ids', []):
+        main = _main_plan(request)
+        if main and main.pk != pk:
+            return redirect('lab_scenario', pk=main.pk)
+        claim_session_scenarios(request, request.user, only=pk)
     sc = get_scenario(request, pk)
-    if sc.owner_id is None and str(sc.pk) in request.session.get('lab_ids', []):
-        claim_session_scenarios(request, request.user, only=sc.pk)
-        sc.refresh_from_db()
+    if not sc.owner_id:
+        main = _main_plan(request)
+        if main and main.pk != sc.pk:
+            return redirect('lab_scenario', pk=main.pk)
+        if not request.user.is_authenticated:
+            remember(request, sc)
     rebalance(sc)
     return _dashboard(request, sc)
 
@@ -291,6 +327,8 @@ def scenario(request, pk):
 def shared(request, token):
     """Read-only dashboard for anyone holding the plan's share link."""
     sc = get_object_or_404(Scenario.objects.select_related('owner'), share_token=token, owner__isnull=False)
+    if sc.is_alternate and not user_is_premium(sc.owner):
+        raise Http404
     response = _dashboard(request, sc, readonly=True)
     response['X-Robots-Tag'] = 'noindex, nofollow'
     response['Referrer-Policy'] = 'no-referrer'
@@ -327,9 +365,91 @@ def end_sample(request, pk):
 
 
 @lab_only
-@login_required
 def mine(request):
-    return redirect('userplans')
+    if not user_is_premium(request.user):
+        return _membership()
+    scenarios = (request.user.lab_scenarios.filter(is_alternate=True).annotate(item_count=Count('items'))
+                 .prefetch_related('variants').order_by('created', 'pk'))
+    return render(request, 'lab/scenario_planning.html', {'scenarios': scenarios, 'main': _main_plan(request)})
+
+
+def profile_stats(user, *, net_worth=False, fi_age=False, achievements=False):
+    main = user.lab_scenarios.filter(is_alternate=False).first()
+    stats = {}
+    if main is None:
+        return stats
+    if net_worth or fi_age:
+        res = simulation.run(_cfg(main), [serialize_item(i) for i in main.items.all()], extras=False)
+        if res['status'] == 'ok':
+            if net_worth:
+                stats['net_worth'] = res['net_worth_now']
+            if fi_age and res['fi_age'] is not None:
+                stats['years_to_fi'] = max(0, res['fi_age'] - main.age)
+    if achievements:
+        from lab.achievements import earned_titles
+        stats['achievements'] = earned_titles(main)
+    return stats
+
+
+def _coast_context(main, raw_age):
+    cfg = _cfg(main)
+    items = [serialize_item(i) for i in main.items.all()]
+    overview = simulation.run(cfg, items, extras=False)
+    ctx = {'main': main, 'overview': overview, 'age_now': main.age, 'plan_to_age': main.plan_to_age,
+           'has_items': overview['status'] == 'ok'}
+    if raw_age in (None, ''):
+        return ctx
+    ctx['target_input'] = raw_age
+    try:
+        target = int(raw_age)
+    except (TypeError, ValueError):
+        target = None
+    if target is None or not main.age < target < main.plan_to_age:
+        ctx['error'] = f'Enter a retirement age between {main.age + 1} and {main.plan_to_age - 1}.'
+        return ctx
+    res = simulation.run(cfg, items, extras=False, retire_age=target)
+    if res['status'] != 'ok' or res.get('coast_target') is None:
+        ctx['error'] = 'Add accounts and income to your main plan to calculate Coast FI.'
+        return ctx
+    years = target - main.age
+    needed = res['coast_target'] / (1 + res['coast_mu']) ** years
+    net_worth = res['net_worth_now']
+    coast_age = res['coast_age']
+    already = coast_age == main.age or net_worth >= needed
+    ctx['result'] = {
+        'target': target, 'years_to_retire': years, 'fi_number': res['coast_target'], 'needed_now': needed,
+        'net_worth': net_worth, 'gap': max(0.0, needed - net_worth), 'rate_pct': res['coast_mu'] * 100,
+        'already': already, 'coast_age': coast_age,
+        'years_away': None if coast_age is None else coast_age - main.age,
+        'success_pct': res['success_pct'],
+        'rows': [{'age': age, 'net_worth': res['plan'][i], 'income': res['income'][i],
+                  'expenses': res['expenses'][i], 'invested': res['saved'][i],
+                  'coast': age == (main.age if already else coast_age)}
+                 for i, age in enumerate(res['ages']) if age <= target],
+    }
+    return ctx
+
+
+@lab_only
+def coast(request):
+    if not user_is_premium(request.user):
+        return _membership()
+    main = _main_plan(request)
+    if main is None:
+        return render(request, 'lab/coast.html', {'main': None})
+    raw = request.GET.get('retire_age')
+    if raw is None:
+        raw = request.session.get('coast_target_age')
+    ctx = _coast_context(main, raw)
+    if 'result' in ctx:
+        request.session['coast_target_age'] = ctx['result']['target']
+    return render(request, 'lab/coast.html', ctx)
+
+
+@lab_only
+def achievement_page(request):
+    return render(request, 'lab/coming_soon.html', {'title': 'Achievements',
+                  'description': 'Milestones for your main plan are coming soon. Alternate scenarios will not earn achievements.'})
 
 
 @lab_only
@@ -337,52 +457,68 @@ def mine(request):
 @require_POST
 def rename(request, pk):
     sc = get_scenario(request, pk)
+    if sc.owner_id != request.user.pk:
+        raise Http404
     name = request.POST.get('name', '').strip()[:60]
     if name:
         sc.name = name
         sc.save(update_fields=['name'])
-    return redirect('userplans')
+    return redirect('lab_mine' if sc.is_alternate else 'lab_home')
 
 
 @lab_only
 @login_required
 @require_POST
+@transaction.atomic
 def duplicate(request, pk):
-    sc = get_scenario(request, pk)
+    _main_plan(request, lock=True)
+    sc = get_scenario(request, pk, for_update=True)
     if sc.owner_id != request.user.id:
         raise Http404
+    if not user_is_premium(request.user):
+        return _membership()
     if request.user.lab_scenarios.count() >= scenario_limit(request.user):
-        messages.error(request, 'You have used all of your life plans. Delete one'
-                       f'{"" if user_is_premium(request.user) else " or upgrade to Premium"} to make a copy.')
+        messages.error(request, 'Your scenario limit is reached. Delete an alternate scenario to create another.')
         return redirect('userplans')
     suffix = ' (copy)'
-    with transaction.atomic():
-        copy = Scenario.objects.create(
-            owner=sc.owner, name=sc.name[:60 - len(suffix)] + suffix, age=sc.age, plan_to_age=sc.plan_to_age,
-            filing_status=sc.filing_status, state=sc.state, pre_fi_order=sc.pre_fi_order,
-            withdrawal_order=sc.withdrawal_order, rmds=sc.rmds, rmd_age=sc.rmd_age)
-        made = {}
-        for old in sc.items.all():
-            fields = {f.name: getattr(old, f.name) for f in Item._meta.concrete_fields
-                      if f.name not in ('id', 'scenario', 'linked_income', 'connected_account', 'created')}
-            made[old.pk] = Item.objects.create(scenario=copy, **fields)
-        for old in sc.items.exclude(linked_income=None):
+    copy = Scenario.objects.create(
+        owner=sc.owner, is_alternate=True, simulation_seed=_cfg(sc)['seed'],
+        name=request.POST.get('name', '').strip()[:60] or sc.name[:60 - len(suffix)] + suffix,
+        age=sc.age, plan_to_age=sc.plan_to_age,
+        filing_status=sc.filing_status, state=sc.state, pre_fi_order=sc.pre_fi_order,
+        withdrawal_order=sc.withdrawal_order, rmds=sc.rmds, rmd_age=sc.rmd_age)
+    made = {}
+    keep_links = connections.enabled(request.user)
+    originals = list(sc.items.select_related('connected_account__connection'))
+    for old in originals:
+        fields = {f.name: getattr(old, f.name) for f in Item._meta.concrete_fields
+                  if f.name not in ('id', 'scenario', 'linked_income', 'connected_account', 'created', 'added_in_plan')}
+        if old.connected_account_id and keep_links and old.connected_account.connection.owner_id == request.user.pk:
+            fields['connected_account_id'] = old.connected_account_id
+        made[old.pk] = Item.objects.create(scenario=copy, **fields)
+    for old in originals:
+        if old.linked_income_id:
             new = made[old.pk]
             new.linked_income = made.get(old.linked_income_id)
             new.save(update_fields=['linked_income'])
     messages.success(request, f'Copied "{sc.name}".')
-    return redirect('userplans')
+    return redirect('lab_scenario', pk=copy.pk)
 
 
 @lab_only
 @login_required
 @require_POST
+@transaction.atomic
 def remove(request, pk):
+    _main_plan(request, lock=True)
     sc = get_scenario(request, pk)
     if sc.owner_id == request.user.id:
+        if not sc.is_alternate and request.user.lab_scenarios.filter(is_alternate=True).exists():
+            messages.warning(request, 'Your main plan was kept. Remove alternate scenarios before deleting your main plan.')
+            return redirect('lab_home')
         sc.delete()
         messages.success(request, 'Life plan deleted.')
-    return redirect('userplans')
+    return redirect('lab_mine' if sc.is_alternate else 'lab_home')
 
 
 def _export_blocked(request):
@@ -432,21 +568,21 @@ def _item_cap_message():
 @lab_only
 @require_POST
 def save_item(request, pk, item_pk=None):
-    sc = get_scenario(request, pk)
     data = _body(request)
     kind = data.get('kind')
     premium = user_is_premium(request.user)
-    if not item_pk and not premium and sc.items.count() >= FREE_ITEM_LIMIT:
-        return JsonResponse({'error': _item_cap_message(), 'upgrade': True}, status=403)
     for opt, label in (('volatility_pct', 'volatility'), ('return_pct', 'average return')):
         if not premium and data.get(opt) not in (None, ''):
             return JsonResponse({'errors': {opt: [f'Custom {label} is a Premium feature.']}}, status=403)
     mode = data.get('balance_mode', 'manual')
     if mode not in ('manual', 'copy', 'sync'):
         return JsonResponse({'error': 'Choose a valid account balance source.'}, status=400)
-    if mode != 'manual' and not _can_map(request.user, sc):
-        return JsonResponse({'error': 'Connected balances are unavailable for this plan.'}, status=403)
     with transaction.atomic():
+        sc = get_scenario(request, pk, for_update=True)
+        if mode != 'manual' and not _can_map(request.user, sc):
+            return JsonResponse({'error': 'Connected balances are unavailable for this plan.'}, status=403)
+        if not item_pk and not premium and sc.items.count() >= FREE_ITEM_LIMIT:
+            return JsonResponse({'error': _item_cap_message(), 'upgrade': True}, status=403)
         account = None
         if mode != 'manual':
             source_id = data.get('connected_account')
@@ -478,18 +614,22 @@ def save_item(request, pk, item_pk=None):
             obj.allocation_pct, obj.savings_level = 0, 'none'
         if not inst:
             obj.priority = sc.items.count()
+            obj.added_in_plan = True
+        before = achievements.progress(sc)
         obj.save()
+        notices = achievements.award_crossings(sc, before)
     rebalance(sc)
-    return JsonResponse(_state(request, sc))
+    return JsonResponse({**_state(request, sc), 'achievements': notices})
 
 
 @lab_only
 @require_POST
+@transaction.atomic
 def quick_add(request, pk):
     """Plain-English entry: without 'items' it only previews what was understood; with 'items' it saves them."""
-    sc = get_scenario(request, pk)
     data = _body(request)
     drafts = data.get('items')
+    sc = get_scenario(request, pk, for_update=drafts is not None)
     premium = user_is_premium(request.user)
     if not premium and sc.nl_uses >= FREE_NL_USES:
         return JsonResponse({'error': f'Free accounts can use plain English {FREE_NL_USES} times per life plan. '
@@ -507,6 +647,7 @@ def quick_add(request, pk):
     drafts.sort(key=lambda d: d.get('kind') != 'income')
     income = sc.items.filter(kind='income').exclude(frequency='once').order_by('created').first()
     added, skipped = 0, []
+    before = achievements.progress(sc)
     for d in drafts:
         kind = d.get('kind')
         if kind not in ('income', 'expense', 'account'):
@@ -522,6 +663,7 @@ def quick_add(request, pk):
             continue
         obj = form.save(commit=False)
         obj.scenario, obj.kind, obj.priority = sc, kind, sc.items.count()
+        obj.added_in_plan = True
         if kind == 'account':
             if obj.contribution_type in ('pretax', 'posttax') and level in ('match', 'max'):
                 obj.savings_level = level if level != 'match' or obj.employer_match_pct else 'none'
@@ -537,7 +679,7 @@ def quick_add(request, pk):
     sc.save(update_fields=['nl_uses'])
     rebalance(sc)
     out = _state(request, sc)
-    out.update(added=added, skipped=skipped)
+    out.update(added=added, skipped=skipped, achievements=achievements.award_crossings(sc, before))
     return JsonResponse(out)
 
 

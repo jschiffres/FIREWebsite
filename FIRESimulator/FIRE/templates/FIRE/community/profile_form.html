@@ -1,0 +1,14 @@
+<p class="text-muted">Pick a name and a built-in avatar. Leave out personal contact details and financial information.</p>
+<form method="post">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="community_profile">
+    {% for field in community_form %}
+    <div class="mb-3">
+        <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}{% if not field.field.required %} (optional){% endif %}</label>
+        {{ field }}
+        {% for error in field.errors %}<div class="text-danger small" role="alert">{{ error }}</div>{% endfor %}
+    </div>
+    {% endfor %}
+    <button type="submit" class="btn btn-action-filled">Save community profile</button>
+    {% if not is_self_profile %}<a class="btn btn-action-empty" href="{% url 'community_profile' %}">View my profile</a>{% endif %}
+</form>
